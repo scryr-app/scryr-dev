@@ -1,4 +1,4 @@
-import { GitBranch } from "lucide-react";
+import { Package } from "lucide-react";
 import { type ReactNode, useContext } from "react";
 import type { GetBlocksQuery } from "@/graphql/generated";
 import { CardCloseButton, CardContentInteractiveContext, CardTitle } from "./CardTitle";
@@ -372,13 +372,23 @@ export function BuildsReleasesCard({ delivery, snapshot, assessments }: BuildsRe
 	const releases = snapshot ? newest(snapshot.releases, (entry) => entry.publishedAt ?? "") : [];
 	const repository = `${delivery.repository.owner}/${delivery.repository.name}`;
 	return (
-		<article className={styles.card} aria-label="Builds and releases">
+		<article className={styles.card} aria-label="Builds">
 			<header className={styles.header}>
 				<CardTitle>
-					<GitBranch aria-hidden="true" />
-					Builds & releases
+					<Package aria-hidden="true" />
+					Builds
 				</CardTitle>
-				<CardCloseButton />
+				<div className={styles.headerActions}>
+					<span
+						className={styles.provider}
+						aria-label="Provided by GitHub"
+						title="Provided by GitHub"
+					>
+						<span className={styles.providerLogo} aria-hidden="true" />
+						GitHub
+					</span>
+					<CardCloseButton />
+				</div>
 			</header>
 			<div inert={!interactive}>
 				<p className={styles.muted}>

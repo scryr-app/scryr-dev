@@ -179,7 +179,7 @@ function MapBlocks({ blocks, layout }: MapBlocksProps) {
 							]
 						: []),
 					...(block.delivery
-						? [{ id: getFocusCardId(blockId, 2), blockId, label: "Builds & releases", color }]
+						? [{ id: getFocusCardId(blockId, 2), blockId, label: "Builds", color }]
 						: []),
 				];
 			}),

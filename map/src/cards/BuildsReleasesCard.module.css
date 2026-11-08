@@ -33,6 +33,37 @@
 	flex-shrink: 0;
 }
 
+.headerActions,
+.provider {
+	display: flex;
+	align-items: center;
+}
+
+.headerActions {
+	gap: 6px;
+}
+
+.provider {
+	gap: 4px;
+	padding: 3px 7px;
+	border: 1px solid color-mix(in srgb, var(--card-text) 18%, transparent);
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--card-text) 7%, transparent);
+	color: var(--card-muted);
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 1;
+	white-space: nowrap;
+}
+
+.providerLogo {
+	width: 14px;
+	height: 14px;
+	flex-shrink: 0;
+	background: currentColor;
+	mask: url("../icons/github-dark.svg") center / contain no-repeat;
+}
+
 .sections {
 	display: grid;
 	gap: 8px;

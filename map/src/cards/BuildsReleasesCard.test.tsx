@@ -68,6 +68,12 @@ afterEach(cleanup);
 
 it("shows an uncollected state without inventing delivery results", () => {
 	render(<BuildsReleasesCard delivery={delivery} assessments={[]} />);
+	const card = screen.getByRole("article", { name: "Builds" });
+	expect(within(card).getByText("Builds")).toBeDefined();
+	expect(card.querySelector(".lucide-package")).toBeDefined();
+	const provider = screen.getByLabelText("Provided by GitHub");
+	expect(provider.textContent).toBe("GitHub");
+	expect(provider.querySelector("[aria-hidden='true']")).toBeDefined();
 	expect(screen.getByRole("status").textContent).toContain(
 		"No delivery observations collected yet",
 	);

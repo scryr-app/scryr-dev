@@ -30,7 +30,7 @@ import { useMapTray } from "./MapTrayContext";
 const CARD_TYPES = [
 	{ index: 0, icon: Info, label: "Info" },
 	{ index: 1, icon: Layers, label: "Diagrams" },
-	{ index: 2, icon: Package, label: "Builds & releases" },
+	{ index: 2, icon: Package, label: "Builds" },
 ] as const;
 
 /**
@@ -388,8 +388,8 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 					);
 				})()}
 
-				{/* Remaining card type buttons */}
-				{CARD_TYPES.slice(1).map(({ index, icon: Icon, label }) => (
+				{/* Remaining card type buttons before the diagrams shortcut */}
+				{CARD_TYPES.slice(2).map(({ index, icon: Icon, label }) => (
 					<div key={index} className={styles.control}>
 						{hoveredIndex === index && <div className={styles.tooltip}>{label}</div>}
 						<Button
@@ -408,28 +408,27 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 					</div>
 				))}
 
-				<div className={styles.control}>
-					{(hoveredIndex === "enlarge" || isSelecting) && (
-						<div className={styles.tooltip} role={isSelecting ? "status" : "tooltip"}>
-							{isSelecting ? "Select a card to enlarge · Esc to cancel" : "Enlarge Card"}
+				{(() => {
+					const { icon: Icon, label, index } = CARD_TYPES[1];
+					return (
+						<div className={styles.control}>
+							{hoveredIndex === index && <div className={styles.tooltip}>{label}</div>}
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								className={cn(styles.trayButton, activeCardIndex === index && styles.selectedCard)}
+								aria-label={label}
+								aria-pressed={activeCardIndex === index}
+								onClick={() => toggleCard(index)}
+								onMouseEnter={() => setHoveredIndex(index)}
+								onMouseLeave={() => setHoveredIndex(null)}
+							>
+								<Icon size={18} />
+							</Button>
 						</div>
-					)}
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon"
-						className={cn(styles.trayButton, isSelecting && styles.selected)}
-						aria-label="Enlarge Card"
-						aria-pressed={isSelecting}
-						onClick={toggleSelection}
-						onMouseEnter={() => setHoveredIndex("enlarge")}
-						onMouseLeave={() => setHoveredIndex(null)}
-						onFocus={() => setHoveredIndex("enlarge")}
-						onBlur={() => setHoveredIndex(null)}
-					>
-						<Maximize2 size={18} />
-					</Button>
-				</div>
+					);
+				})()}
 				{/* Divider between card diagrams and the editor */}
 				<div className={styles.divider} />
 
@@ -466,6 +465,29 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 						onMouseLeave={() => setHoveredIndex(null)}
 					>
 						<Palette size={18} />
+					</Button>
+				</div>
+
+				<div className={styles.control}>
+					{(hoveredIndex === "enlarge" || isSelecting) && (
+						<div className={styles.tooltip} role={isSelecting ? "status" : "tooltip"}>
+							{isSelecting ? "Select a card to enlarge · Esc to cancel" : "Enlarge Card"}
+						</div>
+					)}
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon"
+						className={cn(styles.trayButton, isSelecting && styles.selected)}
+						aria-label="Enlarge Card"
+						aria-pressed={isSelecting}
+						onClick={toggleSelection}
+						onMouseEnter={() => setHoveredIndex("enlarge")}
+						onMouseLeave={() => setHoveredIndex(null)}
+						onFocus={() => setHoveredIndex("enlarge")}
+						onBlur={() => setHoveredIndex(null)}
+					>
+						<Maximize2 size={18} />
 					</Button>
 				</div>
 			</div>
