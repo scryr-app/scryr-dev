@@ -2,11 +2,15 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vite-plus/test";
 import {
+	DeliveryArtifactKind,
+	DeliveryConclusion,
 	DeliveryProvider,
 	DeliveryDeploymentStatus,
 	DeliveryEligibility,
 	DeliveryEvidenceState,
+	DeliveryRunStatus,
 	DeliverySourceCategory,
+	DeliveryVerification,
 	type GetBlocksQuery,
 } from "@/graphql/generated";
 import { BuildsReleasesCard } from "./BuildsReleasesCard";
@@ -142,4 +146,84 @@ it("shows source failures and rejects unsafe evidence URLs", () => {
 	);
 	for (const link of screen.getAllByRole("link"))
 		expect(link.getAttribute("href")).toMatch(/^https?:/);
+});
+
+it("draws recent outcomes and only connects a deployment with matching evidence", () => {
+	const digest = `sha256:${"a".repeat(64)}`;
+	const build = {
+		id: "91",
+		attempt: 1,
+		workflow: ".github/workflows/build.yml",
+		name: "Build",
+		commitSha: "a".repeat(40),
+		status: DeliveryRunStatus.Completed,
+		conclusion: DeliveryConclusion.Success,
+		createdAt: "2026-11-04T11:00:00Z",
+		updatedAt: "2026-11-04T11:05:00Z",
+		url: "https://github.com/example/payments/actions/runs/91",
+		jobs: [],
+	};
+	const observed = {
+		...snapshot,
+		builds: [build],
+		artifacts: [
+			{
+				id: "42",
+				kind: DeliveryArtifactKind.ActionsArtifact,
+				name: "package",
+				digest,
+				runId: "91",
+				releaseId: null,
+				expired: false,
+				url: null,
+				provenance: DeliveryVerification.Unknown,
+			},
+		],
+		releases: [
+			{
+				id: "7",
+				tag: "v1.0.0",
+				name: null,
+				publishedAt: "2026-11-04T11:30:00Z",
+				draft: false,
+				prerelease: false,
+				url: "https://github.com/example/payments/releases/tag/v1.0.0",
+				assetIds: [],
+			},
+		],
+	};
+	const { rerender } = render(
+		<BuildsReleasesCard delivery={delivery} snapshot={observed} assessments={[]} />,
+	);
+	expect(screen.getByRole("listitem", { name: "Build 91, attempt 1: success" })).toBeDefined();
+	expect(screen.getByText("1/1 passed")).toBeDefined();
+	expect(screen.getAllByText("v1.0.0").length).toBeGreaterThan(0);
+	const flow = screen.getByLabelText("Delivery evidence flow");
+	expect(flow.querySelectorAll('[class*="connected"]').length).toBe(0);
+	rerender(
+		<BuildsReleasesCard
+			delivery={delivery}
+			snapshot={{
+				...observed,
+				links: [
+					{
+						schema: "scryr.delivery.v1",
+						manifestId: "payments",
+						environment: "production",
+						deploymentId: "184",
+						buildRunId: "91",
+						buildAttempt: 1,
+						sourceRevision: build.commitSha,
+						artifactDigest: digest,
+						releaseId: "7",
+						configurationRevision: "config-1",
+					},
+				],
+			}}
+			assessments={[]}
+		/>,
+	);
+	expect(
+		screen.getByLabelText("Delivery evidence flow").querySelectorAll('[class*="connected"]').length,
+	).toBe(2);
 });

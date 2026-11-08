@@ -1,4 +1,4 @@
-import { Package } from "lucide-react";
+import { GitBranch } from "lucide-react";
 import { type ReactNode, useContext } from "react";
 import type { GetBlocksQuery } from "@/graphql/generated";
 import { CardCloseButton, CardContentInteractiveContext, CardTitle } from "./CardTitle";
@@ -27,6 +27,144 @@ function time(value: string) {
 
 function newest<T>(values: readonly T[], timestamp: (value: T) => string): T[] {
 	return [...values].sort((a, b) => timestamp(b).localeCompare(timestamp(a)));
+}
+
+function outcomeTone(value: string | null | undefined) {
+	switch (value) {
+		case "SUCCESS":
+		case "success":
+			return styles.good;
+		case "FAILURE":
+		case "failure":
+		case "CANCELLED":
+		case "cancelled":
+			return styles.bad;
+		default:
+			return styles.pending;
+	}
+}
+
+function BuildActivity({ builds }: { builds: Snapshot["builds"] }) {
+	const recent = newest(builds, (entry) => entry.createdAt)
+		.slice(0, 12)
+		.reverse();
+	const passed = recent.filter((entry) => entry.conclusion === "SUCCESS").length;
+	return (
+		<div
+			className={styles.activity}
+			aria-label={`Recent builds: ${passed} successful of ${recent.length} shown`}
+		>
+			<div className={styles.activityHeading}>
+				<span>Recent runs</span>
+				<strong>{recent.length ? `${passed}/${recent.length} passed` : "No runs collected"}</strong>
+			</div>
+			{recent.length > 0 && (
+				<div className={styles.runLine} role="list" aria-label="Build outcomes, oldest to newest">
+					{recent.map((entry) => (
+						<div
+							key={`${entry.id}:${entry.attempt}`}
+							className={`${styles.run} ${outcomeTone(entry.conclusion ?? entry.status)}`}
+							role="listitem"
+							aria-label={`Build ${entry.id}, attempt ${entry.attempt}: ${label(entry.conclusion ?? entry.status)}`}
+							title={`${entry.name} #${entry.id} · ${label(entry.conclusion ?? entry.status)} · ${time(entry.createdAt)}`}
+						/>
+					))}
+				</div>
+			)}
+			{recent.length > 0 && (
+				<div className={styles.activityAxis}>
+					<span>Older</span>
+					<span>Newest</span>
+				</div>
+			)}
+		</div>
+	);
+}
+
+function ReleaseRail({ releases }: { releases: Snapshot["releases"] }) {
+	const recent = releases.slice(0, 4).reverse();
+	return (
+		<div className={styles.releaseRail} aria-label="Recent releases, oldest to newest">
+			<div className={styles.activityHeading}>
+				<span>Recent releases</span>
+				<strong>{recent.length ? `${recent.length} shown` : "None collected"}</strong>
+			</div>
+			{recent.length > 0 && (
+				<div className={styles.releaseLine}>
+					{recent.map((release) => (
+						<div className={styles.releaseStop} key={release.id}>
+							<span aria-hidden="true" />
+							<EvidenceLink url={release.url}>{release.tag}</EvidenceLink>
+						</div>
+					))}
+				</div>
+			)}
+		</div>
+	);
+}
+
+function EnvironmentFlow({
+	deployment,
+	link,
+	build,
+	artifact,
+	runtimeVerified,
+}: {
+	deployment?: Snapshot["deployments"][number];
+	link?: Snapshot["links"][number];
+	build?: Snapshot["builds"][number];
+	artifact?: Snapshot["artifacts"][number];
+	runtimeVerified: boolean;
+}) {
+	const stages = [
+		{
+			name: "Build",
+			value: build ? `#${build.id}` : link ? `#${link.buildRunId}` : "Unknown",
+			verified: Boolean(link && build),
+			connected: false,
+		},
+		{
+			name: "Artifact",
+			value: artifact?.name ?? (link ? "Digest linked" : "Unlinked"),
+			verified: Boolean(link && artifact),
+			connected: Boolean(link && build && artifact),
+		},
+		{
+			name: "Deploy",
+			value: deployment ? `#${deployment.id}` : "None",
+			verified: Boolean(link && deployment),
+			connected: Boolean(link && artifact && deployment),
+		},
+		{
+			name: "Runtime",
+			value: runtimeVerified ? "Matched" : "Unverified",
+			verified: runtimeVerified,
+			connected: Boolean(link && deployment && runtimeVerified),
+		},
+	];
+	return (
+		<div className={styles.flow} aria-label="Delivery evidence flow">
+			{stages.map((stage, index) => (
+				<div className={styles.flowStep} key={stage.name}>
+					{index > 0 && (
+						<span
+							className={`${styles.connector} ${stage.connected ? styles.connected : ""}`}
+							aria-hidden="true"
+						/>
+					)}
+					<span
+						className={`${styles.flowNode} ${stage.verified ? styles.good : styles.pending}`}
+						aria-hidden="true"
+					/>
+					<span className={styles.flowName}>{stage.name}</span>
+					<strong title={stage.value}>{stage.value}</strong>
+				</div>
+			))}
+			<p className={styles.flowCaption}>
+				Solid lines show supported connections. Gaps need more evidence.
+			</p>
+		</div>
+	);
 }
 
 function EvidenceLink({ url, children }: { url?: string | null; children: ReactNode }) {
@@ -80,6 +218,12 @@ function Environment({
 	const link = snapshot.links.find(
 		(entry) => entry.environment === name && entry.deploymentId === current?.id,
 	);
+	const linkedBuild = snapshot.builds.find(
+		(entry) => entry.id === link?.buildRunId && entry.attempt === link.buildAttempt,
+	);
+	const linkedArtifact = snapshot.artifacts.find(
+		(entry) => entry.digest === link?.artifactDigest && !entry.expired,
+	);
 	const runtime = newest(
 		snapshot.runtime.filter((entry) => entry.environment === name),
 		(entry) => entry.observedAt,
@@ -101,6 +245,13 @@ function Environment({
 	return (
 		<section className={styles.panel} aria-label={`${name} delivery`}>
 			<h3>{name}</h3>
+			<EnvironmentFlow
+				deployment={current}
+				link={link}
+				build={linkedBuild}
+				artifact={linkedArtifact}
+				runtimeVerified={runtimeAvailable && assessment?.runningMatchesDeployment === true}
+			/>
 			<dl className={styles.facts}>
 				<dt>Latest deployment</dt>
 				<dd>
@@ -224,7 +375,7 @@ export function BuildsReleasesCard({ delivery, snapshot, assessments }: BuildsRe
 		<article className={styles.card} aria-label="Builds and releases">
 			<header className={styles.header}>
 				<CardTitle>
-					<Package aria-hidden="true" />
+					<GitBranch aria-hidden="true" />
 					Builds & releases
 				</CardTitle>
 				<CardCloseButton />
@@ -245,6 +396,22 @@ export function BuildsReleasesCard({ delivery, snapshot, assessments }: BuildsRe
 					<div className={styles.sections}>
 						<section className={styles.panel} aria-label="Build and release evidence">
 							<h3>Build & publication</h3>
+							<div className={styles.overview} aria-label="Collected delivery totals">
+								<div>
+									<strong>{snapshot.builds.length}</strong>
+									<span>Builds</span>
+								</div>
+								<div>
+									<strong>{releases.length}</strong>
+									<span>Releases</span>
+								</div>
+								<div>
+									<strong>{snapshot.deployments.length}</strong>
+									<span>Deployments</span>
+								</div>
+							</div>
+							<BuildActivity builds={snapshot.builds} />
+							<ReleaseRail releases={releases} />
 							<dl className={styles.facts}>
 								<dt>Latest build</dt>
 								<dd>
