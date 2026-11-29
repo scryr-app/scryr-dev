@@ -86,6 +86,7 @@ fn deprecated_commands_are_rejected() -> Result<(), Box<dyn Error>> {
         vec!["generate", "devcontainer"],
         vec!["generate", "artifact-json"],
         vec!["report-action-status"],
+        vec!["report", "delivery"],
     ] {
         cli_command()?
             .args(args)

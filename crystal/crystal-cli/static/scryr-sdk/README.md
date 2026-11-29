@@ -57,6 +57,25 @@ JSON uses `metricTools`; the other new names match the Python names.
 
 ## GitHub Builds & releases
 
+Declare a named local collection on the same manifest as its delivery source:
+
+```python
+from scryr import Collection, Manifest
+
+payments = Manifest(
+    name="Payments API",
+    manifest_id="payments-api",
+    delivery=payments_delivery,  # GitHubDelivery with your workflow and environments
+    collections=[
+        Collection(name="payments-builds", every_seconds=900, token_env="PAYMENTS_GH_TOKEN"),
+    ],
+)
+```
+
+Run `scryr collect payments-builds` for one snapshot, or `scryr collect --watch`
+for local interval collection. Omit `token_env` to use normal GitHub CLI
+authentication. Omit `every_seconds` to collect only on demand.
+
 Add `delivery=GitHubDelivery(...)` and a stable `manifest_id` to a Manifest to
 enable the Builds & releases card. Import the typed configuration models from
 `scryr.delivery`. See `../tests/samples/github_delivery/index.scry` for a complete
@@ -74,8 +93,8 @@ Constructing or editing it never contacts GitHub. Authenticate `gh` outside the
 manifest, then collect with:
 
 ```sh
-scryr report delivery --path index.scry --manifest payments-api --task collect --dry-run
-scryr report delivery --path index.scry --manifest payments-api --task collect
+scryr collect payments-builds --dry-run
+scryr collect payments-builds
 ```
 
 The first command previews the normalized observation; the second persists it

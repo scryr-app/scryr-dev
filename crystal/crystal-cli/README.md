@@ -375,14 +375,47 @@ commands remain supported. All reporters support `--dry-run` and `--json`.
 
 ### GitHub builds and releases
 
+Use `scryr collect` from the directory containing your trusted `index.scry`.
+The manifest's `delivery` selects the GitHub repository, workflow, artifacts,
+and environments. Its `collections` list names the local jobs that pull that data:
+
+```python
+from scryr import Collection, Manifest
+
+api = Manifest(
+    name="Payments API",
+    manifest_id="payments-api",
+    delivery=payments_delivery,  # The GitHubDelivery defined in this file.
+    collections=[
+        Collection(name="github-delivery", every_seconds=900, token_env="SCRYR_GITHUB_TOKEN"),
+    ],
+)
+```
+
+Set the named variable in the runner's environment to a GitHub token with read
+access to the selected sources, or omit `token_env` to use normal GitHub CLI
+authentication. Only the variable name belongs in source. Scryr upload credentials
+and the endpoint are configured separately, as for `scryr push`.
+
+```sh
+scryr collect github-delivery --dry-run  # Fetch and preview one collection
+scryr collect                            # Run all collections once
+scryr collect --watch                    # Run scheduled collections locally
+```
+
+Watch runs each scheduled collection immediately, then waits its configured
+interval after each attempt. Restart the process after editing the manifest.
+Omit `every_seconds` for
+manual collection. Serve or push the diagram to the same Scryr endpoint to view
+the collected evidence. Existing delivery manifests also work with one-shot
+collection using their stable manifest ID as the collection name.
+
 Configure `Manifest.delivery` in `index.scry`, then collect its selected GitHub
 workflows, release assets, and deployment environments:
 
 ```bash
 gh auth login
-scryr report delivery --path index.scry --manifest payments-api --task collect --dry-run
-scryr report delivery --path index.scry --manifest payments-api --task collect
-scryr report delivery --path index.scry --manifest payments-api --task verify
+scryr collect github-delivery --task verify
 ```
 
 The collector uses the open-source `gh` executable and its existing authentication.

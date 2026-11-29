@@ -95,6 +95,26 @@ pub(crate) struct QueryArgs {
     pub json: bool,
 }
 
+/// Run manifest-declared collection locally.
+#[derive(Args, Debug, Clone)]
+pub(crate) struct CollectArgs {
+    #[command(flatten)]
+    pub common: GenerateCommonArgs,
+    /// Collect only the integration with this name.
+    pub name: Option<String>,
+    /// Run scheduled integrations immediately and repeat at their declared interval.
+    #[arg(long, conflicts_with = "file")]
+    pub watch: bool,
+    #[command(flatten)]
+    pub delivery: super::observations::DeliveryOptions,
+    /// Print each upload result as JSON.
+    #[arg(long)]
+    pub json: bool,
+    /// Fetch and validate observations and print them locally.
+    #[arg(long)]
+    pub dry_run: bool,
+}
+
 /// Source selection for reporters, with explicit-ID compatibility mode.
 #[derive(Args, Debug, Clone)]
 pub(crate) struct ReportSourceArgs {

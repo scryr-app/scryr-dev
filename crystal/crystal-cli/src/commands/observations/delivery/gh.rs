@@ -9,22 +9,35 @@ const MAX_OUTPUT: u64 = 20_000_000;
 
 pub(super) struct GitHub {
     pub host: String,
+    token: Option<String>,
     #[cfg(test)]
     responses: Option<std::collections::HashMap<String, Value>>,
 }
 
 impl GitHub {
-    pub(super) const fn new(host: String) -> Self {
-        Self {
+    pub(super) fn new(host: String, token_env: Option<&str>) -> Result<Self, String> {
+        let token = token_env
+            .map(|name| {
+                std::env::var(name)
+                    .ok()
+                    .filter(|value| !value.trim().is_empty())
+                    .ok_or_else(|| {
+                        format!("Set the configured GitHub token environment variable {name}")
+                    })
+            })
+            .transpose()?;
+        Ok(Self {
             host,
+            token,
             #[cfg(test)]
             responses: None,
-        }
+        })
     }
     #[cfg(test)]
     pub(super) fn fixture(responses: std::collections::HashMap<String, Value>) -> Self {
         Self {
             host: "github.com".into(),
+            token: None,
             responses: Some(responses),
         }
     }
@@ -36,7 +49,8 @@ impl GitHub {
                 .cloned()
                 .ok_or_else(|| format!("Unconfigured fixture request: {endpoint}"));
         }
-        let bytes = execute(&["api", "--hostname", &self.host, "--method", "GET", endpoint])?;
+        let bytes =
+            self.execute(&["api", "--hostname", &self.host, "--method", "GET", endpoint])?;
         serde_json::from_slice(&bytes).map_err(|_| "GitHub returned malformed JSON".into())
     }
 
@@ -68,59 +82,78 @@ impl GitHub {
     }
 }
 
-pub(super) fn execute(args: &[&str]) -> Result<Vec<u8>, String> {
-    execute_bounded(args, MAX_OUTPUT, None)
-}
+impl GitHub {
+    fn command(&self) -> Command {
+        let mut command = Command::new("gh");
+        if let Some(token) = &self.token {
+            let host = self.host.to_ascii_lowercase();
+            let key =
+                if host == "github.com" || host.ends_with(".ghe.com") || host == "github.localhost"
+                {
+                    "GH_TOKEN"
+                } else {
+                    "GH_ENTERPRISE_TOKEN"
+                };
+            command.env(key, token);
+        }
+        command
+    }
+    pub(super) fn execute(&self, args: &[&str]) -> Result<Vec<u8>, String> {
+        self.execute_bounded(args, MAX_OUTPUT, None)
+    }
 
-pub(super) fn execute_bounded(
-    args: &[&str],
-    maximum: u64,
-    directory: Option<&std::path::Path>,
-) -> Result<Vec<u8>, String> {
-    let mut stdout = tempfile::tempfile().map_err(|e| e.to_string())?;
-    let stderr = tempfile::tempfile().map_err(|e| e.to_string())?;
-    let mut child = Command::new("gh")
-        .args(args)
-        .env("GH_PROMPT_DISABLED", "1")
-        .env("GH_PAGER", "cat")
-        .stdin(Stdio::null())
-        .stdout(stdout.try_clone().map_err(|e| e.to_string())?)
-        .stderr(stderr.try_clone().map_err(|e| e.to_string())?)
-        .spawn()
-        .map_err(
-            |_| "Unable to start gh; install GitHub CLI and authenticate with gh auth login",
-        )?;
-    let started = Instant::now();
-    loop {
-        if started.elapsed() > Duration::from_secs(45)
-            || stdout.metadata().map_err(|e| e.to_string())?.len() > maximum
-            || stderr.metadata().map_err(|e| e.to_string())?.len() > MAX_OUTPUT
-            || directory
-                .is_some_and(|path| directory_size(path).map_or(true, |size| size > maximum))
-        {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err("GitHub request exceeded its time or output limit".into());
-        }
-        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
-            if !status.success() {
-                // Do not echo provider errors: they can contain credentials or private URLs.
-                return Err(format!(
-                    "GitHub request failed ({status}); check gh authentication and repository read permissions"
-                ));
+    pub(super) fn execute_bounded(
+        &self,
+        args: &[&str],
+        maximum: u64,
+        directory: Option<&std::path::Path>,
+    ) -> Result<Vec<u8>, String> {
+        let mut stdout = tempfile::tempfile().map_err(|e| e.to_string())?;
+        let stderr = tempfile::tempfile().map_err(|e| e.to_string())?;
+        let mut child = self
+            .command()
+            .args(args)
+            .env("GH_PROMPT_DISABLED", "1")
+            .env("GH_PAGER", "cat")
+            .stdin(Stdio::null())
+            .stdout(stdout.try_clone().map_err(|e| e.to_string())?)
+            .stderr(stderr.try_clone().map_err(|e| e.to_string())?)
+            .spawn()
+            .map_err(
+                |_| "Unable to start gh; install GitHub CLI and authenticate with gh auth login",
+            )?;
+        let started = Instant::now();
+        loop {
+            if started.elapsed() > Duration::from_secs(45)
+                || stdout.metadata().map_err(|e| e.to_string())?.len() > maximum
+                || stderr.metadata().map_err(|e| e.to_string())?.len() > MAX_OUTPUT
+                || directory
+                    .is_some_and(|path| directory_size(path).map_or(true, |size| size > maximum))
+            {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err("GitHub request exceeded its time or output limit".into());
             }
-            stdout.rewind().map_err(|e| e.to_string())?;
-            let mut bytes = Vec::new();
-            stdout
-                .take(maximum + 1)
-                .read_to_end(&mut bytes)
-                .map_err(|e| e.to_string())?;
-            if bytes.len() as u64 > maximum {
-                return Err("GitHub response exceeds its size limit".into());
+            if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
+                if !status.success() {
+                    // Do not echo provider errors: they can contain credentials or private URLs.
+                    return Err(format!(
+                        "GitHub request failed ({status}); check gh authentication and repository read permissions"
+                    ));
+                }
+                stdout.rewind().map_err(|e| e.to_string())?;
+                let mut bytes = Vec::new();
+                stdout
+                    .take(maximum + 1)
+                    .read_to_end(&mut bytes)
+                    .map_err(|e| e.to_string())?;
+                if bytes.len() as u64 > maximum {
+                    return Err("GitHub response exceeds its size limit".into());
+                }
+                return Ok(bytes);
             }
-            return Ok(bytes);
+            std::thread::sleep(Duration::from_millis(100));
         }
-        std::thread::sleep(Duration::from_millis(100));
     }
 }
 
@@ -147,6 +180,36 @@ pub(super) fn segment(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn explicit_authentication_is_scoped_to_the_provider_process() {
+        for (host, key) in [
+            ("github.com", "GH_TOKEN"),
+            ("tenant.ghe.com", "GH_TOKEN"),
+            ("git.example.org", "GH_ENTERPRISE_TOKEN"),
+        ] {
+            let api = super::GitHub {
+                host: host.into(),
+                token: Some("fixture-value".into()),
+                responses: None,
+            };
+            let command = api.command();
+            assert!(
+                command
+                    .get_envs()
+                    .any(|(k, value)| k == key && value == Some("fixture-value".as_ref()))
+            );
+            assert_eq!(command.get_args().count(), 0);
+        }
+    }
+
+    #[test]
+    fn missing_named_token_fails_before_contacting_github() {
+        assert!(
+            super::GitHub::new("github.com".into(), Some("SCRYR_TEST_ABSENT_AUTH_83DB")).is_err()
+        );
+        assert!(super::GitHub::new("github.com".into(), None).is_ok());
+    }
+
     #[test]
     fn endpoint_segments_cannot_inject_query_parameters() {
         assert_eq!(

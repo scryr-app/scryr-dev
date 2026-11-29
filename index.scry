@@ -1,6 +1,6 @@
 """Scryr's CLI, server, and map, with GitHub delivery sources for this repository."""
 
-from scryr import Diagram, Forge, ForgeTool, Info, Manifest
+from scryr import Collection, Diagram, Forge, ForgeTool, Info, Manifest
 from scryr.delivery import (
     ActionsBuildSource,
     DeliveryEnvironment,
@@ -53,6 +53,7 @@ scryr_cli = Manifest(
         owners="Scryr",
     ),
     delivery=_delivery,
+    collections=[Collection(name="github-delivery", every_seconds=900)],
 )
 
 scryr_server = Manifest(

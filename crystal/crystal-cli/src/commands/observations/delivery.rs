@@ -3,26 +3,24 @@
 mod gh;
 mod normalize;
 
-use crate::args::DeliveryArgs;
+use crate::args::{CollectArgs, default_endpoint};
 use crystal_core::delivery::{DeliverySnapshot, GitHubDelivery};
 use crystal_core::reports::{Report, ReportData};
 use serde_json::{Value, json};
 
-pub(super) async fn run(args: &DeliveryArgs) -> Result<(), String> {
-    let mut source = args.source.clone();
-    if source.path.is_none() {
-        source.path = Some("index.scry".into());
-    }
-    let (manifest, _) = super::super::report_config::resolve(&source, &args.manifest_id)?
-        .ok_or("Delivery collection requires an index.scry configuration")?;
+pub(crate) async fn run_manifest(
+    args: &CollectArgs,
+    manifest: &Value,
+    token_env: Option<&str>,
+) -> Result<(), String> {
     let manifest_id = manifest["manifestId"]
         .as_str()
         .ok_or("Missing manifest ID")?;
     let config: GitHubDelivery = serde_json::from_value(manifest["delivery"].clone())
         .map_err(|e| format!("Invalid or missing delivery configuration: {e}"))?;
     config.validate()?;
-    let task = args.resolve_task(&config.tasks)?;
-    let snapshot = if let Some(path) = &args.file {
+    let task = args.delivery.resolve_task(&config.tasks)?;
+    let snapshot = if let Some(path) = &args.delivery.file {
         let metadata = std::fs::metadata(path).map_err(|e| e.to_string())?;
         if metadata.len() > 2_000_000 {
             return Err("Delivery snapshot exceeds 2 MB".into());
@@ -34,9 +32,12 @@ pub(super) async fn run(args: &DeliveryArgs) -> Result<(), String> {
         let id = manifest_id.to_owned();
         let limit = task.limit;
         let verify = task.verify_attestations;
-        tokio::task::spawn_blocking(move || normalize::collect(&config, &id, limit, verify))
-            .await
-            .map_err(|e| e.to_string())??
+        let api = gh::GitHub::new(config.repository.host.clone(), token_env)?;
+        tokio::task::spawn_blocking(move || {
+            normalize::collect_with_api(&config, &id, limit, verify, &api)
+        })
+        .await
+        .map_err(|e| e.to_string())??
     };
     if snapshot.host != config.repository.host
         || snapshot.repository != format!("{}/{}", config.repository.owner, config.repository.name)
@@ -70,12 +71,17 @@ pub(super) async fn run(args: &DeliveryArgs) -> Result<(), String> {
         );
         return Ok(());
     }
-    let mut request = super::client()?.post(super::super::report::endpoint(&args.endpoint)?)
+    let endpoint = args
+        .common
+        .graphql_url
+        .clone()
+        .unwrap_or_else(default_endpoint);
+    let mut request = super::client()?.post(super::super::report::endpoint(&endpoint)?)
         .json(&json!({"query":"mutation Report($manifestId: String!, $report: JSON!) { recordReport(manifestId: $manifestId, report: $report) }", "variables":variables}));
-    if let Some(token) = super::super::report::reporting_token(&args.endpoint).await? {
+    if let Some(token) = super::super::report::reporting_token(&endpoint).await? {
         request = request.bearer_auth(token);
     }
-    if let Some(org) = &args.clerk_org_id {
+    if let Some(org) = &args.common.clerk_org_id {
         request = request.header("X-Scryr-Clerk-Org-Id", org);
     }
     let response = request.send().await.map_err(|e| e.to_string())?;

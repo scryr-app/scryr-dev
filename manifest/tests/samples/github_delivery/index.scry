@@ -2,7 +2,7 @@
 
 Replace example/payments and workflow/artifact selectors with your repository.
 Authenticate gh outside the manifest, then run the selected delivery task:
-scryr report delivery --path index.scry --manifest payments-api --task collect
+scryr collect payments-api
 """
 
 from scryr import Diagram, Forge, ForgeTool, Info, Manifest, SemVer

@@ -95,22 +95,7 @@ fn source(
     });
 }
 
-pub(super) fn collect(
-    config: &GitHubDelivery,
-    manifest_id: &str,
-    limit: u32,
-    verify: bool,
-) -> Result<DeliverySnapshot, String> {
-    collect_with_api(
-        config,
-        manifest_id,
-        limit,
-        verify,
-        &GitHub::new(config.repository.host.clone()),
-    )
-}
-
-fn collect_with_api(
+pub(super) fn collect_with_api(
     config: &GitHubDelivery,
     manifest_id: &str,
     limit: u32,
@@ -501,7 +486,7 @@ fn report(
             .path()
             .to_str()
             .ok_or("Invalid temporary report path")?;
-        gh::execute_bounded(
+        api.execute_bounded(
             &[
                 "run",
                 "download",
@@ -550,7 +535,7 @@ fn verify_asset(
     if asset["size"].as_u64().is_none_or(|size| size > 256_000_000) {
         return Err("Release asset exceeds the 256 MB attestation verification limit".into());
     }
-    let bytes = gh::execute_bounded(
+    let bytes = api.execute_bounded(
         &[
             "api",
             "--hostname",
@@ -581,7 +566,7 @@ fn verify_asset(
     let directory = tempfile::tempdir().map_err(|e| e.to_string())?;
     let path = directory.path().join("artifact");
     std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
-    let output = gh::execute(&[
+    let output = api.execute(&[
         "attestation",
         "verify",
         path.to_str().ok_or("Invalid temporary asset path")?,

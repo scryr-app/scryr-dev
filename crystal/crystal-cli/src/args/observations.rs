@@ -10,8 +10,6 @@ pub(crate) struct ReportsArgs {
 }
 #[derive(Clone, Debug, Subcommand)]
 pub(crate) enum ReportCommand {
-    /// Collect GitHub builds, releases and deployments configured in index.scry.
-    Delivery(DeliveryArgs),
     /// Report a GitHub workflow event.
     Actions(super::ReportArgs),
     /// Import `JUnit` XML results from one complete suite/shard.
@@ -25,16 +23,7 @@ pub(crate) enum ReportCommand {
 }
 
 #[derive(Clone, Debug, Args)]
-pub(crate) struct DeliveryArgs {
-    #[command(flatten)]
-    pub source: super::ReportSourceArgs,
-    /// Stable manifest identity; configuration is still loaded from index.scry.
-    #[arg(long, default_value = "")]
-    pub manifest_id: String,
-    #[arg(long, alias = "graphql-url", env = "SCRYR_ENDPOINT", default_value_t = super::workflow::default_endpoint())]
-    pub endpoint: String,
-    #[arg(long, env = "SCRYR_CLERK_ORG_ID")]
-    pub clerk_org_id: Option<String>,
+pub(crate) struct DeliveryOptions {
     /// Import a previously collected, typed delivery snapshot instead of contacting GitHub.
     #[arg(long)]
     pub file: Option<PathBuf>,
@@ -47,11 +36,6 @@ pub(crate) struct DeliveryArgs {
     /// Download release assets and verify their digests and build-workflow attestations.
     #[arg(long, conflicts_with = "file")]
     pub verify_attestations: bool,
-    /// Print the validated report without uploading it.
-    #[arg(long)]
-    pub dry_run: bool,
-    #[arg(long)]
-    pub json: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
@@ -60,7 +44,7 @@ pub(crate) enum DeliveryTaskName {
     Verify,
 }
 
-impl DeliveryArgs {
+impl DeliveryOptions {
     pub(crate) fn resolve_task(
         &self,
         tasks: &crystal_core::delivery::DeliveryTasks,
@@ -147,10 +131,10 @@ mod tests {
     #[derive(Parser)]
     struct DeliveryCli {
         #[command(flatten)]
-        delivery: DeliveryArgs,
+        delivery: DeliveryOptions,
     }
 
-    fn parse(arguments: &[&str]) -> Result<DeliveryArgs, clap::Error> {
+    fn parse(arguments: &[&str]) -> Result<DeliveryOptions, clap::Error> {
         DeliveryCli::try_parse_from(std::iter::once("delivery").chain(arguments.iter().copied()))
             .map(|parsed| parsed.delivery)
     }

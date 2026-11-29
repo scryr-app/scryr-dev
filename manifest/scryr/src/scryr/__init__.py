@@ -55,6 +55,7 @@ from .types import (
     parse_version,
 )
 
+Collection = _manifest.Collection
 Diagram = _manifest.Diagram
 Forge = _manifest.Forge
 ForgeEnvDirective = _manifest.ForgeEnvDirective
@@ -77,6 +78,7 @@ __all__ = [
     "CICDToolType",
     "CalendarVersion",
     "Classification",
+    "Collection",
     "CredentialRef",
     "DeliveryEnvironment",
     "DeliveryReportSchema",
