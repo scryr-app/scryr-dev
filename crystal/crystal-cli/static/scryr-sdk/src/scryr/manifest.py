@@ -16,6 +16,7 @@ from pydantic import (
     model_validator,
 )
 
+from .delivery import GitHubDelivery
 from .metrics_source import PostHogSource  # noqa: TC001
 from .types import (
     CalendarVersion,
@@ -81,6 +82,19 @@ class _Section(BaseModel):
         populate_by_name=True,
         serialize_by_alias=True,
         validate_default=True,
+    )
+
+
+class Collection(_Section):
+    """Configure a named local collector and its optional watch interval."""
+
+    name: str = Field(min_length=1, max_length=256, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$")
+    provider: Literal["github-delivery"] = "github-delivery"
+    every_seconds: int | None = Field(
+        default=None, ge=1, le=31536000, strict=True, alias="everySeconds"
+    )
+    token_env: str | None = Field(
+        default=None, max_length=256, pattern=r"^[A-Za-z_][A-Za-z0-9_]*$", alias="tokenEnv"
     )
 
 
@@ -427,6 +441,8 @@ class Manifest(BaseModel):
     # domain-level Manifest section models rather than UI component references.
     info: Info = Field(default_factory=Info)
     analytics: PostHogSource | None = Field(default=None)
+    delivery: GitHubDelivery | None = Field(default=None)
+    collections: list[Collection] = Field(default_factory=list, exclude_if=lambda value: not value)
     other_diagram: OtherDiagram | None = Field(
         default=None,
         serialization_alias="otherDiagram",
@@ -445,6 +461,8 @@ class Manifest(BaseModel):
         forges: list[Label | str] | None = None,
         info: Info | None = None,
         analytics: PostHogSource | None = None,
+        delivery: GitHubDelivery | None = None,
+        collections: list[Collection] | None = None,
         other_diagram: OtherDiagram | None = None,
         description: Markdown | str | None = None,
         version: Version | str | None = None,
@@ -470,6 +488,8 @@ class Manifest(BaseModel):
             "connections": connections,
             "forges": forges,
             "analytics": analytics,
+            "delivery": delivery,
+            "collections": collections,
             "other_diagram": other_diagram,
         }
         data.update(
@@ -501,6 +521,19 @@ class Manifest(BaseModel):
             data["info"] = info
 
         super().__init__(**data)
+
+    @model_validator(mode="after")
+    def _validate_delivery_identity(self) -> Manifest:
+        if self.collections and self.delivery is None:
+            msg = "GitHub delivery collection requires a delivery configuration"
+            raise ValueError(msg)
+        if len({entry.name for entry in self.collections}) != len(self.collections):
+            msg = "Collection names must be unique within a manifest"
+            raise ValueError(msg)
+        if self.delivery is not None and self.manifest_id is None:
+            msg = "Delivery configuration requires a stable manifest_id"
+            raise ValueError(msg)
+        return self
 
     @field_serializer("classification")
     def _serialize_classification(self, value: Classification) -> str:
@@ -561,6 +594,7 @@ class Manifest(BaseModel):
 
 
 _MANIFEST_QUERY_SECTION_MODELS: dict[str, type[BaseModel]] = {
+    "delivery": GitHubDelivery,
     "info": Info,
     "other_diagram": OtherDiagram,
 }

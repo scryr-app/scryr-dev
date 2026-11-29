@@ -36,7 +36,7 @@ it.each([
 	expect(screen.queryByText(label)).toBeNull();
 });
 
-it("offers only Info and Diagrams card categories", () => {
+it("offers Info, Diagrams, and Builds card categories", () => {
 	render(
 		<MapTrayProvider>
 			<MapTray isPyodideOpen={false} onTogglePyodide={vi.fn()} />
@@ -46,9 +46,24 @@ it("offers only Info and Diagrams card categories", () => {
 	const diagrams = screen.getByRole("button", { name: "Diagrams" });
 	fireEvent.click(diagrams);
 	expect(diagrams.getAttribute("aria-pressed")).toBe("true");
+	const delivery = screen.getByRole("button", { name: "Builds" });
+	fireEvent.click(delivery);
+	expect(delivery.getAttribute("aria-pressed")).toBe("true");
 	for (const name of ["GitHub", "Metrics", "CI/CD", "Tests", "Dependencies", "Performance"]) {
 		expect(screen.queryByRole("button", { name })).toBeNull();
 	}
+});
+
+it("places Diagrams in the former enlarge slot and Enlarge Card at the far right", () => {
+	render(
+		<MapTrayProvider>
+			<MapTray isPyodideOpen={false} onTogglePyodide={vi.fn()} />
+		</MapTrayProvider>,
+	);
+	const buttons = screen.getAllByRole("button");
+	const labels = buttons.map((button) => button.getAttribute("aria-label"));
+	expect(labels.indexOf("Diagrams")).toBe(labels.indexOf("Builds") + 1);
+	expect(labels.at(-1)).toBe("Enlarge Card");
 });
 
 it("offers an enlarge tooltip and lets users enter and cancel card selection", () => {

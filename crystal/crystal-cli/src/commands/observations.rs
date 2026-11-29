@@ -3,6 +3,7 @@
 use crate::args::{ObservationArgs, ReportCommand, ReportsArgs};
 use crystal_core::reports::{DependencyAlert, Report, ReportData};
 use serde_json::{Value, json};
+pub(super) mod delivery;
 mod parsers;
 
 fn required<'a>(v: Option<&'a str>, name: &str) -> Result<&'a str, String> {
@@ -199,6 +200,7 @@ pub(crate) async fn run(args: &ReportsArgs) -> Result<(), String> {
             ReportData::Tests { .. } => "junit",
             ReportData::Coverage { .. } => a.format.as_deref().unwrap_or("coverage"),
             ReportData::Deployment { .. } => "cli",
+            ReportData::Delivery { .. } => "github",
         }
         .into(),
         scope,
