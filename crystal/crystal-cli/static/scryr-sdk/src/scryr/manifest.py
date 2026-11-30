@@ -18,6 +18,7 @@ from pydantic import (
 
 from .delivery import GitHubDelivery
 from .metrics_source import PostHogSource  # noqa: TC001
+from .security import TrivySecurity
 from .types import (
     CalendarVersion,
     Classification,
@@ -90,7 +91,7 @@ class Collection(_Section):
     """Configure a named local collector and its optional watch interval."""
 
     name: str = Field(min_length=1, max_length=256, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$")
-    provider: Literal["github-delivery", "junit"] = "github-delivery"
+    provider: Literal["github-delivery", "junit", "trivy"] = "github-delivery"
     every_seconds: int | None = Field(
         default=None, ge=1, le=31536000, strict=True, alias="everySeconds"
     )
@@ -102,6 +103,9 @@ class Collection(_Section):
     def _validate_credentials(self) -> Collection:
         if self.provider == "junit" and self.token_env is not None:
             msg = "JUnit collection does not accept token_env"
+            raise ValueError(msg)
+        if self.provider == "trivy" and self.token_env is not None:
+            msg = "Trivy collection does not accept token_env"
             raise ValueError(msg)
         return self
 
@@ -453,6 +457,7 @@ class Manifest(BaseModel):
     verification: JUnitVerification | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
+    security: TrivySecurity | None = Field(default=None, exclude_if=lambda value: value is None)
     collections: list[Collection] = Field(default_factory=list, exclude_if=lambda value: not value)
     other_diagram: OtherDiagram | None = Field(
         default=None,
@@ -474,6 +479,7 @@ class Manifest(BaseModel):
         analytics: PostHogSource | None = None,
         delivery: GitHubDelivery | None = None,
         verification: JUnitVerification | None = None,
+        security: TrivySecurity | None = None,
         collections: list[Collection] | None = None,
         other_diagram: OtherDiagram | None = None,
         description: Markdown | str | None = None,
@@ -502,6 +508,7 @@ class Manifest(BaseModel):
             "analytics": analytics,
             "delivery": delivery,
             "verification": verification,
+            "security": security,
             "collections": collections,
             "other_diagram": other_diagram,
         }
@@ -548,6 +555,17 @@ class Manifest(BaseModel):
         if self.delivery is not None and self.manifest_id is None:
             msg = "Delivery configuration requires a stable manifest_id"
             raise ValueError(msg)
+        trivy_collections = sum(entry.provider == "trivy" for entry in self.collections)
+        if self.security is None and trivy_collections:
+            msg = "Trivy collection requires a security configuration"
+            raise ValueError(msg)
+        if self.security is not None:
+            if self.manifest_id is None:
+                msg = "Security configuration requires a stable manifest_id"
+                raise ValueError(msg)
+            if trivy_collections != 1:
+                msg = "Security configuration requires exactly one Trivy collection"
+                raise ValueError(msg)
         junit_collections = sum(entry.provider == "junit" for entry in self.collections)
         if self.verification is None:
             if junit_collections:
@@ -631,6 +649,7 @@ _MANIFEST_QUERY_SECTION_MODELS: dict[str, type[BaseModel]] = {
     "info": Info,
     "other_diagram": OtherDiagram,
     "verification": JUnitVerification,
+    "security": TrivySecurity,
 }
 
 _MANIFEST_QUERY_FIELD_ALIASES: dict[str, str] = {

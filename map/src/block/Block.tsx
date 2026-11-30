@@ -1,6 +1,12 @@
 import { useEffect } from "react";
 import { cameraStore } from "@/camera";
-import { BuildsReleasesCard, InfoCard, OtherDiagramCard, VerificationCard } from "@/cards";
+import {
+	BuildsReleasesCard,
+	InfoCard,
+	OtherDiagramCard,
+	SecurityCard,
+	VerificationCard,
+} from "@/cards";
 import { useMapTray } from "@/cards/MapTrayContext";
 import type { GetBlocksQuery } from "@/graphql/generated";
 import { currentTheme } from "@/theme/theme";
@@ -136,6 +142,18 @@ export function Block({
 							verification={blockData.verification}
 							diagramCommitSha={diagramCommitSha}
 							onShowConnection={onShowVerificationConnection}
+						/>,
+					]
+				: [],
+		},
+		{
+			components: blockData?.security
+				? [
+						<SecurityCard
+							key="security-card"
+							security={blockData.security}
+							diagramCommitSha={diagramCommitSha}
+							owner={owners}
 						/>,
 					]
 				: [],

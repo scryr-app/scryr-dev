@@ -402,3 +402,49 @@ test("delivery card separates recorded deployment from runtime and rollback evid
 	}
 	expect(errors).toEqual([]);
 });
+
+test("security findings open through the map toolbar", async ({ page }) => {
+	const securityBlock = {
+		...blocks[0],
+		tags: [],
+		connections: [],
+		security: {
+			name: "orders-security",
+			result: {
+				commitSha: "a".repeat(40),
+				observedAt: "2026-11-04T12:00:00Z",
+				reportUrl: null,
+				findings: [
+					{
+						id: "CVE-2000-0001",
+						target: "package-lock.json",
+						packageName: "example-dependency",
+						installedVersion: "1.0.0",
+						fixedVersion: "1.0.1",
+						severity: "HIGH",
+					},
+				],
+			},
+		},
+	};
+	await page.route("**/graphql", async (route) => {
+		const query = route.request().postDataJSON().query as string;
+		const data = query.includes("GetBlocks")
+			? { blocks: [securityBlock] }
+			: query.includes("GetScryrMaps")
+				? { scryrMaps: [] }
+				: query.includes("HealthCheck")
+					? { health: { status: "ok", databaseOk: true } }
+					: { manifestDocument: null };
+		await route.fulfill({ json: { data } });
+	});
+	await page.goto(base);
+	await expect(page.locator("[data-card-id]")).toHaveCount(2, { timeout: 60_000 });
+	await page.getByRole("button", { name: "Hide terminal file" }).click();
+	await page.getByRole("button", { name: "Security", exact: true }).click();
+	const card = surface(page, "Orders API", 4);
+	await focus(page, card);
+	await expect(card.getByRole("article", { name: "Security" })).toBeVisible();
+	await expect(card.getByText("CVE-2000-0001", { exact: true })).toBeVisible();
+	await expect(card.getByText("1.0.1", { exact: true })).toBeVisible();
+});

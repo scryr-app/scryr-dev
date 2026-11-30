@@ -1,4 +1,4 @@
-"""Scryr's CLI, server, and map, with delivery and test evidence sources."""
+"""Scryr's CLI, server, and map, with delivery, test, and security evidence sources."""
 
 from scryr import Collection, Diagram, Forge, ForgeTool, Info, Manifest
 from scryr.delivery import (
@@ -12,6 +12,7 @@ from scryr.delivery import (
     GitHubReleaseSource,
     GitHubRepository,
 )
+from scryr.security import TrivySecurity
 from scryr.types import Classification, Markdown, ProgrammingLanguage, WebFramework
 from scryr.verification import JUnitVerification
 
@@ -38,6 +39,7 @@ _delivery = GitHubDelivery(
 )
 
 _verification = JUnitVerification(report_path=".cache/verification/manifest.xml")
+_security = TrivySecurity(report_path=".cache/security/trivy.json")
 
 scryr_cli = Manifest(
     manifest_id="scryr/cli",
@@ -57,9 +59,11 @@ scryr_cli = Manifest(
     ),
     delivery=_delivery,
     verification=_verification,
+    security=_security,
     collections=[
         Collection(name="github-delivery", every_seconds=900),
         Collection(name="scryr-tests", provider="junit"),
+        Collection(name="scryr-security", provider="trivy"),
     ],
 )
 

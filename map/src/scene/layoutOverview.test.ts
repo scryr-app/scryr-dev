@@ -31,6 +31,7 @@ function block(name: string, connections: string[] = [], tags: string[] = []): B
 		rawJsonString: "{}",
 		deliveryAssessments: [],
 		verification: null,
+		security: null,
 	};
 }
 

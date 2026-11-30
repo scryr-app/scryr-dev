@@ -544,6 +544,33 @@ export PYTEST_ADDOPTS="${PYTEST_ADDOPTS:-} --junitxml=../.cache/verification/man
 mise run verify:test:unit:manifest
 '''
 
+[tasks."contribute:security:report"]
+description = "Scan the current Git commit for dependency vulnerabilities with Trivy"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+command -v trivy >/dev/null || { echo "Install Trivy 0.65.0 or newer to collect security evidence" >&2; exit 1; }
+revision="$(git rev-parse --verify HEAD)"
+report_dir="$(pwd)/.cache/security"
+mkdir -p "$report_dir"
+scratch="$(mktemp -d "$report_dir/scan.XXXXXXXX")"
+trap 'rm -rf "$scratch"' EXIT
+git clone --quiet --no-hardlinks --no-checkout -- . "$scratch/repo"
+git -C "$scratch/repo" -c advice.detachedHead=false checkout --quiet --detach "$revision"
+trivy repo --scanners vuln --format json --output "$scratch/trivy.json" "$scratch/repo"
+python - "$revision" "$scratch/trivy.json" <<'PYTHON'
+import json
+import sys
+from pathlib import Path
+
+revision, path = sys.argv[1:]
+report = json.loads(Path(path).read_text())
+if report.get("Metadata", {}).get("Commit") != revision:
+    raise SystemExit(f"Trivy report must identify scanned commit {revision}")
+PYTHON
+mv -f "$scratch/trivy.json" "$report_dir/trivy.json"
+'''
+
 [tasks."verify:test:unit:map"]
 description = "Run frontend unit tests"
 run = "vp -C map run test"

@@ -70,7 +70,7 @@ pub async fn read_document(
         .iter()
         .filter(|m| m.folder_path == selected.folder_path && m.file_name == selected.file_name)
     {
-        let (_, content) = read_store::read_by_scry_identifier(pool, org, &map.id)
+        let (_, content, _) = read_store::read_by_scry_identifier(pool, org, &map.id)
             .await?
             .ok_or("Diagram changed while reading source; reload")?;
         if map.id == selected.id {
