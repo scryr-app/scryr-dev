@@ -72,6 +72,18 @@ impl Block {
             .map_err(|error| async_graphql::Error::new(error.to_string()))
     }
 
+    /// Declared load test and its organization-scoped observation.
+    /// # Errors
+    /// Rejects malformed performance data.
+    pub async fn performance(&self) -> async_graphql::Result<Option<super::PerformanceResult>> {
+        self.raw_json
+            .get("performanceResult")
+            .cloned()
+            .map(serde_json::from_value)
+            .transpose()
+            .map_err(|error| async_graphql::Error::new(error.to_string()))
+    }
+
     /// Declarative GitHub delivery sources, without credentials or network access.
     /// # Errors
     /// Rejects an invalid persisted configuration.

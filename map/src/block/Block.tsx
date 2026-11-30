@@ -4,6 +4,7 @@ import {
 	BuildsReleasesCard,
 	InfoCard,
 	OtherDiagramCard,
+	PerformanceCard,
 	SecurityCard,
 	VerificationCard,
 } from "@/cards";
@@ -154,6 +155,17 @@ export function Block({
 							security={blockData.security}
 							diagramCommitSha={diagramCommitSha}
 							owner={owners}
+						/>,
+					]
+				: [],
+		},
+		{
+			components: blockData?.performance
+				? [
+						<PerformanceCard
+							key="performance-card"
+							performance={blockData.performance}
+							diagramCommitSha={diagramCommitSha}
 						/>,
 					]
 				: [],

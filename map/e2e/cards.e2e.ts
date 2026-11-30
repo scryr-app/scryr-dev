@@ -448,3 +448,59 @@ test("security findings open through the map toolbar", async ({ page }) => {
 	await expect(card.getByText("CVE-2000-0001", { exact: true })).toBeVisible();
 	await expect(card.getByText("1.0.1", { exact: true })).toBeVisible();
 });
+
+test("performance evidence opens from the toolbar and the focus picker", async ({ page }) => {
+	const performanceBlock = {
+		...blocks[0],
+		tags: [],
+		connections: [],
+		performance: {
+			name: "orders-performance",
+			scenario: "Place an order",
+			environment: "staging",
+			result: {
+				commitSha: "a".repeat(40),
+				observedAt: "2026-11-04T12:00:00Z",
+				reportUrl: "https://example.com/runs/42",
+				requestsPerSecond: 20,
+				p95Ms: 680,
+				p95LimitMs: 400,
+				errorRate: 0.002,
+				errorRateLimit: 0.01,
+			},
+		},
+	};
+	await page.route("**/graphql", async (route) => {
+		const query = route.request().postDataJSON().query as string;
+		const data = query.includes("GetBlocks")
+			? { blocks: [performanceBlock] }
+			: query.includes("GetScryrMaps")
+				? { scryrMaps: [] }
+				: query.includes("HealthCheck")
+					? { health: { status: "ok", databaseOk: true } }
+					: { manifestDocument: null };
+		await route.fulfill({ json: { data } });
+	});
+	await page.goto(base);
+	await expect(page.locator("[data-card-id]")).toHaveCount(2, { timeout: 60_000 });
+	await page.getByRole("button", { name: "Hide terminal file" }).click();
+
+	const card = surface(page, "Orders API", 5);
+	await page.getByRole("button", { name: "Performance", exact: true }).click();
+	await focus(page, card);
+	await expect(card.getByRole("article", { name: "Performance" })).toBeVisible();
+	await expect(card.getByRole("status")).toHaveText("Failed");
+	await expect(card.getByText("20 requests/sec")).toBeVisible();
+	await expect(card.getByRole("link", { name: "Open report" })).toHaveAttribute(
+		"href",
+		"https://example.com/runs/42",
+	);
+
+	await page.getByRole("button", { name: "Back to diagram", exact: true }).click();
+	await page.getByRole("button", { name: "Info", exact: true }).click();
+	await focus(page, surface(page, "Orders API"));
+	await page.getByRole("button", { name: "Add card", exact: true }).click();
+	await page.getByRole("button", { name: "Orders API — Performance", exact: true }).click();
+	await page.getByRole("button", { name: "Close card picker" }).click();
+	await expect(card).toHaveAttribute("data-card-focused", "true");
+});

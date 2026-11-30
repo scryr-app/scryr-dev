@@ -1,5 +1,5 @@
 //! Local one-shot and interval collection for manifest-declared integrations.
-use super::observations::{delivery, junit, trivy};
+use super::observations::{delivery, junit, k6, trivy};
 use crate::args::CollectArgs;
 use serde::Deserialize;
 use serde_json::Value;
@@ -16,6 +16,8 @@ enum Provider {
     Junit,
     /// Local Trivy JSON security evidence.
     Trivy,
+    /// Local k6 JSON performance evidence.
+    K6,
 }
 
 /// Local runner settings emitted by the Python SDK.
@@ -85,6 +87,7 @@ fn discover<'a>(
                 Provider::GithubDelivery => "delivery",
                 Provider::Junit => "verification",
                 Provider::Trivy => "security",
+                Provider::K6 => "performance",
             };
             if manifest[section].is_null() {
                 return Err(format!(
@@ -131,6 +134,13 @@ pub(super) async fn run(args: CollectArgs) -> Result<(), String> {
     let project = super::workflow::Project::new(args.common.clone())?;
     let envelope: Value = serde_json::from_str(&project.json()?).map_err(|e| e.to_string())?;
     let mut jobs = discover(&envelope["manifests"], args.name.as_deref(), args.watch)?;
+    if args.report_url.is_some()
+        && !jobs
+            .iter()
+            .any(|job| job.collection.provider == Provider::K6)
+    {
+        return Err("--report-url requires a named k6 collection".into());
+    }
     if args.delivery.file.is_some() && jobs.len() != 1 {
         return Err("Select one integration by name when importing a snapshot with --file".into());
     }
@@ -159,6 +169,9 @@ pub(super) async fn run(args: CollectArgs) -> Result<(), String> {
                 Provider::Trivy => {
                     trivy::run_manifest(&args, &project.file, job.manifest, &job.collection.name)
                         .await
+                }
+                Provider::K6 => {
+                    k6::run_manifest(&args, &project.file, job.manifest, &job.collection.name).await
                 }
             };
             if let Err(error) = result {
@@ -212,19 +225,25 @@ mod tests {
     }
 
     #[test]
-    fn discovery_supports_junit_trivy_and_delivery_on_the_same_manifest() -> Result<(), String> {
+    fn discovery_supports_all_providers_on_the_same_manifest() -> Result<(), String> {
         let manifests = json!([{
             "manifestId": "api", "delivery": {}, "verification": {"reportPath": "results.xml"},
             "security": {"reportPath": "trivy.json"},
+            "performance": {"reportPath": "k6.json", "scenario": "Checkout", "environment": "staging"},
             "collections": [
                 {"name":"api-tests", "provider":"junit", "everySeconds":60},
-                {"name":"api-security", "provider":"trivy"}
+                {"name":"api-security", "provider":"trivy"},
+                {"name":"api-performance", "provider":"k6"}
             ]
         }]);
         let jobs = discover(&manifests, None, false)?;
-        assert_eq!(jobs.len(), 3);
+        assert_eq!(jobs.len(), 4);
         assert_eq!(discover(&manifests, Some("api-tests"), true)?.len(), 1);
         assert_eq!(discover(&manifests, Some("api-security"), false)?.len(), 1);
+        assert_eq!(
+            discover(&manifests, Some("api-performance"), false)?.len(),
+            1
+        );
         assert_eq!(discover(&manifests, Some("api"), false)?.len(), 1);
         Ok(())
     }

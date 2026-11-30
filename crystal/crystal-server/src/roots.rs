@@ -6,8 +6,8 @@ use crate::health::run_healthcheck;
 use crate::state::AppState;
 use async_graphql::Object;
 use crystal_core::graphql_types::{
-    Block, HealthStatus, ScryrMap, SecurityObservation, SecurityResult, VerificationObservation,
-    VerificationResult,
+    Block, HealthStatus, PerformanceObservation, PerformanceResult, ScryrMap, SecurityObservation,
+    SecurityResult, VerificationObservation, VerificationResult,
 };
 use crystal_core::persistence;
 use crystal_core::reports::{Report, ReportData};
@@ -185,6 +185,78 @@ fn security_observation(report: Report) -> Option<SecurityObservation> {
         observed_at: report.observed_at.to_rfc3339(),
         report_url: report.report_url.filter(|value| is_report_link(value)),
         findings,
+    })
+}
+
+/// Attach durable load-test evidence to the declared workflow and environment.
+async fn attach_performance_history(
+    pool: &persistence::DatabasePool,
+    clerk_org_id: &str,
+    raw_json: &mut Value,
+    revision: Option<&str>,
+) -> Result<(), String> {
+    let Some(block) = raw_json.as_object_mut() else {
+        return Ok(());
+    };
+    block.remove("performanceResult");
+    let Some(config) = block.get("performance").and_then(Value::as_object) else {
+        return Ok(());
+    };
+    let Some(name) = block
+        .get("collections")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .find(|collection| collection["provider"] == "k6")
+        .and_then(|collection| collection["name"].as_str())
+    else {
+        return Ok(());
+    };
+    let manifest_id = block
+        .get("manifestId")
+        .and_then(Value::as_str)
+        .ok_or("performance requires a stable manifestId")?;
+    let scenario = config
+        .get("scenario")
+        .and_then(Value::as_str)
+        .ok_or("performance requires a scenario")?;
+    let environment = config
+        .get("environment")
+        .and_then(Value::as_str)
+        .ok_or("performance requires an environment")?;
+    let result = persistence::read_performance_report(
+        pool,
+        clerk_org_id,
+        manifest_id,
+        name,
+        scenario,
+        environment,
+        revision,
+    )
+    .await?
+    .and_then(performance_observation);
+    let performance = PerformanceResult {
+        name: name.to_owned(),
+        scenario: scenario.to_owned(),
+        environment: environment.to_owned(),
+        result,
+    };
+    block.insert(
+        "performanceResult".into(),
+        serde_json::to_value(performance).map_err(|error| error.to_string())?,
+    );
+    Ok(())
+}
+
+fn performance_observation(report: Report) -> Option<PerformanceObservation> {
+    let ReportData::Performance { metrics, .. } = report.data else {
+        return None;
+    };
+    Some(PerformanceObservation {
+        commit_sha: report.commit_sha?,
+        observed_at: report.observed_at.to_rfc3339(),
+        report_url: report.report_url.filter(|value| is_report_link(value)),
+        metrics,
     })
 }
 
@@ -424,6 +496,13 @@ impl QueryRoot {
                     revision.as_deref(),
                 )
                 .await?;
+                attach_performance_history(
+                    pool,
+                    &request_context.clerk_org_id,
+                    &mut item,
+                    revision.as_deref(),
+                )
+                .await?;
                 blocks.push(Block { raw_json: item });
             }
         }
@@ -570,6 +649,81 @@ mod tests {
         assert_eq!(block["securityResult"]["result"]["findings"], json!([]));
         super::attach_security_history(&pool, "a", &mut block, None).await?;
         assert_eq!(block["securityResult"]["result"]["commitSha"], newer);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn performance_prefers_the_tested_revision_and_matches_workflow_and_environment()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let sqlite = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await?;
+        let pool = DatabasePool::Sqlite(sqlite);
+        let context = ManifestRequestContext {
+            clerk_user_id: "user".into(),
+            clerk_org_id: "a".into(),
+            clerk_org_slug: None,
+            clerk_org_role: Some("org:admin".into()),
+            clerk_org_permissions: vec![],
+        };
+        let revision = "a".repeat(40);
+        let newer = "b".repeat(40);
+        let report = Report {
+            schema_version: 1,
+            source: "k6".into(),
+            scope: "checkout-load".into(),
+            run_id: "1".into(),
+            attempt: 1,
+            commit_sha: Some(revision.clone()),
+            branch: None,
+            observed_at: "2026-01-01T12:00:00Z".parse()?,
+            report_url: Some("https://example.com/runs/1".into()),
+            data: ReportData::Performance {
+                scenario: "Checkout".into(),
+                environment: "staging".into(),
+                metrics: crystal_core::reports::PerformanceMetrics {
+                    requests_per_second: 20.0,
+                    p95_ms: 680.0,
+                    p95_limit_ms: 400.0,
+                    error_rate: 0.002,
+                    error_rate_limit: 0.01,
+                },
+            },
+        };
+        persistence::record_report(&pool, &context, "api", report.clone()).await?;
+        persistence::record_report(
+            &pool,
+            &context,
+            "api",
+            Report {
+                commit_sha: Some(newer.clone()),
+                observed_at: "2026-01-02T12:00:00Z".parse()?,
+                ..report
+            },
+        )
+        .await?;
+        let mut block = json!({
+            "manifestId": "api",
+            "performance": {"scenario":"Checkout","environment":"staging"},
+            "collections": [{"name":"checkout-load","provider":"k6"}],
+            "performanceResult": {"result":{"commitSha":"untrusted"}}
+        });
+        super::attach_performance_history(&pool, "b", &mut block, Some(&revision)).await?;
+        assert!(block["performanceResult"]["result"].is_null());
+        super::attach_performance_history(&pool, "a", &mut block, Some(&revision)).await?;
+        let result = &block["performanceResult"]["result"];
+        assert_eq!(result["commitSha"], revision);
+        assert_eq!(result["metrics"]["p95Ms"], 680.0);
+        assert_eq!(result["reportUrl"], "https://example.com/runs/1");
+        super::attach_performance_history(&pool, "a", &mut block, None).await?;
+        assert_eq!(block["performanceResult"]["result"]["commitSha"], newer);
+        for (field, value) in [("environment", "preview"), ("scenario", "Login")] {
+            let mut reconfigured = block.clone();
+            reconfigured["performance"][field] = json!(value);
+            super::attach_performance_history(&pool, "a", &mut reconfigured, None).await?;
+            assert!(reconfigured["performanceResult"]["result"].is_null());
+        }
         Ok(())
     }
 

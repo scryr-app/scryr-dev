@@ -12,6 +12,7 @@ function block(
 		deliverySnapshot: null,
 		verification: null,
 		security: null,
+		performance: null,
 		description: null,
 		version: null,
 		lineNumber: null,

@@ -107,12 +107,28 @@ pub(crate) struct CollectArgs {
     pub watch: bool,
     #[command(flatten)]
     pub delivery: super::observations::DeliveryOptions,
+    /// Link to the full report for a named k6 collection.
+    #[arg(long, requires = "name", value_parser = parse_collection_report_url)]
+    pub report_url: Option<url::Url>,
     /// Print each upload result as JSON.
     #[arg(long)]
     pub json: bool,
     /// Fetch and validate observations and print them locally.
     #[arg(long)]
     pub dry_run: bool,
+}
+
+/// Accept only anonymous browser-safe links to performance reports.
+fn parse_collection_report_url(value: &str) -> Result<url::Url, String> {
+    url::Url::parse(value)
+        .ok()
+        .filter(|url| {
+            matches!(url.scheme(), "http" | "https")
+                && url.has_host()
+                && url.username().is_empty()
+                && url.password().is_none()
+        })
+        .ok_or_else(|| "report URL must be an HTTP(S) URL without credentials".into())
 }
 
 /// Source selection for reporters, with explicit-ID compatibility mode.

@@ -40,6 +40,21 @@ query GetBlocks($scryIdentifier: String, $sample: String) {
 				}
 			}
 		}
+		performance {
+			name
+			scenario
+			environment
+			result {
+				commitSha
+				observedAt
+				reportUrl
+				requestsPerSecond
+				p95Ms
+				p95LimitMs
+				errorRate
+				errorRateLimit
+			}
+		}
 		verification {
 			name
 			connection

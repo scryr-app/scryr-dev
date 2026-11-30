@@ -208,6 +208,9 @@ function MapBlocks({
 					...(block.security
 						? [{ id: getFocusCardId(blockId, 4), blockId, label: "Security", color }]
 						: []),
+					...(block.performance
+						? [{ id: getFocusCardId(blockId, 5), blockId, label: "Performance", color }]
+						: []),
 				];
 			}),
 		[blocks, nodeById, diagramTagsByBlockName],

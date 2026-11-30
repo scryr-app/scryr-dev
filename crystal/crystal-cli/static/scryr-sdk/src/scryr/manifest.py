@@ -18,6 +18,7 @@ from pydantic import (
 
 from .delivery import GitHubDelivery
 from .metrics_source import PostHogSource  # noqa: TC001
+from .performance import K6Performance
 from .security import TrivySecurity
 from .types import (
     CalendarVersion,
@@ -91,7 +92,7 @@ class Collection(_Section):
     """Configure a named local collector and its optional watch interval."""
 
     name: str = Field(min_length=1, max_length=256, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$")
-    provider: Literal["github-delivery", "junit", "trivy"] = "github-delivery"
+    provider: Literal["github-delivery", "junit", "k6", "trivy"] = "github-delivery"
     every_seconds: int | None = Field(
         default=None, ge=1, le=31536000, strict=True, alias="everySeconds"
     )
@@ -103,6 +104,9 @@ class Collection(_Section):
     def _validate_credentials(self) -> Collection:
         if self.provider == "junit" and self.token_env is not None:
             msg = "JUnit collection does not accept token_env"
+            raise ValueError(msg)
+        if self.provider == "k6" and self.token_env is not None:
+            msg = "k6 collection does not accept token_env"
             raise ValueError(msg)
         if self.provider == "trivy" and self.token_env is not None:
             msg = "Trivy collection does not accept token_env"
@@ -457,6 +461,7 @@ class Manifest(BaseModel):
     verification: JUnitVerification | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
+    performance: K6Performance | None = Field(default=None, exclude_if=lambda value: value is None)
     security: TrivySecurity | None = Field(default=None, exclude_if=lambda value: value is None)
     collections: list[Collection] = Field(default_factory=list, exclude_if=lambda value: not value)
     other_diagram: OtherDiagram | None = Field(
@@ -479,6 +484,7 @@ class Manifest(BaseModel):
         analytics: PostHogSource | None = None,
         delivery: GitHubDelivery | None = None,
         verification: JUnitVerification | None = None,
+        performance: K6Performance | None = None,
         security: TrivySecurity | None = None,
         collections: list[Collection] | None = None,
         other_diagram: OtherDiagram | None = None,
@@ -508,6 +514,7 @@ class Manifest(BaseModel):
             "analytics": analytics,
             "delivery": delivery,
             "verification": verification,
+            "performance": performance,
             "security": security,
             "collections": collections,
             "other_diagram": other_diagram,
@@ -586,6 +593,22 @@ class Manifest(BaseModel):
             raise ValueError(msg)
         return self
 
+    @model_validator(mode="after")
+    def _validate_performance(self) -> Manifest:
+        k6_collections = sum(entry.provider == "k6" for entry in self.collections)
+        if self.performance is None:
+            if k6_collections:
+                msg = "k6 collection requires a performance configuration"
+                raise ValueError(msg)
+            return self
+        if self.manifest_id is None:
+            msg = "Performance configuration requires a stable manifest_id"
+            raise ValueError(msg)
+        if k6_collections != 1:
+            msg = "Performance configuration requires exactly one k6 collection"
+            raise ValueError(msg)
+        return self
+
     @field_serializer("classification")
     def _serialize_classification(self, value: Classification) -> str:
         return value.value
@@ -650,6 +673,7 @@ _MANIFEST_QUERY_SECTION_MODELS: dict[str, type[BaseModel]] = {
     "other_diagram": OtherDiagram,
     "verification": JUnitVerification,
     "security": TrivySecurity,
+    "performance": K6Performance,
 }
 
 _MANIFEST_QUERY_FIELD_ALIASES: dict[str, str] = {

@@ -18,6 +18,7 @@ from .delivery import (
 )
 from .github import ActionStatusEvent, GithubActionJob, GithubActionRun, GithubActionsLog
 from .metrics_source import CredentialRef, PostHogSource
+from .performance import K6Performance
 from .runtime import (
     emit_diagram_values,
     emit_forge_values,
@@ -110,6 +111,7 @@ __all__ = [
     "Info",
     "InterfaceType",
     "JUnitVerification",
+    "K6Performance",
     "Label",
     "Link",
     "LogAggregationType",

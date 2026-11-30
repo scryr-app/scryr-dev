@@ -134,3 +134,28 @@ Rollback eligibility is derived from configured requirements and matching
 evidence; it is not a guarantee that rollback is safe. Provenance remains unknown
 unless verified, and reproducibility is not inferred from successful builds.
 Collection does not deploy, execute rollback, or run commands found in reports.
+
+## Performance card
+
+Declare a local k6 summary on the block that owns the tested workflow:
+
+```python
+from scryr import Collection, K6Performance, Manifest
+
+checkout = Manifest(
+    name="Checkout API",
+    manifest_id="checkout-api",
+    performance=K6Performance(
+        report_path="results/checkout-performance.json",
+        scenario="Checkout",
+        environment="staging",
+    ),
+    collections=[Collection(name="checkout-performance", provider="k6")],
+)
+```
+
+The report path is relative to the manifest entrypoint. The scenario and
+environment describe the test represented by that file. A Performance
+configuration requires a stable manifest ID and exactly one named k6 collection.
+See the [CLI reference](../../crystal/crystal-cli/README.md#performance-evidence-k6)
+for report creation and collection.

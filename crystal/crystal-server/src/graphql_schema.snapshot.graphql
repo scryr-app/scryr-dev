@@ -62,6 +62,12 @@ type Block {
 	"""
 	security: SecurityResult
 	"""
+	Declared load test and its organization-scoped observation.
+	# Errors
+	Rejects malformed performance data.
+	"""
+	performance: PerformanceResult
+	"""
 	Declarative GitHub delivery sources, without credentials or network access.
 	# Errors
 	Rejects an invalid persisted configuration.
@@ -1126,6 +1132,66 @@ type Link {
 	URL of the target resource.
 	"""
 	httpUrl: String
+}
+
+"""
+Load-test results for an identified code revision.
+"""
+type PerformanceObservation {
+	"""
+	Full Git hash of the tested revision.
+	"""
+	commitSha: String!
+	"""
+	Time the test was observed.
+	"""
+	observedAt: String!
+	"""
+	Browser-safe link to the producing CI run, when available.
+	"""
+	reportUrl: String
+	"""
+	Actual HTTP requests per second during the run.
+	"""
+	requestsPerSecond: Float!
+	"""
+	95th percentile of HTTP request duration, in milliseconds.
+	"""
+	p95Ms: Float!
+	"""
+	Configured upper bound for the 95th percentile, in milliseconds.
+	"""
+	p95LimitMs: Float!
+	"""
+	Fraction of HTTP requests that failed.
+	"""
+	errorRate: Float!
+	"""
+	Configured upper bound for the fraction of failed requests.
+	"""
+	errorRateLimit: Float!
+}
+
+"""
+A declared load-test collection and its available evidence.
+"""
+type PerformanceResult {
+	"""
+	Manifest collection name.
+	"""
+	name: String!
+	"""
+	Customer workflow tested by this collection.
+	"""
+	scenario: String!
+	"""
+	Environment targeted by the test.
+	"""
+	environment: String!
+	"""
+	Current revision result when available, or the newest matching result.
+	"""
+	result: PerformanceObservation
 }
 
 type QueryRoot {
