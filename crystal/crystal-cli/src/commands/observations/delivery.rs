@@ -3,10 +3,10 @@
 mod gh;
 mod normalize;
 
-use crate::args::{CollectArgs, default_endpoint};
+use crate::args::CollectArgs;
 use crystal_core::delivery::{DeliverySnapshot, GitHubDelivery};
 use crystal_core::reports::{Report, ReportData};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 pub(crate) async fn run_manifest(
     args: &CollectArgs,
@@ -63,52 +63,5 @@ pub(crate) async fn run_manifest(
         },
     };
     report.validate()?;
-    let variables = json!({"manifestId":manifest_id,"report":report});
-    if args.dry_run {
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&variables).map_err(|e| e.to_string())?
-        );
-        return Ok(());
-    }
-    let endpoint = args
-        .common
-        .graphql_url
-        .clone()
-        .unwrap_or_else(default_endpoint);
-    let mut request = super::client()?.post(super::super::report::endpoint(&endpoint)?)
-        .json(&json!({"query":"mutation Report($manifestId: String!, $report: JSON!) { recordReport(manifestId: $manifestId, report: $report) }", "variables":variables}));
-    if let Some(token) = super::super::report::reporting_token(&endpoint).await? {
-        request = request.bearer_auth(token);
-    }
-    if let Some(org) = &args.common.clerk_org_id {
-        request = request.header("X-Scryr-Clerk-Org-Id", org);
-    }
-    let response = request.send().await.map_err(|e| e.to_string())?;
-    if !response.status().is_success() {
-        return Err(format!("Scryr returned {}", response.status()));
-    }
-    let body: Value = response.json().await.map_err(|e| e.to_string())?;
-    if body.get("errors").is_some() {
-        return Err(format!(
-            "Scryr rejected delivery report: {}",
-            body["errors"]
-        ));
-    }
-    let recorded = body["data"]["recordReport"]
-        .as_bool()
-        .ok_or("Invalid reporting response")?;
-    if args.json {
-        println!("{}", json!({"recorded":recorded,"manifestId":manifest_id}));
-    } else {
-        println!(
-            "{}",
-            if recorded {
-                "Recorded delivery snapshot"
-            } else {
-                "Delivery snapshot already recorded"
-            }
-        );
-    }
-    Ok(())
+    super::submit_collection(args, manifest_id, &report).await
 }

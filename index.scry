@@ -1,4 +1,4 @@
-"""Scryr's CLI, server, and map, with GitHub delivery sources for this repository."""
+"""Scryr's CLI, server, and map, with delivery and test evidence sources."""
 
 from scryr import Collection, Diagram, Forge, ForgeTool, Info, Manifest
 from scryr.delivery import (
@@ -13,6 +13,7 @@ from scryr.delivery import (
     GitHubRepository,
 )
 from scryr.types import Classification, Markdown, ProgrammingLanguage, WebFramework
+from scryr.verification import JUnitVerification
 
 scryr_forge = Forge(
     name="Scryr delivery",
@@ -36,6 +37,8 @@ _delivery = GitHubDelivery(
     ),
 )
 
+_verification = JUnitVerification(report_path=".cache/verification/manifest.xml")
+
 scryr_cli = Manifest(
     manifest_id="scryr/cli",
     name="Scryr CLI",
@@ -53,7 +56,11 @@ scryr_cli = Manifest(
         owners="Scryr",
     ),
     delivery=_delivery,
-    collections=[Collection(name="github-delivery", every_seconds=900)],
+    verification=_verification,
+    collections=[
+        Collection(name="github-delivery", every_seconds=900),
+        Collection(name="scryr-tests", provider="junit"),
+    ],
 )
 
 scryr_server = Manifest(

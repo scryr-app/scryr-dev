@@ -1,9 +1,20 @@
 //! Local one-shot and interval collection for manifest-declared integrations.
+use super::observations::{delivery, junit};
 use crate::args::CollectArgs;
 use serde::Deserialize;
 use serde_json::Value;
 use std::{collections::HashSet, num::NonZeroU32, time::Duration};
 use tokio::time::Instant;
+
+/// Supported collectors in the manifest's collection list.
+#[derive(Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+enum Provider {
+    /// GitHub build, release, and deployment records.
+    GithubDelivery,
+    /// Local `JUnit` XML test evidence.
+    Junit,
+}
 
 /// Local runner settings emitted by the Python SDK.
 #[derive(Deserialize)]
@@ -12,7 +23,7 @@ struct Collection {
     /// Project-wide CLI selector.
     name: String,
     /// Collector implemented by the local runner.
-    provider: String,
+    provider: Provider,
     /// Delay after each attempt, or manual-only when absent.
     every_seconds: Option<NonZeroU32>,
     /// Name of the local credential variable.
@@ -49,13 +60,17 @@ fn discover<'a>(
                 .unwrap_or_else(|| serde_json::json!([])),
         )
         .map_err(|e| format!("Invalid collection settings: {e}"))?;
-        if collections.is_empty() && !manifest["delivery"].is_null() {
+        if !manifest["delivery"].is_null()
+            && !collections
+                .iter()
+                .any(|collection| collection.provider == Provider::GithubDelivery)
+        {
             collections.push(Collection {
                 name: manifest["manifestId"]
                     .as_str()
                     .ok_or("Delivery requires manifest_id")?
                     .into(),
-                provider: "github-delivery".into(),
+                provider: Provider::GithubDelivery,
                 every_seconds: None,
                 token_env: None,
             });
@@ -64,15 +79,19 @@ fn discover<'a>(
             if !names.insert(collection.name.clone()) {
                 return Err(format!("Duplicate integration name: {}", collection.name));
             }
-            if collection.provider != "github-delivery" {
+            let section = match collection.provider {
+                Provider::GithubDelivery => "delivery",
+                Provider::Junit => "verification",
+            };
+            if manifest[section].is_null() {
                 return Err(format!(
-                    "Unsupported collection provider: {}",
-                    collection.provider
+                    "{} requires a {section} declaration",
+                    collection.name
                 ));
             }
-            if manifest["delivery"].is_null() {
+            if collection.provider == Provider::Junit && collection.token_env.is_some() {
                 return Err(format!(
-                    "{} requires a delivery declaration",
+                    "{}: JUnit collection does not use tokenEnv",
                     collection.name
                 ));
             }
@@ -112,19 +131,30 @@ pub(super) async fn run(args: CollectArgs) -> Result<(), String> {
     if args.delivery.file.is_some() && jobs.len() != 1 {
         return Err("Select one integration by name when importing a snapshot with --file".into());
     }
+    if args.delivery.has_overrides()
+        && !jobs
+            .iter()
+            .any(|job| job.collection.provider == Provider::GithubDelivery)
+    {
+        return Err("Delivery options require a GitHub delivery integration".into());
+    }
     loop {
         let mut failures = Vec::new();
         for job in &mut jobs {
             if job.due > Instant::now() {
                 continue;
             }
-            if let Err(error) = super::observations::delivery::run_manifest(
-                &args,
-                job.manifest,
-                job.collection.token_env.as_deref(),
-            )
-            .await
-            {
+            let result = match job.collection.provider {
+                Provider::GithubDelivery => {
+                    delivery::run_manifest(&args, job.manifest, job.collection.token_env.as_deref())
+                        .await
+                }
+                Provider::Junit => {
+                    junit::run_manifest(&args, &project.file, job.manifest, &job.collection.name)
+                        .await
+                }
+            };
+            if let Err(error) = result {
                 let message = format!("{}: {error}", job.collection.name);
                 if args.watch {
                     eprintln!("{message}");
@@ -171,6 +201,19 @@ mod tests {
         assert!(discover(&manifests, Some("missing"), false).is_err());
         let duplicates = json!([manifests[0], manifests[0]]);
         assert!(discover(&duplicates, None, false).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn discovery_supports_junit_and_delivery_on_the_same_manifest() -> Result<(), String> {
+        let manifests = json!([{
+            "manifestId": "api", "delivery": {}, "verification": {"reportPath": "results.xml"},
+            "collections": [{"name":"api-tests", "provider":"junit", "everySeconds":60}]
+        }]);
+        let jobs = discover(&manifests, None, false)?;
+        assert_eq!(jobs.len(), 2);
+        assert_eq!(discover(&manifests, Some("api-tests"), true)?.len(), 1);
+        assert_eq!(discover(&manifests, Some("api"), false)?.len(), 1);
         Ok(())
     }
 }

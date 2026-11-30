@@ -116,6 +116,12 @@ export type Block = {
   sourceCodeUrl?: Maybe<Scalars['String']['output']>;
   /** Arbitrary tags for categorization and filtering. */
   tags: Array<Scalars['String']['output']>;
+  /**
+   * Declared `JUnit` collection and the latest observation attached by the server.
+   * # Errors
+   * Rejects malformed verification data.
+   */
+  verification?: Maybe<VerificationResult>;
   /** Semver-like version string (e.g. "1.2.3"). */
   version?: Maybe<Scalars['String']['output']>;
 };
@@ -793,4 +799,34 @@ export type UpsertGeneratedManifestPayload = {
   __typename?: 'UpsertGeneratedManifestPayload';
   /** Persisted row identifier. */
   id: Scalars['UUID']['output'];
+};
+
+/** Test results and their provenance from a collected `JUnit` report. */
+export type VerificationObservation = {
+  __typename?: 'VerificationObservation';
+  /** Git commit tested, if supplied at collection time. */
+  commitSha?: Maybe<Scalars['String']['output']>;
+  /** Number of test execution errors. */
+  errors: Scalars['Int']['output'];
+  /** Number of assertion failures. */
+  failing: Scalars['Int']['output'];
+  /** Source observation time in RFC 3339 format. */
+  observedAt: Scalars['String']['output'];
+  /** Number of passing tests. */
+  passing: Scalars['Int']['output'];
+  /** Link back to the run or report, when available. */
+  reportUrl?: Maybe<Scalars['String']['output']>;
+  /** Number of skipped tests. */
+  skipped: Scalars['Int']['output'];
+};
+
+/** One declared test collection and its latest available observation. */
+export type VerificationResult = {
+  __typename?: 'VerificationResult';
+  /** Outgoing connection that the suite verifies, when explicitly configured. */
+  connection?: Maybe<Scalars['String']['output']>;
+  /** Named collection for the suite. */
+  name: Scalars['String']['output'];
+  /** Latest observation, if a report was collected. */
+  result?: Maybe<VerificationObservation>;
 };

@@ -45,6 +45,14 @@ pub(crate) enum DeliveryTaskName {
 }
 
 impl DeliveryOptions {
+    /// Whether options specific to the delivery provider were supplied.
+    pub(crate) fn has_overrides(&self) -> bool {
+        self.file.is_some()
+            || self.task == DeliveryTaskName::Verify
+            || self.limit.is_some()
+            || self.verify_attestations
+    }
+
     pub(crate) fn resolve_task(
         &self,
         tasks: &crystal_core::delivery::DeliveryTasks,

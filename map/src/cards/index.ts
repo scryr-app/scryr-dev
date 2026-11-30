@@ -7,4 +7,5 @@ export { InfoCard } from "./InfoCard";
 export type { OtherDiagramCardProps } from "./OtherDiagramCard";
 export { OtherDiagramCard } from "./OtherDiagramCard";
 export { BuildsReleasesCard } from "./BuildsReleasesCard";
+export { VerificationCard } from "./VerificationCard";
 export { useCardSlideAnimation } from "./useCardSlideAnimation";

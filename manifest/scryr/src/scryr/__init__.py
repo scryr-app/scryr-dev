@@ -54,6 +54,7 @@ from .types import (
     WebFramework,
     parse_version,
 )
+from .verification import JUnitVerification
 
 Collection = _manifest.Collection
 Diagram = _manifest.Diagram
@@ -107,6 +108,7 @@ __all__ = [
     "IncrementalVersion",
     "Info",
     "InterfaceType",
+    "JUnitVerification",
     "Label",
     "Link",
     "LogAggregationType",

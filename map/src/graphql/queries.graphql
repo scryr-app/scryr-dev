@@ -24,6 +24,19 @@ query GetScryrMaps {
 query GetBlocks($scryIdentifier: String, $sample: String) {
 	blocks(scryIdentifier: $scryIdentifier, sample: $sample) {
 		manifestId
+		verification {
+			name
+			connection
+			result {
+				passing
+				failing
+				errors
+				skipped
+				commitSha
+				observedAt
+				reportUrl
+			}
+		}
 		delivery {
 			kind
 			tasks {

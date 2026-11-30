@@ -1,7 +1,8 @@
 import { Package } from "lucide-react";
-import { type ReactNode, useContext } from "react";
+import { useContext } from "react";
 import type { GetBlocksQuery } from "@/graphql/generated";
 import { CardCloseButton, CardContentInteractiveContext, CardTitle } from "./CardTitle";
+import { EvidenceLink } from "./EvidenceLink";
 import styles from "./BuildsReleasesCard.module.css";
 
 type DeliveryBlock = GetBlocksQuery["blocks"][number];
@@ -164,23 +165,6 @@ function EnvironmentFlow({
 				Solid lines show supported connections. Gaps need more evidence.
 			</p>
 		</div>
-	);
-}
-
-function EvidenceLink({ url, children }: { url?: string | null; children: ReactNode }) {
-	let href: string | undefined;
-	try {
-		const parsed = new URL(url ?? "");
-		if (parsed.protocol === "https:" || parsed.protocol === "http:") href = parsed.href;
-	} catch {
-		// Invalid evidence links remain readable text.
-	}
-	return href ? (
-		<a href={href} target="_blank" rel="noopener noreferrer">
-			{children}
-		</a>
-	) : (
-		<span>{children}</span>
 	);
 }
 
