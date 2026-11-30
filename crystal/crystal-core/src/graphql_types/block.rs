@@ -48,6 +48,18 @@ pub struct Link {
 
 #[Object]
 impl Block {
+    /// Declared `JUnit` collection and the latest observation attached by the server.
+    /// # Errors
+    /// Rejects malformed verification data.
+    pub async fn verification(&self) -> async_graphql::Result<Option<super::VerificationResult>> {
+        self.raw_json
+            .get("verificationResult")
+            .cloned()
+            .map(serde_json::from_value)
+            .transpose()
+            .map_err(|error| async_graphql::Error::new(error.to_string()))
+    }
+
     /// Declarative GitHub delivery sources, without credentials or network access.
     /// # Errors
     /// Rejects an invalid persisted configuration.

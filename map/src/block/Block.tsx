@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { cameraStore } from "@/camera";
-import { BuildsReleasesCard, InfoCard, OtherDiagramCard } from "@/cards";
+import { BuildsReleasesCard, InfoCard, OtherDiagramCard, VerificationCard } from "@/cards";
 import { useMapTray } from "@/cards/MapTrayContext";
 import type { GetBlocksQuery } from "@/graphql/generated";
 import { currentTheme } from "@/theme/theme";
@@ -35,6 +35,9 @@ export interface BlockProps {
 	links?: BlockLink[];
 	diagrams?: string[];
 	blockData?: GetBlocksQuery["blocks"][number];
+	diagramCommitSha?: string | null;
+	onShowVerificationConnection?: () => void;
+	onBlockSelect?: () => void;
 }
 
 /**
@@ -67,6 +70,9 @@ export function Block({
 	links = [],
 	diagrams = [],
 	blockData,
+	diagramCommitSha,
+	onShowVerificationConnection,
+	onBlockSelect,
 }: BlockProps) {
 	const hw = width / 2;
 	const hh = height / 2;
@@ -82,6 +88,7 @@ export function Block({
 		}
 
 		selectBlock(blockData.name, blockData.lineNumber ?? null);
+		onBlockSelect?.();
 	};
 
 	const CARD_MARGIN = 0.1; // world-unit margin around all edges
@@ -117,6 +124,18 @@ export function Block({
 							delivery={blockData.delivery}
 							snapshot={blockData.deliverySnapshot}
 							assessments={blockData.deliveryAssessments}
+						/>,
+					]
+				: [],
+		},
+		{
+			components: blockData?.verification
+				? [
+						<VerificationCard
+							key="verification-card"
+							verification={blockData.verification}
+							diagramCommitSha={diagramCommitSha}
+							onShowConnection={onShowVerificationConnection}
 						/>,
 					]
 				: [],

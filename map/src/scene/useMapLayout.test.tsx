@@ -27,6 +27,7 @@ const blocks: Block[] = [
 		links: [],
 		rawJsonString: "{}",
 		deliveryAssessments: [],
+		verification: null,
 	},
 ];
 const view: LayoutView = { position: [8, 6, 8], fov: 40, aspect: 16 / 9 };

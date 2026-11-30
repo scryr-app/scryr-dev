@@ -373,6 +373,32 @@ run and attempt. Jobs enrich existing run history, and identical retries are ide
 The existing `report coverage`, `report dependencies`, and `report deployment`
 commands remain supported. All reporters support `--dry-run` and `--json`.
 
+### Verification
+
+Declare a named JUnit collection on the block that owns the test suite:
+
+```python
+from scryr import Collection, JUnitVerification, Manifest
+
+billing = Manifest(name="Billing")
+checkout = Manifest(
+    name="Checkout",
+    manifest_id="checkout",
+    connections=[billing],
+    verification=JUnitVerification(report_path="results/contract.xml", connection="Billing"),
+    collections=[Collection(name="checkout-contracts", provider="junit")],
+)
+```
+
+Have your test runner write a complete JUnit XML file at the declared path,
+relative to the manifest entrypoint. Load the diagram with `scryr serve` or
+`scryr push`, then run `scryr collect checkout-contracts` against that same
+endpoint after the suite finishes. Collect failed runs too. Use `--dry-run`
+to preview the report or add `every_seconds` to select the collection in
+`scryr collect --watch`. Use `--git-commit-sha` when the producing revision
+is known. GitHub Actions supplies revision and workflow run metadata by default.
+The optional `connection` identifies the outgoing edge to highlight on failure.
+
 ### GitHub builds and releases
 
 Use `scryr collect` from the directory containing your trusted `index.scry`.

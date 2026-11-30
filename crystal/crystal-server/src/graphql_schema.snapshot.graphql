@@ -50,6 +50,12 @@ enum ArtifactKind {
 
 type Block {
 	"""
+	Declared `JUnit` collection and the latest observation attached by the server.
+	# Errors
+	Rejects malformed verification data.
+	"""
+	verification: VerificationResult
+	"""
 	Declarative GitHub delivery sources, without credentials or network access.
 	# Errors
 	Rejects an invalid persisted configuration.
@@ -1253,6 +1259,58 @@ type UpsertGeneratedManifestPayload {
 	Persisted row identifier.
 	"""
 	id: UUID!
+}
+
+"""
+Test results and their provenance from a collected `JUnit` report.
+"""
+type VerificationObservation {
+	"""
+	Number of passing tests.
+	"""
+	passing: Int!
+	"""
+	Number of assertion failures.
+	"""
+	failing: Int!
+	"""
+	Number of test execution errors.
+	"""
+	errors: Int!
+	"""
+	Number of skipped tests.
+	"""
+	skipped: Int!
+	"""
+	Git commit tested, if supplied at collection time.
+	"""
+	commitSha: String
+	"""
+	Source observation time in RFC 3339 format.
+	"""
+	observedAt: String!
+	"""
+	Link back to the run or report, when available.
+	"""
+	reportUrl: String
+}
+
+"""
+One declared test collection and its latest available observation.
+"""
+type VerificationResult {
+	"""
+	Named collection for the suite.
+	"""
+	name: String!
+	"""
+	Outgoing connection that the suite verifies, when explicitly configured.
+	"""
+	connection: String
+	"""
+	Latest observation, if a report was collected.
+	"""
+	result: VerificationObservation
 }
 
 """

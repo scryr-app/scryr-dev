@@ -5,8 +5,12 @@ use crate::generated_manifest_graphql::GeneratedManifestMutationRoot;
 use crate::health::run_healthcheck;
 use crate::state::AppState;
 use async_graphql::Object;
-use crystal_core::graphql_types::{Block, HealthStatus, ScryrMap};
+use crystal_core::graphql_types::{
+    Block, HealthStatus, ScryrMap, VerificationObservation, VerificationResult,
+};
 use crystal_core::persistence;
+use crystal_core::reports::{Report, ReportData};
+use serde_json::Value;
 
 /// Attach durable workflow history to the generated block without rewriting its artifact.
 async fn attach_action_history(
@@ -84,6 +88,80 @@ async fn attach_delivery_history(
             );
     }
     Ok(())
+}
+
+/// Attach the latest evidence for the block's declared `JUnit` collection.
+async fn attach_verification_history(
+    pool: &persistence::DatabasePool,
+    clerk_org_id: &str,
+    raw_json: &mut Value,
+) -> Result<(), String> {
+    let Some(block) = raw_json.as_object_mut() else {
+        return Ok(());
+    };
+    block.remove("verificationResult");
+    let Some(config) = block.get("verification").and_then(Value::as_object) else {
+        return Ok(());
+    };
+    let Some(name) = block
+        .get("collections")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .find(|collection| collection["provider"] == "junit")
+        .and_then(|collection| collection["name"].as_str())
+    else {
+        return Ok(());
+    };
+    let manifest_id = block
+        .get("manifestId")
+        .and_then(Value::as_str)
+        .ok_or("verification requires a stable manifestId")?;
+    let verification = VerificationResult {
+        name: name.to_owned(),
+        connection: config
+            .get("connection")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        result: persistence::read_verification_report(pool, clerk_org_id, manifest_id, name)
+            .await?
+            .and_then(verification_observation),
+    };
+    block.insert(
+        "verificationResult".into(),
+        serde_json::to_value(verification).map_err(|error| error.to_string())?,
+    );
+    Ok(())
+}
+
+/// Project stored evidence into GraphQL-safe counts and a browser-safe report link.
+fn verification_observation(report: Report) -> Option<VerificationObservation> {
+    let ReportData::Tests {
+        passing,
+        failing,
+        errors,
+        skipped,
+        ..
+    } = report.data
+    else {
+        return None;
+    };
+    Some(VerificationObservation {
+        passing: i32::try_from(passing).ok()?,
+        failing: i32::try_from(failing).ok()?,
+        errors: i32::try_from(errors).ok()?,
+        skipped: i32::try_from(skipped).ok()?,
+        commit_sha: report.commit_sha,
+        observed_at: report.observed_at.to_rfc3339(),
+        report_url: report.report_url.filter(|value| {
+            url::Url::parse(value).is_ok_and(|url| {
+                matches!(url.scheme(), "https" | "http")
+                    && url.has_host()
+                    && url.username().is_empty()
+                    && url.password().is_none()
+            })
+        }),
+    })
 }
 
 /// Root query type for GraphQL schema.
@@ -275,6 +353,7 @@ impl QueryRoot {
                 let mut item = item.clone();
                 attach_action_history(pool, &request_context.clerk_org_id, &mut item).await?;
                 attach_delivery_history(pool, &request_context.clerk_org_id, &mut item).await?;
+                attach_verification_history(pool, &request_context.clerk_org_id, &mut item).await?;
                 blocks.push(Block { raw_json: item });
             }
         }
@@ -296,7 +375,76 @@ mod tests {
         action_history::GithubActionRun,
         manifest::ManifestRequestContext,
         persistence::{self, DatabasePool},
+        reports::{Report, ReportData},
     };
+    use serde_json::json;
+
+    #[tokio::test]
+    async fn verification_uses_the_declared_suite_and_organization()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let sqlite = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await?;
+        let pool = DatabasePool::Sqlite(sqlite);
+        let context = ManifestRequestContext {
+            clerk_user_id: "user".into(),
+            clerk_org_id: "a".into(),
+            clerk_org_slug: None,
+            clerk_org_role: Some("org:admin".into()),
+            clerk_org_permissions: vec![],
+        };
+        let report = Report {
+            schema_version: 1,
+            source: "junit".into(),
+            scope: "contracts".into(),
+            run_id: "1".into(),
+            attempt: 1,
+            commit_sha: Some("tested-commit".into()),
+            branch: None,
+            observed_at: "2026-01-01T12:00:00Z".parse()?,
+            report_url: Some("https://example.test/test-run".into()),
+            data: ReportData::Tests {
+                passing: 2,
+                failing: 1,
+                errors: 0,
+                skipped: 0,
+                duration: 1.2,
+            },
+        };
+        persistence::record_report(&pool, &context, "api", report.clone()).await?;
+        let newer_unrelated = Report {
+            scope: "unrelated".into(),
+            observed_at: "2026-01-02T12:00:00Z".parse()?,
+            ..report
+        };
+        persistence::record_report(&pool, &context, "api", newer_unrelated).await?;
+        let mut block = json!({
+            "manifestId": "api",
+            "verification": {"reportPath":"tests.xml", "connection":"Billing"},
+            "collections": [{"name":"contracts", "provider":"junit"}],
+            "verificationResult": {"result":{"passing":99}}
+        });
+
+        super::attach_verification_history(&pool, "b", &mut block).await?;
+        assert_eq!(
+            block["verificationResult"],
+            json!({"name":"contracts", "connection":"Billing", "result":null})
+        );
+        super::attach_verification_history(&pool, "a", &mut block).await?;
+        assert_eq!(
+            block["verificationResult"]["result"],
+            json!({
+                "passing":2, "failing":1, "errors":0, "skipped":0,
+                "commitSha":"tested-commit", "observedAt":"2026-01-01T12:00:00+00:00",
+                "reportUrl":"https://example.test/test-run"
+            })
+        );
+        block["verification"] = serde_json::Value::Null;
+        super::attach_verification_history(&pool, "a", &mut block).await?;
+        assert!(block.get("verificationResult").is_none());
+        Ok(())
+    }
 
     #[tokio::test]
     async fn durable_action_history_enriches_generated_blocks()

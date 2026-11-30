@@ -152,6 +152,29 @@ pub async fn read_delivery_snapshot(
     }))
 }
 
+/// Read the newest `JUnit` observation for a named collection in one organization.
+/// # Errors
+/// Rejects missing organization, malformed identity, and storage failures.
+pub async fn read_verification_report(
+    pool: &DatabasePool,
+    org: &str,
+    id: &str,
+    collection: &str,
+) -> Result<Option<Report>, String> {
+    crate::reports::validate_manifest_id(id)?;
+    if org.is_empty() {
+        return Err("active organization required".into());
+    }
+    Ok(query(
+        pool,
+        "SELECT content FROM manifest_reports WHERE clerk_org_id=? AND manifest_id=? AND kind='tests' AND scope=? AND json_extract(content, '$.source')='junit' ORDER BY observed_at DESC, CAST(json_extract(content, '$.attempt') AS INTEGER) DESC, fingerprint DESC LIMIT 1",
+        vec![org.into(), id.into(), collection.into()],
+    )
+    .await?
+    .into_iter()
+    .next())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

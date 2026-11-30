@@ -10,6 +10,7 @@ function block(
 		manifestId: null,
 		delivery: null,
 		deliverySnapshot: null,
+		verification: null,
 		description: null,
 		version: null,
 		lineNumber: null,
