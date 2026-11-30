@@ -5,8 +5,13 @@ use crate::generated_manifest_graphql::GeneratedManifestMutationRoot;
 use crate::health::run_healthcheck;
 use crate::state::AppState;
 use async_graphql::Object;
-use crystal_core::graphql_types::{Block, HealthStatus, ScryrMap};
+use crystal_core::graphql_types::{
+    Block, HealthStatus, ScryrMap, SecurityObservation, SecurityResult, VerificationObservation,
+    VerificationResult,
+};
 use crystal_core::persistence;
+use crystal_core::reports::{Report, ReportData};
+use serde_json::Value;
 
 /// Attach durable workflow history to the generated block without rewriting its artifact.
 async fn attach_action_history(
@@ -44,6 +49,175 @@ async fn attach_action_history(
         cicd.remove("buildStatus");
     }
     Ok(())
+}
+
+/// Attach validated delivery evidence only for the declared repository and active organization.
+async fn attach_delivery_history(
+    pool: &persistence::DatabasePool,
+    clerk_org_id: &str,
+    raw_json: &mut serde_json::Value,
+) -> Result<(), String> {
+    // Observations are server-owned. Never trust an embedded manifest snapshot.
+    if let Some(object) = raw_json.as_object_mut() {
+        object.remove("deliverySnapshot");
+    }
+    let Some(config) = raw_json.get("delivery").filter(|v| !v.is_null()) else {
+        return Ok(());
+    };
+    let config: crystal_core::delivery::GitHubDelivery =
+        serde_json::from_value(config.clone()).map_err(|e| e.to_string())?;
+    config.validate()?;
+    let manifest_id = raw_json
+        .get("manifestId")
+        .and_then(serde_json::Value::as_str)
+        .ok_or("delivery requires a stable manifestId")?;
+    if let Some(snapshot) =
+        persistence::read_delivery_snapshot(pool, clerk_org_id, manifest_id).await?
+        && snapshot.host == config.repository.host
+        && snapshot.repository == format!("{}/{}", config.repository.owner, config.repository.name)
+        && snapshot.configuration.as_ref().is_some_and(|observed| {
+            serde_json::to_value(observed).ok() == serde_json::to_value(&config).ok()
+        })
+    {
+        snapshot.validate_for_manifest(manifest_id)?;
+        raw_json
+            .as_object_mut()
+            .ok_or("manifest must be an object")?
+            .insert(
+                "deliverySnapshot".into(),
+                serde_json::to_value(snapshot).map_err(|e| e.to_string())?,
+            );
+    }
+    Ok(())
+}
+
+/// Attach the latest evidence for the block's declared `JUnit` collection.
+async fn attach_verification_history(
+    pool: &persistence::DatabasePool,
+    clerk_org_id: &str,
+    raw_json: &mut Value,
+) -> Result<(), String> {
+    let Some(block) = raw_json.as_object_mut() else {
+        return Ok(());
+    };
+    block.remove("verificationResult");
+    let Some(config) = block.get("verification").and_then(Value::as_object) else {
+        return Ok(());
+    };
+    let Some(name) = block
+        .get("collections")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .find(|collection| collection["provider"] == "junit")
+        .and_then(|collection| collection["name"].as_str())
+    else {
+        return Ok(());
+    };
+    let manifest_id = block
+        .get("manifestId")
+        .and_then(Value::as_str)
+        .ok_or("verification requires a stable manifestId")?;
+    let verification = VerificationResult {
+        name: name.to_owned(),
+        connection: config
+            .get("connection")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        result: persistence::read_verification_report(pool, clerk_org_id, manifest_id, name)
+            .await?
+            .and_then(verification_observation),
+    };
+    block.insert(
+        "verificationResult".into(),
+        serde_json::to_value(verification).map_err(|error| error.to_string())?,
+    );
+    Ok(())
+}
+
+/// Attach an organization-owned scan without trusting uploaded manifest observations.
+async fn attach_security_history(
+    pool: &persistence::DatabasePool,
+    clerk_org_id: &str,
+    raw_json: &mut Value,
+    revision: Option<&str>,
+) -> Result<(), String> {
+    let Some(block) = raw_json.as_object_mut() else {
+        return Ok(());
+    };
+    block.remove("securityResult");
+    if !block.get("security").is_some_and(Value::is_object) {
+        return Ok(());
+    }
+    let Some(name) = block
+        .get("collections")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .find(|collection| collection["provider"] == "trivy")
+        .and_then(|collection| collection["name"].as_str())
+    else {
+        return Ok(());
+    };
+    let manifest_id = block
+        .get("manifestId")
+        .and_then(Value::as_str)
+        .ok_or("security requires a stable manifestId")?;
+    let security = SecurityResult {
+        name: name.to_owned(),
+        result: persistence::read_security_report(pool, clerk_org_id, manifest_id, name, revision)
+            .await?
+            .and_then(security_observation),
+    };
+    block.insert(
+        "securityResult".into(),
+        serde_json::to_value(security).map_err(|error| error.to_string())?,
+    );
+    Ok(())
+}
+
+fn security_observation(report: Report) -> Option<SecurityObservation> {
+    let ReportData::Security { findings } = report.data else {
+        return None;
+    };
+    Some(SecurityObservation {
+        commit_sha: report.commit_sha?,
+        observed_at: report.observed_at.to_rfc3339(),
+        report_url: report.report_url.filter(|value| is_report_link(value)),
+        findings,
+    })
+}
+
+fn is_report_link(value: &str) -> bool {
+    url::Url::parse(value).is_ok_and(|url| {
+        matches!(url.scheme(), "https" | "http")
+            && url.has_host()
+            && url.username().is_empty()
+            && url.password().is_none()
+    })
+}
+
+/// Project stored evidence into GraphQL-safe counts and a browser-safe report link.
+fn verification_observation(report: Report) -> Option<VerificationObservation> {
+    let ReportData::Tests {
+        passing,
+        failing,
+        errors,
+        skipped,
+        ..
+    } = report.data
+    else {
+        return None;
+    };
+    Some(VerificationObservation {
+        passing: i32::try_from(passing).ok()?,
+        failing: i32::try_from(failing).ok()?,
+        errors: i32::try_from(errors).ok()?,
+        skipped: i32::try_from(skipped).ok()?,
+        commit_sha: report.commit_sha,
+        observed_at: report.observed_at.to_rfc3339(),
+        report_url: report.report_url.filter(|value| is_report_link(value)),
+    })
 }
 
 /// Root query type for GraphQL schema.
@@ -210,11 +384,11 @@ impl QueryRoot {
         let state = ctx.data::<AppState>().map_err(|e| e.message)?;
         let pool = &state.db_pool;
         crate::samples::ensure_samples(state, &request_context).await?;
-        let raw_json = if let Some(scry_identifier) = scry_identifier
+        let (raw_json, revision) = if let Some(scry_identifier) = scry_identifier
             .as_deref()
             .filter(|identifier| !identifier.trim().is_empty())
         {
-            persistence::read_generated_manifest_json_by_scry_identifier(
+            persistence::read_generated_manifest_with_revision(
                 pool,
                 &request_context.clerk_org_id,
                 scry_identifier,
@@ -223,8 +397,15 @@ impl QueryRoot {
         } else {
             // Query-level `sample` overrides the server-level default.
             let resolved = sample.as_deref().or(state.sample.as_deref());
-            persistence::read_generated_manifest_json(pool, &request_context.clerk_org_id, resolved)
-                .await?
+            (
+                persistence::read_generated_manifest_json(
+                    pool,
+                    &request_context.clerk_org_id,
+                    resolved,
+                )
+                .await?,
+                None,
+            )
         };
 
         // Operational history is stored separately so reports never rewrite generated artifacts.
@@ -234,6 +415,15 @@ impl QueryRoot {
             for item in items {
                 let mut item = item.clone();
                 attach_action_history(pool, &request_context.clerk_org_id, &mut item).await?;
+                attach_delivery_history(pool, &request_context.clerk_org_id, &mut item).await?;
+                attach_verification_history(pool, &request_context.clerk_org_id, &mut item).await?;
+                attach_security_history(
+                    pool,
+                    &request_context.clerk_org_id,
+                    &mut item,
+                    revision.as_deref(),
+                )
+                .await?;
                 blocks.push(Block { raw_json: item });
             }
         }
@@ -255,7 +445,133 @@ mod tests {
         action_history::GithubActionRun,
         manifest::ManifestRequestContext,
         persistence::{self, DatabasePool},
+        reports::{Report, ReportData},
     };
+    use serde_json::json;
+
+    #[tokio::test]
+    async fn verification_uses_the_declared_suite_and_organization()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let sqlite = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await?;
+        let pool = DatabasePool::Sqlite(sqlite);
+        let context = ManifestRequestContext {
+            clerk_user_id: "user".into(),
+            clerk_org_id: "a".into(),
+            clerk_org_slug: None,
+            clerk_org_role: Some("org:admin".into()),
+            clerk_org_permissions: vec![],
+        };
+        let report = Report {
+            schema_version: 1,
+            source: "junit".into(),
+            scope: "contracts".into(),
+            run_id: "1".into(),
+            attempt: 1,
+            commit_sha: Some("tested-commit".into()),
+            branch: None,
+            observed_at: "2026-01-01T12:00:00Z".parse()?,
+            report_url: Some("https://example.test/test-run".into()),
+            data: ReportData::Tests {
+                passing: 2,
+                failing: 1,
+                errors: 0,
+                skipped: 0,
+                duration: 1.2,
+            },
+        };
+        persistence::record_report(&pool, &context, "api", report.clone()).await?;
+        let newer_unrelated = Report {
+            scope: "unrelated".into(),
+            observed_at: "2026-01-02T12:00:00Z".parse()?,
+            ..report
+        };
+        persistence::record_report(&pool, &context, "api", newer_unrelated).await?;
+        let mut block = json!({
+            "manifestId": "api",
+            "verification": {"reportPath":"tests.xml", "connection":"Billing"},
+            "collections": [{"name":"contracts", "provider":"junit"}],
+            "verificationResult": {"result":{"passing":99}}
+        });
+
+        super::attach_verification_history(&pool, "b", &mut block).await?;
+        assert_eq!(
+            block["verificationResult"],
+            json!({"name":"contracts", "connection":"Billing", "result":null})
+        );
+        super::attach_verification_history(&pool, "a", &mut block).await?;
+        assert_eq!(
+            block["verificationResult"]["result"],
+            json!({
+                "passing":2, "failing":1, "errors":0, "skipped":0,
+                "commitSha":"tested-commit", "observedAt":"2026-01-01T12:00:00+00:00",
+                "reportUrl":"https://example.test/test-run"
+            })
+        );
+        block["verification"] = serde_json::Value::Null;
+        super::attach_verification_history(&pool, "a", &mut block).await?;
+        assert!(block.get("verificationResult").is_none());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn security_prefers_the_diagram_revision_and_isolates_organizations()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let sqlite = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await?;
+        let pool = DatabasePool::Sqlite(sqlite);
+        let context = ManifestRequestContext {
+            clerk_user_id: "user".into(),
+            clerk_org_id: "a".into(),
+            clerk_org_slug: None,
+            clerk_org_role: Some("org:admin".into()),
+            clerk_org_permissions: vec![],
+        };
+        let revision = "a".repeat(40);
+        let newer = "b".repeat(40);
+        let report = Report {
+            schema_version: 1,
+            source: "trivy".into(),
+            scope: "security-scan".into(),
+            run_id: "1".into(),
+            attempt: 1,
+            commit_sha: Some(revision.clone()),
+            branch: None,
+            observed_at: "2026-01-01T12:00:00Z".parse()?,
+            report_url: None,
+            data: ReportData::Security { findings: vec![] },
+        };
+        persistence::record_report(&pool, &context, "api", report.clone()).await?;
+        persistence::record_report(
+            &pool,
+            &context,
+            "api",
+            Report {
+                commit_sha: Some(newer.clone()),
+                observed_at: "2026-01-02T12:00:00Z".parse()?,
+                ..report
+            },
+        )
+        .await?;
+        let mut block = json!({
+            "manifestId": "api",
+            "security": {"reportPath":"trivy.json"},
+            "collections": [{"name":"security-scan", "provider":"trivy"}],
+            "securityResult": {"result":{"findings":[]}}
+        });
+        super::attach_security_history(&pool, "b", &mut block, Some(&revision)).await?;
+        assert!(block["securityResult"]["result"].is_null());
+        super::attach_security_history(&pool, "a", &mut block, Some(&revision)).await?;
+        assert_eq!(block["securityResult"]["result"]["commitSha"], revision);
+        assert_eq!(block["securityResult"]["result"]["findings"], json!([]));
+        super::attach_security_history(&pool, "a", &mut block, None).await?;
+        assert_eq!(block["securityResult"]["result"]["commitSha"], newer);
+        Ok(())
+    }
 
     #[tokio::test]
     async fn durable_action_history_enriches_generated_blocks()
@@ -299,6 +615,58 @@ mod tests {
         assert_eq!(block["cicd"]["lastBuild"], "2026-09-08T10:02:00Z");
         assert_eq!(block["cicd"]["githubActions"]["runs"][0]["runId"], 12345);
 
+        sqlite.close().await;
+        Ok(())
+    }
+    #[tokio::test]
+    async fn delivery_history_cannot_cross_organizations_or_configuration_changes()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let sqlite = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await?;
+        let pool = DatabasePool::Sqlite(sqlite.clone());
+        let context = ManifestRequestContext {
+            clerk_user_id: "user".into(),
+            clerk_org_id: "a".into(),
+            clerk_org_slug: None,
+            clerk_org_role: Some("org:admin".into()),
+            clerk_org_permissions: vec![],
+        };
+        let configuration: crystal_core::delivery::GitHubDelivery =
+            serde_json::from_value(serde_json::json!({
+                "kind":"github", "repository":{"host":"github.com","owner":"example","name":"api"},
+                "builds":{"workflow":".github/workflows/build.yml","artifactNames":[]},
+                "releases":{"includeDrafts":false,"includePrereleases":false}, "environments":[]
+            }))?;
+        let mut snapshot = crystal_core::delivery::DeliverySnapshot::new(
+            "github.com".into(),
+            "example/api".into(),
+        );
+        snapshot.configuration = Some(configuration.clone());
+        let report = crystal_core::reports::Report {
+            schema_version: 1,
+            source: "github".into(),
+            scope: "github.com/example/api".into(),
+            run_id: "1".into(),
+            attempt: 1,
+            commit_sha: None,
+            branch: None,
+            observed_at: snapshot.observed_at,
+            report_url: None,
+            data: crystal_core::reports::ReportData::Delivery {
+                snapshot: Box::new(snapshot),
+            },
+        };
+        persistence::record_report(&pool, &context, "api", report).await?;
+        let mut block = serde_json::json!({"manifestId":"api","delivery":configuration,"deliverySnapshot":{"untrusted":true}});
+        super::attach_delivery_history(&pool, "b", &mut block).await?;
+        assert!(block.get("deliverySnapshot").is_none());
+        super::attach_delivery_history(&pool, "a", &mut block).await?;
+        assert_eq!(block["deliverySnapshot"]["repository"], "example/api");
+        block["delivery"]["builds"]["workflow"] = serde_json::json!(".github/workflows/other.yml");
+        super::attach_delivery_history(&pool, "a", &mut block).await?;
+        assert!(block.get("deliverySnapshot").is_none());
         sqlite.close().await;
         Ok(())
     }

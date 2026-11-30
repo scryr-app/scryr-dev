@@ -16,7 +16,9 @@ from pydantic import (
     model_validator,
 )
 
+from .delivery import GitHubDelivery
 from .metrics_source import PostHogSource  # noqa: TC001
+from .security import TrivySecurity
 from .types import (
     CalendarVersion,
     Classification,
@@ -31,6 +33,7 @@ from .types import (
     Version,
     WebFramework,
 )
+from .verification import JUnitVerification
 
 if TYPE_CHECKING:
     import builtins
@@ -82,6 +85,29 @@ class _Section(BaseModel):
         serialize_by_alias=True,
         validate_default=True,
     )
+
+
+class Collection(_Section):
+    """Configure a named local collector and its optional watch interval."""
+
+    name: str = Field(min_length=1, max_length=256, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$")
+    provider: Literal["github-delivery", "junit", "trivy"] = "github-delivery"
+    every_seconds: int | None = Field(
+        default=None, ge=1, le=31536000, strict=True, alias="everySeconds"
+    )
+    token_env: str | None = Field(
+        default=None, max_length=256, pattern=r"^[A-Za-z_][A-Za-z0-9_]*$", alias="tokenEnv"
+    )
+
+    @model_validator(mode="after")
+    def _validate_credentials(self) -> Collection:
+        if self.provider == "junit" and self.token_env is not None:
+            msg = "JUnit collection does not accept token_env"
+            raise ValueError(msg)
+        if self.provider == "trivy" and self.token_env is not None:
+            msg = "Trivy collection does not accept token_env"
+            raise ValueError(msg)
+        return self
 
 
 class Link(BaseModel):
@@ -427,6 +453,12 @@ class Manifest(BaseModel):
     # domain-level Manifest section models rather than UI component references.
     info: Info = Field(default_factory=Info)
     analytics: PostHogSource | None = Field(default=None)
+    delivery: GitHubDelivery | None = Field(default=None)
+    verification: JUnitVerification | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    security: TrivySecurity | None = Field(default=None, exclude_if=lambda value: value is None)
+    collections: list[Collection] = Field(default_factory=list, exclude_if=lambda value: not value)
     other_diagram: OtherDiagram | None = Field(
         default=None,
         serialization_alias="otherDiagram",
@@ -445,6 +477,10 @@ class Manifest(BaseModel):
         forges: list[Label | str] | None = None,
         info: Info | None = None,
         analytics: PostHogSource | None = None,
+        delivery: GitHubDelivery | None = None,
+        verification: JUnitVerification | None = None,
+        security: TrivySecurity | None = None,
+        collections: list[Collection] | None = None,
         other_diagram: OtherDiagram | None = None,
         description: Markdown | str | None = None,
         version: Version | str | None = None,
@@ -470,6 +506,10 @@ class Manifest(BaseModel):
             "connections": connections,
             "forges": forges,
             "analytics": analytics,
+            "delivery": delivery,
+            "verification": verification,
+            "security": security,
+            "collections": collections,
             "other_diagram": other_diagram,
         }
         data.update(
@@ -501,6 +541,50 @@ class Manifest(BaseModel):
             data["info"] = info
 
         super().__init__(**data)
+
+    @model_validator(mode="after")
+    def _validate_integrations(self) -> Manifest:
+        if self.delivery is None and any(
+            entry.provider == "github-delivery" for entry in self.collections
+        ):
+            msg = "GitHub delivery collection requires a delivery configuration"
+            raise ValueError(msg)
+        if len({entry.name for entry in self.collections}) != len(self.collections):
+            msg = "Collection names must be unique within a manifest"
+            raise ValueError(msg)
+        if self.delivery is not None and self.manifest_id is None:
+            msg = "Delivery configuration requires a stable manifest_id"
+            raise ValueError(msg)
+        trivy_collections = sum(entry.provider == "trivy" for entry in self.collections)
+        if self.security is None and trivy_collections:
+            msg = "Trivy collection requires a security configuration"
+            raise ValueError(msg)
+        if self.security is not None:
+            if self.manifest_id is None:
+                msg = "Security configuration requires a stable manifest_id"
+                raise ValueError(msg)
+            if trivy_collections != 1:
+                msg = "Security configuration requires exactly one Trivy collection"
+                raise ValueError(msg)
+        junit_collections = sum(entry.provider == "junit" for entry in self.collections)
+        if self.verification is None:
+            if junit_collections:
+                msg = "JUnit collection requires a verification configuration"
+                raise ValueError(msg)
+            return self
+        if self.manifest_id is None:
+            msg = "Verification configuration requires a stable manifest_id"
+            raise ValueError(msg)
+        if junit_collections != 1:
+            msg = "Verification configuration requires exactly one JUnit collection"
+            raise ValueError(msg)
+        dependency = self.verification.connection
+        if dependency is not None and not any(
+            str(block.name) == dependency for block in self.connections
+        ):
+            msg = "Verification connection must name an outgoing manifest connection"
+            raise ValueError(msg)
+        return self
 
     @field_serializer("classification")
     def _serialize_classification(self, value: Classification) -> str:
@@ -561,8 +645,11 @@ class Manifest(BaseModel):
 
 
 _MANIFEST_QUERY_SECTION_MODELS: dict[str, type[BaseModel]] = {
+    "delivery": GitHubDelivery,
     "info": Info,
     "other_diagram": OtherDiagram,
+    "verification": JUnitVerification,
+    "security": TrivySecurity,
 }
 
 _MANIFEST_QUERY_FIELD_ALIASES: dict[str, str] = {

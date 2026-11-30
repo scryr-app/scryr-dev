@@ -21,7 +21,7 @@ const LIST_MAPS_SQL: &str = r"
 ";
 
 const READ_BY_SCRY_IDENTIFIER_SQL: &str = r"
-    SELECT manifeset_file_name, content
+    SELECT manifeset_file_name, content, git_commit_sha
     FROM generated_manifests
     WHERE artifact_kind = ?
       AND clerk_org_id = ?
@@ -79,26 +79,34 @@ pub(super) async fn read_by_scry_identifier(
     pool: &DatabasePool,
     clerk_org_id: &str,
     scry_identifier: &str,
-) -> Result<Option<(String, String)>, String> {
+) -> Result<Option<(String, String, Option<String>)>, String> {
     match pool {
         DatabasePool::Turso(database) => {
-            query_turso_optional_manifest_row(
-                database,
-                READ_BY_SCRY_IDENTIFIER_SQL,
-                libsql::params![
-                    ArtifactKind::Value.as_str(),
-                    clerk_org_id,
-                    scry_identifier,
-                    scry_identifier,
-                    scry_identifier,
-                    scry_identifier,
-                    scry_identifier
-                ],
-            )
-            .await
+            let connection = turso_connection(database)?;
+            let mut rows = connection
+                .query(
+                    READ_BY_SCRY_IDENTIFIER_SQL,
+                    libsql::params![
+                        ArtifactKind::Value.as_str(),
+                        clerk_org_id,
+                        scry_identifier,
+                        scry_identifier,
+                        scry_identifier,
+                        scry_identifier,
+                        scry_identifier
+                    ],
+                )
+                .await
+                .map_err(|error| error.to_string())?;
+            let Some(row) = rows.next().await.map_err(|error| error.to_string())? else {
+                return Ok(None);
+            };
+            let (key, content) = turso_manifest_artifact_row(&row)?;
+            let commit = row.get(2).map_err(|error| error.to_string())?;
+            Ok(Some((key, content, commit)))
         }
         DatabasePool::Sqlite(pool) => {
-            sqlx::query_as::<_, (String, String)>(READ_BY_SCRY_IDENTIFIER_SQL)
+            sqlx::query_as::<_, (String, String, Option<String>)>(READ_BY_SCRY_IDENTIFIER_SQL)
                 .bind(ArtifactKind::Value.as_str())
                 .bind(clerk_org_id)
                 .bind(scry_identifier)

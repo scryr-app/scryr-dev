@@ -4,10 +4,14 @@ mod block;
 mod health;
 mod json_access;
 mod map;
+mod security;
+mod verification;
 
 pub use block::{Block, Link};
 pub use health::HealthStatus;
 pub use map::ScryrMap;
+pub use security::{SecurityFinding, SecurityObservation, SecurityResult, SecuritySeverity};
+pub use verification::{VerificationObservation, VerificationResult};
 
 // Canonical upload types also live in the shared manifest model module.
 pub use crate::manifest::{

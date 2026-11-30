@@ -1,0 +1,50 @@
+.summary {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 4px 10px;
+	margin: 0;
+}
+
+.facts {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	gap: 1px 10px;
+	margin: 6px 0 0;
+}
+
+.facts dt,
+.details {
+	color: var(--card-muted);
+}
+
+.facts dd {
+	margin: 0;
+}
+
+.details {
+	margin: 6px 0 0;
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 6px;
+}
+
+.actions :is(a, button) {
+	border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+	border-radius: 6px;
+	padding: 2px 6px;
+	cursor: pointer;
+}
+
+.actions button:hover {
+	background: color-mix(in srgb, var(--card-text) 12%, transparent);
+}
+
+.actions button:focus-visible {
+	outline: 2px solid var(--card-link);
+	outline-offset: 2px;
+}

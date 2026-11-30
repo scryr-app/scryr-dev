@@ -84,11 +84,11 @@ fn rows_to_generated_manifest_maps(
 ///
 /// Returns an error if the storage table is unavailable, the artifact is
 /// missing, or the stored content is not valid JSON.
-pub(crate) async fn read_generated_manifest_json_by_scry_identifier(
+pub(crate) async fn read_generated_manifest_with_revision(
     pool: &DatabasePool,
     clerk_org_id: &str,
     scry_identifier: &str,
-) -> Result<Value, String> {
+) -> Result<(Value, Option<String>), String> {
     ensure_table(pool).await?;
 
     let row = read_store::read_by_scry_identifier(pool, clerk_org_id, scry_identifier)
@@ -98,14 +98,14 @@ pub(crate) async fn read_generated_manifest_json_by_scry_identifier(
                 "Failed to load generated manifest artifact for Scryr identifier {scry_identifier}: {error}"
             )
         })?;
-    let Some((artifact_key, content)) = row else {
+    let Some((artifact_key, content, commit)) = row else {
         return Err(format!(
             "Generated manifest artifact not found for Scryr identifier: {scry_identifier}"
         ));
     };
 
     let value = parse_manifest_blocks_value(&artifact_key, &content)?;
-    Ok(value)
+    Ok((value, commit))
 }
 
 /// Read a generated manifest JSON artifact for one sample key.

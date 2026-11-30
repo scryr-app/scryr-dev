@@ -8,7 +8,10 @@ use uuid::Uuid;
 /// Revision-checked editing of a manifest and all its diagrams.
 pub mod documents;
 mod reports;
-pub use reports::{read_reports, record_report};
+pub use reports::{
+    read_delivery_snapshot, read_reports, read_security_report, read_verification_report,
+    record_report,
+};
 mod action_history;
 pub use action_history::{read_action_history, record_action_run};
 
@@ -110,7 +113,21 @@ pub async fn read_generated_manifest_json_by_scry_identifier(
     clerk_org_id: &str,
     scry_identifier: &str,
 ) -> Result<Value, crate::Error> {
-    read::read_generated_manifest_json_by_scry_identifier(pool, clerk_org_id, scry_identifier)
+    read_generated_manifest_with_revision(pool, clerk_org_id, scry_identifier)
+        .await
+        .map(|(blocks, _)| blocks)
+}
+
+/// Read a generated manifest and its recorded Git revision in one storage query.
+///
+/// # Errors
+/// Returns an error if the artifact is missing, invalid, or storage fails.
+pub async fn read_generated_manifest_with_revision(
+    pool: &DatabasePool,
+    clerk_org_id: &str,
+    scry_identifier: &str,
+) -> Result<(Value, Option<String>), crate::Error> {
+    read::read_generated_manifest_with_revision(pool, clerk_org_id, scry_identifier)
         .await
         .map_err(crate::Error::Storage)
 }
