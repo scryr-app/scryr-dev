@@ -199,6 +199,38 @@ pub async fn read_security_report(
     .next())
 }
 
+/// Read the latest k6 evidence for a collection, scenario and environment, preferring the diagram revision.
+/// # Errors
+/// Rejects missing organization, malformed identity, and storage failures.
+pub async fn read_performance_report(
+    pool: &DatabasePool,
+    org: &str,
+    id: &str,
+    collection: &str,
+    scenario: &str,
+    environment: &str,
+    revision: Option<&str>,
+) -> Result<Option<Report>, String> {
+    crate::reports::validate_manifest_id(id)?;
+    if org.is_empty() {
+        return Err("active organization required".into());
+    }
+    Ok(query(
+        pool,
+        "SELECT content FROM manifest_reports
+         WHERE clerk_org_id=? AND manifest_id=? AND kind='performance' AND scope=?
+           AND json_extract(content, '$.source')='k6'
+           AND json_extract(content, '$.data.scenario')=?
+           AND json_extract(content, '$.data.environment')=?
+         ORDER BY (lower(json_extract(content, '$.commitSha')) = lower(?)) DESC,
+           observed_at DESC, CAST(json_extract(content, '$.attempt') AS INTEGER) DESC, fingerprint DESC LIMIT 1",
+        vec![org.into(), id.into(), collection.into(), scenario.into(), environment.into(), revision.unwrap_or_default().into()],
+    )
+    .await?
+    .into_iter()
+    .next())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

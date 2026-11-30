@@ -238,3 +238,13 @@ block slots, and focus picker. Scryr displays dependency vulnerability evidence
 for the diagram's Git commit when a scan exists. When the only evidence is for
 another commit, the card says the current commit has no scan. For diagrams
 without revision metadata it displays the available scan with its Git commit.
+
+## Performance card
+
+A manifest with a named k6 collection gets a **Performance** card in the toolbar,
+block slots, and focus picker. The card shows the test scenario, environment,
+measured request rate, p95 latency, and HTTP error rate. The run passes when
+latency and error rate are both below their thresholds.
+
+Scryr prefers the report for the diagram's commit. If only another commit has
+evidence, the card shows that commit and the report link when available.

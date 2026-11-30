@@ -1,5 +1,5 @@
 //! Versioned operational observations, independent of manifest generation.
-pub use crate::graphql_types::{SecurityFinding, SecuritySeverity};
+pub use crate::graphql_types::{PerformanceMetrics, SecurityFinding, SecuritySeverity};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -79,6 +79,15 @@ pub enum ReportData {
         /// Findings from the completed scan, possibly empty.
         findings: Vec<SecurityFinding>,
     },
+    /// HTTP load test for a specific customer workflow and environment.
+    Performance {
+        /// Workflow tested.
+        scenario: String,
+        /// Environment targeted by the test.
+        environment: String,
+        /// Measured request performance and corresponding thresholds.
+        metrics: PerformanceMetrics,
+    },
     /// One environment deployment observation.
     Deployment {
         /// Target deployment environment; matches the scope.
@@ -119,6 +128,7 @@ impl Report {
             ReportData::Dependencies { .. } => "dependencies",
             ReportData::Deployment { .. } => "deployment",
             ReportData::Security { .. } => "security",
+            ReportData::Performance { .. } => "performance",
         }
     }
     /// Validate the version, identities, counts and provider states.
@@ -197,6 +207,11 @@ impl Report {
                 }
             }
             ReportData::Security { findings } => self.validate_security(findings)?,
+            ReportData::Performance {
+                scenario,
+                environment,
+                metrics,
+            } => self.validate_performance(scenario, environment, metrics)?,
             ReportData::Deployment {
                 environment,
                 status,
@@ -218,6 +233,25 @@ impl Report {
         }
         Ok(())
     }
+    fn validate_performance(
+        &self,
+        scenario: &str,
+        environment: &str,
+        metrics: &PerformanceMetrics,
+    ) -> Result<(), String> {
+        if self.source != "k6"
+            || !self.commit_sha.as_deref().is_some_and(is_full_commit_sha)
+            || [scenario, environment]
+                .into_iter()
+                .any(|value| value.trim().is_empty() || value.chars().count() > 256)
+        {
+            return Err(
+                "performance reports require k6, a full Git commit hash, a scenario, and an environment".into(),
+            );
+        }
+        metrics.validate()
+    }
+
     fn validate_security(&self, findings: &[SecurityFinding]) -> Result<(), String> {
         if self.source != "trivy" || !self.commit_sha.as_deref().is_some_and(is_full_commit_sha) {
             return Err("security reports require Trivy and a full Git commit hash".into());
@@ -281,7 +315,8 @@ impl Report {
             }
             ReportData::Deployment { .. }
             | ReportData::Delivery { .. }
-            | ReportData::Security { .. } => json!({}),
+            | ReportData::Security { .. }
+            | ReportData::Performance { .. } => json!({}),
         }
     }
 }

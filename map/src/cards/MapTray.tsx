@@ -9,6 +9,7 @@ import {
 	ChevronRight,
 	ChevronUp,
 	ClipboardCheck,
+	Gauge,
 	Info,
 	Layers,
 	Map as MapIcon,
@@ -35,6 +36,7 @@ const CARD_TYPES = [
 	{ index: 2, icon: Package, label: "Builds" },
 	{ index: 3, icon: ClipboardCheck, label: "Verification" },
 	{ index: 4, icon: Shield, label: "Security" },
+	{ index: 5, icon: Gauge, label: "Performance" },
 ] as const;
 
 /**

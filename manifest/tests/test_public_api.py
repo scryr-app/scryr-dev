@@ -72,7 +72,7 @@ def test_removed_sections_are_not_public_or_serialized() -> None:
     from pydantic import ValidationError
 
     manifest = scryr.Manifest(name="API")
-    for name in ("Github", "Metrics", "CICD", "Tests", "Dependencies", "Performance"):
+    for name in ("Github", "Metrics", "CICD", "Tests", "Dependencies"):
         assert not hasattr(scryr, name)
         assert not hasattr(scryr.Manifest, name)
         assert name not in scryr.Manifest.model_json_schema().get("$defs", {})
@@ -82,3 +82,12 @@ def test_removed_sections_are_not_public_or_serialized() -> None:
     for name in ("repo_url", "cicd_tool"):
         with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
             scryr.Manifest.model_validate({"name": "API", name: "legacy"})
+
+
+def test_performance_section_uses_the_k6_configuration() -> None:
+    """Keep the legacy Performance model out of the public schema."""
+    schema = scryr.Manifest.model_json_schema()
+    assert not hasattr(scryr, "Performance")
+    assert not hasattr(scryr.Manifest, "Performance")
+    assert "Performance" not in schema.get("$defs", {})
+    assert "K6Performance" in schema.get("$defs", {})

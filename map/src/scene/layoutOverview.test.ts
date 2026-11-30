@@ -32,6 +32,7 @@ function block(name: string, connections: string[] = [], tags: string[] = []): B
 		deliveryAssessments: [],
 		verification: null,
 		security: null,
+		performance: null,
 	};
 }
 

@@ -29,6 +29,7 @@ const blocks: Block[] = [
 		deliveryAssessments: [],
 		verification: null,
 		security: null,
+		performance: null,
 	},
 ];
 const view: LayoutView = { position: [8, 6, 8], fov: 40, aspect: 16 / 9 };

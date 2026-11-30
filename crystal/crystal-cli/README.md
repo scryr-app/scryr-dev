@@ -399,7 +399,7 @@ to preview the report or add `every_seconds` to select the collection in
 is known. GitHub Actions supplies revision and workflow run metadata by default.
 The optional `connection` identifies the outgoing edge to highlight on failure.
 
-### GitHub builds and releases
+### Security
 
 To enable the Security card, give the block a stable `manifest_id`, declare
 `security=TrivySecurity(report_path="path/to/trivy.json")`, and add a named
@@ -410,6 +410,92 @@ Trivy repository vulnerability report in JSON format, then run
 The collector uses the report's Git metadata when present. For a report that
 lacks Git metadata, pass the full hash of the scanned commit with
 `--git-commit-sha` or supply it through `GITHUB_SHA`.
+
+### Performance evidence (k6)
+
+Add a stable manifest ID and declare one named k6 collection on the block
+that owns the customer workflow:
+
+```python
+from scryr import Collection, K6Performance, Manifest
+
+checkout = Manifest(
+    name="Checkout API",
+    manifest_id="checkout-api",
+    performance=K6Performance(
+        report_path="results/checkout-k6.json",
+        scenario="Checkout",
+        environment="staging",
+    ),
+    collections=[Collection(name="checkout-performance", provider="k6")],
+)
+```
+
+Run your load test against the intended environment and write the default
+`handleSummary(data)` object to the configured path. For example, save this
+as `checkout.js` and supply the URL of a staging test endpoint:
+
+```javascript
+import http from "k6/http";
+
+export const options = {
+    scenarios: {
+        checkout: {
+            executor: "constant-arrival-rate",
+            rate: 20,
+            timeUnit: "1s",
+            duration: "15s",
+            preAllocatedVUs: 10,
+        },
+    },
+    thresholds: {
+        http_req_duration: ["p(95)<400"],
+        http_req_failed: ["rate<0.01"],
+    },
+};
+
+export default function () {
+    http.get(__ENV.CHECKOUT_URL, { redirects: 0 });
+}
+
+export function handleSummary(data) {
+    return { "results/checkout-k6.json": JSON.stringify(data) };
+}
+```
+
+Scryr expects the default summary with exactly these two threshold expressions.
+Change the numeric bounds for your service. Leave k6's
+`--new-machine-readable-summary` flag off and include `p(95)` if setting custom
+summary trend statistics. The summary path is relative to the manifest
+entrypoint. The example assumes k6 runs from that same directory.
+
+Serve or push the diagram first. In CI, collect successful runs and runs that
+finish with k6's threshold-failure exit code (99). Preserve the k6 exit status
+so CI can enforce the thresholds. Remove the previous summary before running
+the test so a startup error cannot cause an earlier report to be collected:
+
+```sh
+mkdir -p results
+rm -f results/checkout-k6.json
+status=0
+k6 run checkout.js || status=$?
+case "$status" in
+    0|99)
+        scryr collect checkout-performance --git-commit-sha "$TESTED_COMMIT" || exit 1
+        ;;
+esac
+exit "$status"
+```
+
+Set `TESTED_COMMIT` to the full Git hash of the service version under test.
+Pass `--report-url` with a link to the full report when available. GitHub Actions
+supplies the workflow run link by default and can supply the commit through
+`GITHUB_SHA` when the workflow checks out the exact version being tested. Use
+`--dry-run` to inspect the observation before uploading. The card shows measured
+requests per second, p95 latency and HTTP error rate against the thresholds,
+the tested commit, and the summary file's modification time.
+
+### GitHub builds and releases
 
 Use `scryr collect` from the directory containing your trusted `index.scry`.
 The manifest's `delivery` selects the GitHub repository, workflow, artifacts,

@@ -110,6 +110,12 @@ export type Block = {
   name?: Maybe<Scalars['String']['output']>;
   /** Owners responsible for this service. */
   owners?: Maybe<Scalars['String']['output']>;
+  /**
+   * Declared load test and its organization-scoped observation.
+   * # Errors
+   * Rejects malformed performance data.
+   */
+  performance?: Maybe<PerformanceResult>;
   /** Returns the raw JSON as a string for debugging. */
   rawJsonString: Scalars['String']['output'];
   /**
@@ -694,6 +700,40 @@ export type Link = {
   httpUrl?: Maybe<Scalars['String']['output']>;
   /** Human-readable name for the link target. */
   siteName?: Maybe<Scalars['String']['output']>;
+};
+
+/** Load-test results for an identified code revision. */
+export type PerformanceObservation = {
+  __typename?: 'PerformanceObservation';
+  /** Full Git hash of the tested revision. */
+  commitSha: Scalars['String']['output'];
+  /** Fraction of HTTP requests that failed. */
+  errorRate: Scalars['Float']['output'];
+  /** Configured upper bound for the fraction of failed requests. */
+  errorRateLimit: Scalars['Float']['output'];
+  /** Time the test was observed. */
+  observedAt: Scalars['String']['output'];
+  /** Configured upper bound for the 95th percentile, in milliseconds. */
+  p95LimitMs: Scalars['Float']['output'];
+  /** 95th percentile of HTTP request duration, in milliseconds. */
+  p95Ms: Scalars['Float']['output'];
+  /** Browser-safe link to the producing CI run, when available. */
+  reportUrl?: Maybe<Scalars['String']['output']>;
+  /** Actual HTTP requests per second during the run. */
+  requestsPerSecond: Scalars['Float']['output'];
+};
+
+/** A declared load-test collection and its available evidence. */
+export type PerformanceResult = {
+  __typename?: 'PerformanceResult';
+  /** Environment targeted by the test. */
+  environment: Scalars['String']['output'];
+  /** Manifest collection name. */
+  name: Scalars['String']['output'];
+  /** Current revision result when available, or the newest matching result. */
+  result?: Maybe<PerformanceObservation>;
+  /** Customer workflow tested by this collection. */
+  scenario: Scalars['String']['output'];
 };
 
 export type QueryRoot = {

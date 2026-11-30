@@ -90,6 +90,14 @@ scryr collect scryr-security --endpoint http://127.0.0.1:8000/graphql
 Open the block's **Security** card to see the scanned commit, finding severity,
 affected packages, and available fixes. Rerun the report task to refresh the scan.
 
+### Collect Performance results
+
+Declare a k6 collection on a block and import the JSON summary from a load test
+with `scryr collect checkout-performance`. The **Performance** card shows
+actual throughput, p95 latency, and HTTP error rate against the run's
+thresholds for the tested commit. See the
+[k6 collection example](crystal/crystal-cli/README.md#performance-evidence-k6).
+
 Read [CONTRIBUTING.md](CONTRIBUTING.md) for local development and pull requests,
 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for community expectations.
 Report bugs through the [issue templates](https://github.com/scryr-app/scryr-dev/issues/new/choose).

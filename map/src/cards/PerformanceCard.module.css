@@ -1,0 +1,28 @@
+.summary {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 4px 10px;
+	margin: 0;
+}
+
+.facts {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	gap: 1px 10px;
+	margin: 6px 0 0;
+}
+
+.facts dt,
+.limit,
+.note {
+	color: var(--card-muted);
+}
+
+.facts dd {
+	margin: 0;
+}
+
+.note {
+	margin: 6px 0 0;
+}
