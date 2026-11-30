@@ -6,7 +6,8 @@ use crate::health::run_healthcheck;
 use crate::state::AppState;
 use async_graphql::Object;
 use crystal_core::graphql_types::{
-    Block, HealthStatus, ScryrMap, VerificationObservation, VerificationResult,
+    Block, HealthStatus, ScryrMap, SecurityObservation, SecurityResult, VerificationObservation,
+    VerificationResult,
 };
 use crystal_core::persistence;
 use crystal_core::reports::{Report, ReportData};
@@ -134,6 +135,68 @@ async fn attach_verification_history(
     Ok(())
 }
 
+/// Attach an organization-owned scan without trusting uploaded manifest observations.
+async fn attach_security_history(
+    pool: &persistence::DatabasePool,
+    clerk_org_id: &str,
+    raw_json: &mut Value,
+    revision: Option<&str>,
+) -> Result<(), String> {
+    let Some(block) = raw_json.as_object_mut() else {
+        return Ok(());
+    };
+    block.remove("securityResult");
+    if !block.get("security").is_some_and(Value::is_object) {
+        return Ok(());
+    }
+    let Some(name) = block
+        .get("collections")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .find(|collection| collection["provider"] == "trivy")
+        .and_then(|collection| collection["name"].as_str())
+    else {
+        return Ok(());
+    };
+    let manifest_id = block
+        .get("manifestId")
+        .and_then(Value::as_str)
+        .ok_or("security requires a stable manifestId")?;
+    let security = SecurityResult {
+        name: name.to_owned(),
+        result: persistence::read_security_report(pool, clerk_org_id, manifest_id, name, revision)
+            .await?
+            .and_then(security_observation),
+    };
+    block.insert(
+        "securityResult".into(),
+        serde_json::to_value(security).map_err(|error| error.to_string())?,
+    );
+    Ok(())
+}
+
+fn security_observation(report: Report) -> Option<SecurityObservation> {
+    let ReportData::Security { findings } = report.data else {
+        return None;
+    };
+    Some(SecurityObservation {
+        commit_sha: report.commit_sha?,
+        observed_at: report.observed_at.to_rfc3339(),
+        report_url: report.report_url.filter(|value| is_report_link(value)),
+        findings,
+    })
+}
+
+fn is_report_link(value: &str) -> bool {
+    url::Url::parse(value).is_ok_and(|url| {
+        matches!(url.scheme(), "https" | "http")
+            && url.has_host()
+            && url.username().is_empty()
+            && url.password().is_none()
+    })
+}
+
 /// Project stored evidence into GraphQL-safe counts and a browser-safe report link.
 fn verification_observation(report: Report) -> Option<VerificationObservation> {
     let ReportData::Tests {
@@ -153,14 +216,7 @@ fn verification_observation(report: Report) -> Option<VerificationObservation> {
         skipped: i32::try_from(skipped).ok()?,
         commit_sha: report.commit_sha,
         observed_at: report.observed_at.to_rfc3339(),
-        report_url: report.report_url.filter(|value| {
-            url::Url::parse(value).is_ok_and(|url| {
-                matches!(url.scheme(), "https" | "http")
-                    && url.has_host()
-                    && url.username().is_empty()
-                    && url.password().is_none()
-            })
-        }),
+        report_url: report.report_url.filter(|value| is_report_link(value)),
     })
 }
 
@@ -328,11 +384,11 @@ impl QueryRoot {
         let state = ctx.data::<AppState>().map_err(|e| e.message)?;
         let pool = &state.db_pool;
         crate::samples::ensure_samples(state, &request_context).await?;
-        let raw_json = if let Some(scry_identifier) = scry_identifier
+        let (raw_json, revision) = if let Some(scry_identifier) = scry_identifier
             .as_deref()
             .filter(|identifier| !identifier.trim().is_empty())
         {
-            persistence::read_generated_manifest_json_by_scry_identifier(
+            persistence::read_generated_manifest_with_revision(
                 pool,
                 &request_context.clerk_org_id,
                 scry_identifier,
@@ -341,8 +397,15 @@ impl QueryRoot {
         } else {
             // Query-level `sample` overrides the server-level default.
             let resolved = sample.as_deref().or(state.sample.as_deref());
-            persistence::read_generated_manifest_json(pool, &request_context.clerk_org_id, resolved)
-                .await?
+            (
+                persistence::read_generated_manifest_json(
+                    pool,
+                    &request_context.clerk_org_id,
+                    resolved,
+                )
+                .await?,
+                None,
+            )
         };
 
         // Operational history is stored separately so reports never rewrite generated artifacts.
@@ -354,6 +417,13 @@ impl QueryRoot {
                 attach_action_history(pool, &request_context.clerk_org_id, &mut item).await?;
                 attach_delivery_history(pool, &request_context.clerk_org_id, &mut item).await?;
                 attach_verification_history(pool, &request_context.clerk_org_id, &mut item).await?;
+                attach_security_history(
+                    pool,
+                    &request_context.clerk_org_id,
+                    &mut item,
+                    revision.as_deref(),
+                )
+                .await?;
                 blocks.push(Block { raw_json: item });
             }
         }
@@ -443,6 +513,63 @@ mod tests {
         block["verification"] = serde_json::Value::Null;
         super::attach_verification_history(&pool, "a", &mut block).await?;
         assert!(block.get("verificationResult").is_none());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn security_prefers_the_diagram_revision_and_isolates_organizations()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let sqlite = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await?;
+        let pool = DatabasePool::Sqlite(sqlite);
+        let context = ManifestRequestContext {
+            clerk_user_id: "user".into(),
+            clerk_org_id: "a".into(),
+            clerk_org_slug: None,
+            clerk_org_role: Some("org:admin".into()),
+            clerk_org_permissions: vec![],
+        };
+        let revision = "a".repeat(40);
+        let newer = "b".repeat(40);
+        let report = Report {
+            schema_version: 1,
+            source: "trivy".into(),
+            scope: "security-scan".into(),
+            run_id: "1".into(),
+            attempt: 1,
+            commit_sha: Some(revision.clone()),
+            branch: None,
+            observed_at: "2026-01-01T12:00:00Z".parse()?,
+            report_url: None,
+            data: ReportData::Security { findings: vec![] },
+        };
+        persistence::record_report(&pool, &context, "api", report.clone()).await?;
+        persistence::record_report(
+            &pool,
+            &context,
+            "api",
+            Report {
+                commit_sha: Some(newer.clone()),
+                observed_at: "2026-01-02T12:00:00Z".parse()?,
+                ..report
+            },
+        )
+        .await?;
+        let mut block = json!({
+            "manifestId": "api",
+            "security": {"reportPath":"trivy.json"},
+            "collections": [{"name":"security-scan", "provider":"trivy"}],
+            "securityResult": {"result":{"findings":[]}}
+        });
+        super::attach_security_history(&pool, "b", &mut block, Some(&revision)).await?;
+        assert!(block["securityResult"]["result"].is_null());
+        super::attach_security_history(&pool, "a", &mut block, Some(&revision)).await?;
+        assert_eq!(block["securityResult"]["result"]["commitSha"], revision);
+        assert_eq!(block["securityResult"]["result"]["findings"], json!([]));
+        super::attach_security_history(&pool, "a", &mut block, None).await?;
+        assert_eq!(block["securityResult"]["result"]["commitSha"], newer);
         Ok(())
     }
 

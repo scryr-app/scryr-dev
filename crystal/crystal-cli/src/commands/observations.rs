@@ -5,7 +5,9 @@ use crystal_core::reports::{DependencyAlert, Report, ReportData};
 use serde_json::{Value, json};
 pub(super) mod delivery;
 pub(super) mod junit;
+mod local_report;
 mod parsers;
+pub(super) mod trivy;
 
 fn required<'a>(v: Option<&'a str>, name: &str) -> Result<&'a str, String> {
     v.filter(|s| !s.is_empty())
@@ -198,6 +200,7 @@ pub(crate) async fn run(args: &ReportsArgs) -> Result<(), String> {
         schema_version: 1,
         source: match &data {
             ReportData::Dependencies { .. } => "dependabot",
+            ReportData::Security { .. } => "trivy",
             ReportData::Tests { .. } => "junit",
             ReportData::Coverage { .. } => a.format.as_deref().unwrap_or("coverage"),
             ReportData::Deployment { .. } => "cli",

@@ -401,6 +401,16 @@ The optional `connection` identifies the outgoing edge to highlight on failure.
 
 ### GitHub builds and releases
 
+To enable the Security card, give the block a stable `manifest_id`, declare
+`security=TrivySecurity(report_path="path/to/trivy.json")`, and add a named
+`Collection(name="security-scan", provider="trivy")`. Import `TrivySecurity` from
+`scryr` and use a report path relative to the manifest entrypoint. Generate a
+Trivy repository vulnerability report in JSON format, then run
+`scryr collect security-scan` against the same endpoint used to push the diagram.
+The collector uses the report's Git metadata when present. For a report that
+lacks Git metadata, pass the full hash of the scanned commit with
+`--git-commit-sha` or supply it through `GITHUB_SHA`.
+
 Use `scryr collect` from the directory containing your trusted `index.scry`.
 The manifest's `delivery` selects the GitHub repository, workflow, artifacts,
 and environments. Its `collections` list names the local jobs that pull that data:

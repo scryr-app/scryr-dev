@@ -1,4 +1,5 @@
 //! Versioned operational observations, independent of manifest generation.
+pub use crate::graphql_types::{SecurityFinding, SecuritySeverity};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -73,6 +74,11 @@ pub enum ReportData {
         /// Complete path-scoped security snapshot, including resolved alerts.
         alerts: Vec<DependencyAlert>,
     },
+    /// Source vulnerability scan for a specific Git commit.
+    Security {
+        /// Findings from the completed scan, possibly empty.
+        findings: Vec<SecurityFinding>,
+    },
     /// One environment deployment observation.
     Deployment {
         /// Target deployment environment; matches the scope.
@@ -112,6 +118,7 @@ impl Report {
             ReportData::Coverage { .. } => "coverage",
             ReportData::Dependencies { .. } => "dependencies",
             ReportData::Deployment { .. } => "deployment",
+            ReportData::Security { .. } => "security",
         }
     }
     /// Validate the version, identities, counts and provider states.
@@ -189,6 +196,7 @@ impl Report {
                     }
                 }
             }
+            ReportData::Security { findings } => self.validate_security(findings)?,
             ReportData::Deployment {
                 environment,
                 status,
@@ -210,6 +218,33 @@ impl Report {
         }
         Ok(())
     }
+    fn validate_security(&self, findings: &[SecurityFinding]) -> Result<(), String> {
+        if self.source != "trivy" || !self.commit_sha.as_deref().is_some_and(is_full_commit_sha) {
+            return Err("security reports require Trivy and a full Git commit hash".into());
+        }
+        let mut identities = std::collections::HashSet::new();
+        for finding in findings {
+            if [
+                finding.id.as_str(),
+                finding.target.as_str(),
+                finding.package_name.as_str(),
+                finding.installed_version.as_str(),
+            ]
+            .iter()
+            .any(|value| value.trim().is_empty())
+                || !identities.insert((
+                    &finding.target,
+                    &finding.id,
+                    &finding.package_name,
+                    &finding.installed_version,
+                ))
+            {
+                return Err("invalid or duplicate security finding".into());
+            }
+        }
+        Ok(())
+    }
+
     /// Project values onto existing manifest summary fields.
     #[must_use]
     #[allow(clippy::cast_precision_loss)] // Percentages are approximate display values.
@@ -244,9 +279,17 @@ impl Report {
                     });
                 json!({"vulnerableDeps":packages.len(),"openAlerts":open.len(),"maxSeverity":severity})
             }
-            ReportData::Deployment { .. } | ReportData::Delivery { .. } => json!({}),
+            ReportData::Deployment { .. }
+            | ReportData::Delivery { .. }
+            | ReportData::Security { .. } => json!({}),
         }
     }
+}
+
+/// Check for a full hexadecimal Git SHA-1 or SHA-256 object ID.
+#[must_use]
+pub fn is_full_commit_sha(value: &str) -> bool {
+    matches!(value.len(), 40 | 64) && value.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 /// Validate an explicit identity that is stable across source edits.

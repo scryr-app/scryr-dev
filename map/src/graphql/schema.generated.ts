@@ -112,6 +112,12 @@ export type Block = {
   owners?: Maybe<Scalars['String']['output']>;
   /** Returns the raw JSON as a string for debugging. */
   rawJsonString: Scalars['String']['output'];
+  /**
+   * Declared vulnerability scan and its organization-scoped observation.
+   * # Errors
+   * Rejects malformed security data.
+   */
+  security?: Maybe<SecurityResult>;
   /** Repository or source URL (also used by `GithubCard`). */
   sourceCodeUrl?: Maybe<Scalars['String']['output']>;
   /** Arbitrary tags for categorization and filtering. */
@@ -773,6 +779,59 @@ export type ScryrMap = {
   /** Last update timestamp rendered by the database. */
   updatedAt: Scalars['String']['output'];
 };
+
+/** One vulnerable package in a scanned dependency file. */
+export type SecurityFinding = {
+  __typename?: 'SecurityFinding';
+  /** Fixed version or versions, when supplied by the provider. */
+  fixedVersion?: Maybe<Scalars['String']['output']>;
+  /** Vulnerability identifier from the advisory provider. */
+  id: Scalars['String']['output'];
+  /** Vulnerable version identified by the scanner. */
+  installedVersion: Scalars['String']['output'];
+  /** Affected package name. */
+  packageName: Scalars['String']['output'];
+  /** Severity assigned by the advisory provider. */
+  severity: SecuritySeverity;
+  /** Dependency file or scan target where the package was found. */
+  target: Scalars['String']['output'];
+};
+
+/** Vulnerability scan results for an identified code revision. */
+export type SecurityObservation = {
+  __typename?: 'SecurityObservation';
+  /** Full Git hash of the scanned revision. */
+  commitSha: Scalars['String']['output'];
+  /** Findings from the completed scan, possibly empty. */
+  findings: Array<SecurityFinding>;
+  /** Time the scan was observed. */
+  observedAt: Scalars['String']['output'];
+  /** Browser-safe link to the producing CI run, when available. */
+  reportUrl?: Maybe<Scalars['String']['output']>;
+};
+
+/** A declared security collection and its available evidence. */
+export type SecurityResult = {
+  __typename?: 'SecurityResult';
+  /** Manifest collection name. */
+  name: Scalars['String']['output'];
+  /** Current revision report when available, or the newest available report. */
+  result?: Maybe<SecurityObservation>;
+};
+
+/** Severity reported by the vulnerability scanner, ordered by priority. */
+export enum SecuritySeverity {
+  /** Critical severity. */
+  Critical = 'CRITICAL',
+  /** High severity. */
+  High = 'HIGH',
+  /** Low severity. */
+  Low = 'LOW',
+  /** Medium severity. */
+  Medium = 'MEDIUM',
+  /** No severity was assigned. */
+  Unknown = 'UNKNOWN'
+}
 
 /** Input payload for upserting a generated manifest artifact. */
 export type UpsertGeneratedManifestInput = {

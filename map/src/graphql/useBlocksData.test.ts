@@ -11,6 +11,7 @@ function block(
 		delivery: null,
 		deliverySnapshot: null,
 		verification: null,
+		security: null,
 		description: null,
 		version: null,
 		lineNumber: null,

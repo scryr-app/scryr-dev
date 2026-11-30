@@ -24,6 +24,22 @@ query GetScryrMaps {
 query GetBlocks($scryIdentifier: String, $sample: String) {
 	blocks(scryIdentifier: $scryIdentifier, sample: $sample) {
 		manifestId
+		security {
+			name
+			result {
+				commitSha
+				observedAt
+				reportUrl
+				findings {
+					id
+					target
+					packageName
+					installedVersion
+					fixedVersion
+					severity
+				}
+			}
+		}
 		verification {
 			name
 			connection

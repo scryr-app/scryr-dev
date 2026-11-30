@@ -1,5 +1,5 @@
 //! Local one-shot and interval collection for manifest-declared integrations.
-use super::observations::{delivery, junit};
+use super::observations::{delivery, junit, trivy};
 use crate::args::CollectArgs;
 use serde::Deserialize;
 use serde_json::Value;
@@ -14,6 +14,8 @@ enum Provider {
     GithubDelivery,
     /// Local `JUnit` XML test evidence.
     Junit,
+    /// Local Trivy JSON security evidence.
+    Trivy,
 }
 
 /// Local runner settings emitted by the Python SDK.
@@ -82,6 +84,7 @@ fn discover<'a>(
             let section = match collection.provider {
                 Provider::GithubDelivery => "delivery",
                 Provider::Junit => "verification",
+                Provider::Trivy => "security",
             };
             if manifest[section].is_null() {
                 return Err(format!(
@@ -89,9 +92,9 @@ fn discover<'a>(
                     collection.name
                 ));
             }
-            if collection.provider == Provider::Junit && collection.token_env.is_some() {
+            if collection.provider != Provider::GithubDelivery && collection.token_env.is_some() {
                 return Err(format!(
-                    "{}: JUnit collection does not use tokenEnv",
+                    "{}: local report collection does not use tokenEnv",
                     collection.name
                 ));
             }
@@ -153,6 +156,10 @@ pub(super) async fn run(args: CollectArgs) -> Result<(), String> {
                     junit::run_manifest(&args, &project.file, job.manifest, &job.collection.name)
                         .await
                 }
+                Provider::Trivy => {
+                    trivy::run_manifest(&args, &project.file, job.manifest, &job.collection.name)
+                        .await
+                }
             };
             if let Err(error) = result {
                 let message = format!("{}: {error}", job.collection.name);
@@ -205,14 +212,19 @@ mod tests {
     }
 
     #[test]
-    fn discovery_supports_junit_and_delivery_on_the_same_manifest() -> Result<(), String> {
+    fn discovery_supports_junit_trivy_and_delivery_on_the_same_manifest() -> Result<(), String> {
         let manifests = json!([{
             "manifestId": "api", "delivery": {}, "verification": {"reportPath": "results.xml"},
-            "collections": [{"name":"api-tests", "provider":"junit", "everySeconds":60}]
+            "security": {"reportPath": "trivy.json"},
+            "collections": [
+                {"name":"api-tests", "provider":"junit", "everySeconds":60},
+                {"name":"api-security", "provider":"trivy"}
+            ]
         }]);
         let jobs = discover(&manifests, None, false)?;
-        assert_eq!(jobs.len(), 2);
+        assert_eq!(jobs.len(), 3);
         assert_eq!(discover(&manifests, Some("api-tests"), true)?.len(), 1);
+        assert_eq!(discover(&manifests, Some("api-security"), false)?.len(), 1);
         assert_eq!(discover(&manifests, Some("api"), false)?.len(), 1);
         Ok(())
     }

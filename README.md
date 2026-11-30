@@ -76,6 +76,20 @@ which revision produced the report. In GitHub Actions, Scryr also reads the
 workflow commit and run details from the environment. Open the CLI block's
 **Verification** card to see the collected result.
 
+### Collect Security results
+
+With Trivy 0.65.0 or newer installed and a local Scryr server running, scan the
+current committed source and collect dependency findings for the CLI block:
+
+```sh
+mise run contribute:security:report
+scryr push --git-commit-sha "$(git rev-parse HEAD)" --endpoint http://127.0.0.1:8000/graphql
+scryr collect scryr-security --endpoint http://127.0.0.1:8000/graphql
+```
+
+Open the block's **Security** card to see the scanned commit, finding severity,
+affected packages, and available fixes. Rerun the report task to refresh the scan.
+
 Read [CONTRIBUTING.md](CONTRIBUTING.md) for local development and pull requests,
 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for community expectations.
 Report bugs through the [issue templates](https://github.com/scryr-app/scryr-dev/issues/new/choose).

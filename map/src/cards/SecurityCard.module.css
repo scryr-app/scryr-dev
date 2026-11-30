@@ -1,0 +1,43 @@
+.summary {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 4px 10px;
+	margin: 0;
+}
+
+.facts {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	gap: 1px 10px;
+	margin: 6px 0;
+}
+
+.facts dt,
+.note {
+	color: var(--card-muted);
+}
+
+.facts dd,
+.package,
+.note {
+	margin: 0;
+}
+
+.findings {
+	display: grid;
+	gap: 6px;
+	margin: 8px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.findings li {
+	padding: 6px 8px;
+	border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+	border-radius: 6px;
+}
+
+.severity {
+	text-transform: capitalize;
+}

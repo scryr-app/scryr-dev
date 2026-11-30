@@ -31,6 +31,7 @@ from .runtime import (
     load_manifest_module,
     run_manifest_file,
 )
+from .security import TrivySecurity
 from .types import (
     AuthType,
     CalendarVersion,
@@ -124,6 +125,7 @@ __all__ = [
     "ScryrClient",
     "SemVer",
     "TracingType",
+    "TrivySecurity",
     "Url",
     "Version",
     "WebFramework",

@@ -230,3 +230,11 @@ Provenance is shown per artifact, while reproducibility remains **Not tested**;
 a successful workflow or provenance verification does not prove a repeat build
 produces identical bytes. Collection errors and missing permissions appear in
 the evidence-source panel instead of becoming empty successful results.
+
+## Security card
+
+A manifest with a named Trivy collection gets a **Security** card in the toolbar,
+block slots, and focus picker. Scryr displays dependency vulnerability evidence
+for the diagram's Git commit when a scan exists. When the only evidence is for
+another commit, the card says the current commit has no scan. For diagrams
+without revision metadata it displays the available scan with its Git commit.

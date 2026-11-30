@@ -175,6 +175,30 @@ pub async fn read_verification_report(
     .next())
 }
 
+/// Prefer the exact code revision, falling back to the latest scan for context.
+/// # Errors
+/// Rejects missing organization, malformed identity, and storage failures.
+pub async fn read_security_report(
+    pool: &DatabasePool,
+    org: &str,
+    id: &str,
+    collection: &str,
+    revision: Option<&str>,
+) -> Result<Option<Report>, String> {
+    crate::reports::validate_manifest_id(id)?;
+    if org.is_empty() {
+        return Err("active organization required".into());
+    }
+    Ok(query(
+        pool,
+        "SELECT content FROM manifest_reports WHERE clerk_org_id=? AND manifest_id=? AND kind='security' AND scope=? AND json_extract(content, '$.source')='trivy' ORDER BY (lower(json_extract(content, '$.commitSha')) = lower(?)) DESC, observed_at DESC, CAST(json_extract(content, '$.attempt') AS INTEGER) DESC, fingerprint DESC LIMIT 1",
+        vec![org.into(), id.into(), collection.into(), revision.unwrap_or_default().into()],
+    )
+    .await?
+    .into_iter()
+    .next())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

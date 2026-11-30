@@ -56,6 +56,12 @@ type Block {
 	"""
 	verification: VerificationResult
 	"""
+	Declared vulnerability scan and its organization-scoped observation.
+	# Errors
+	Rejects malformed security data.
+	"""
+	security: SecurityResult
+	"""
 	Declarative GitHub delivery sources, without credentials or network access.
 	# Errors
 	Rejects an invalid persisted configuration.
@@ -1199,6 +1205,98 @@ type ScryrMap {
 	Last update timestamp rendered by the database.
 	"""
 	updatedAt: String!
+}
+
+"""
+One vulnerable package in a scanned dependency file.
+"""
+type SecurityFinding {
+	"""
+	Vulnerability identifier from the advisory provider.
+	"""
+	id: String!
+	"""
+	Dependency file or scan target where the package was found.
+	"""
+	target: String!
+	"""
+	Affected package name.
+	"""
+	packageName: String!
+	"""
+	Vulnerable version identified by the scanner.
+	"""
+	installedVersion: String!
+	"""
+	Fixed version or versions, when supplied by the provider.
+	"""
+	fixedVersion: String
+	"""
+	Severity assigned by the advisory provider.
+	"""
+	severity: SecuritySeverity!
+}
+
+"""
+Vulnerability scan results for an identified code revision.
+"""
+type SecurityObservation {
+	"""
+	Full Git hash of the scanned revision.
+	"""
+	commitSha: String!
+	"""
+	Time the scan was observed.
+	"""
+	observedAt: String!
+	"""
+	Browser-safe link to the producing CI run, when available.
+	"""
+	reportUrl: String
+	"""
+	Findings from the completed scan, possibly empty.
+	"""
+	findings: [SecurityFinding!]!
+}
+
+"""
+A declared security collection and its available evidence.
+"""
+type SecurityResult {
+	"""
+	Manifest collection name.
+	"""
+	name: String!
+	"""
+	Current revision report when available, or the newest available report.
+	"""
+	result: SecurityObservation
+}
+
+"""
+Severity reported by the vulnerability scanner, ordered by priority.
+"""
+enum SecuritySeverity {
+	"""
+	No severity was assigned.
+	"""
+	UNKNOWN
+	"""
+	Low severity.
+	"""
+	LOW
+	"""
+	Medium severity.
+	"""
+	MEDIUM
+	"""
+	High severity.
+	"""
+	HIGH
+	"""
+	Critical severity.
+	"""
+	CRITICAL
 }
 
 """

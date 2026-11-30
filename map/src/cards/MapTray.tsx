@@ -18,6 +18,7 @@ import {
 	PencilLine,
 	Plus,
 	Package,
+	Shield,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cameraStore } from "@/camera";
@@ -33,6 +34,7 @@ const CARD_TYPES = [
 	{ index: 1, icon: Layers, label: "Diagrams" },
 	{ index: 2, icon: Package, label: "Builds" },
 	{ index: 3, icon: ClipboardCheck, label: "Verification" },
+	{ index: 4, icon: Shield, label: "Security" },
 ] as const;
 
 /**
