@@ -1,12 +1,12 @@
 import { Text } from "@react-three/drei/core/Text";
 import { Html } from "@react-three/drei/web/Html";
 import { useThree } from "@react-three/fiber";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Block } from "@/block";
 import { CameraController } from "@/camera";
 import { getFocusCardId, useCardFocus } from "@/cards/CardFocusContext";
 import { Loading } from "@/components/Loading";
-import type { GetBlocksQuery } from "@/graphql/generated";
+import { type GetBlocksQuery, useGetScryrMapsQuery } from "@/graphql/generated";
 import { useSelectedMap } from "@/graphql/sampleStore";
 import { useBlocksData } from "@/graphql/useBlocksData";
 import { currentTheme } from "@/theme/theme";
@@ -16,6 +16,7 @@ import {
 	getBlockHeight,
 	getEdgeHeight,
 	getEdgeWorldPath,
+	type LayoutEdge,
 	type LayoutResult,
 	toWorldCoordinates,
 } from "./layout";
@@ -89,7 +90,15 @@ function MapRegionSigns({ layout }: { layout: LayoutResult }) {
 	);
 }
 
-function MapEdges({ layout }: { layout: LayoutResult }) {
+type Connection = Pick<LayoutEdge, "source" | "target">;
+
+function MapEdges({
+	layout,
+	highlightedConnection,
+}: {
+	layout: LayoutResult;
+	highlightedConnection?: Connection;
+}) {
 	return (
 		<>
 			{layout.edges.map((edge) => {
@@ -100,6 +109,9 @@ function MapEdges({ layout }: { layout: LayoutResult }) {
 
 				const sourceHeight = edge.source ? getEdgeHeight(edge.source, layout) : 0.1;
 				const targetHeight = edge.target ? getEdgeHeight(edge.target, layout) : 0.1;
+				const highlighted =
+					edge.source === highlightedConnection?.source &&
+					edge.target === highlightedConnection.target;
 
 				return pathPoints.slice(0, -1).map((start, index) => {
 					const end = pathPoints[index + 1];
@@ -119,8 +131,8 @@ function MapEdges({ layout }: { layout: LayoutResult }) {
 							key={`edge-${edge.id}-${start.join(",")}-${end.join(",")}`}
 							start={startLifted}
 							end={endLifted}
-							color={currentTheme.connectionColor}
-							thickness={0.04}
+							color={highlighted ? currentTheme.errorColor : currentTheme.connectionColor}
+							thickness={highlighted ? 0.1 : 0.04}
 						/>
 					);
 				});
@@ -132,9 +144,18 @@ function MapEdges({ layout }: { layout: LayoutResult }) {
 interface MapBlocksProps {
 	blocks: GetBlocksQuery["blocks"];
 	layout: LayoutResult;
+	diagramCommitSha?: string | null;
+	onShowVerificationConnection: (connection: Connection) => void;
+	onBlockSelect: () => void;
 }
 
-function MapBlocks({ blocks, layout }: MapBlocksProps) {
+function MapBlocks({
+	blocks,
+	layout,
+	diagramCommitSha,
+	onShowVerificationConnection,
+	onBlockSelect,
+}: MapBlocksProps) {
 	const nodeById = useMemo(
 		() => new Map(layout.nodes.map((node) => [node.id, node])),
 		[layout.nodes],
@@ -178,6 +199,18 @@ function MapBlocks({ blocks, layout }: MapBlocksProps) {
 								},
 							]
 						: []),
+					...(block.delivery
+						? [{ id: getFocusCardId(blockId, 2), blockId, label: "Builds", color }]
+						: []),
+					...(block.verification
+						? [{ id: getFocusCardId(blockId, 3), blockId, label: "Verification", color }]
+						: []),
+					...(block.security
+						? [{ id: getFocusCardId(blockId, 4), blockId, label: "Security", color }]
+						: []),
+					...(block.performance
+						? [{ id: getFocusCardId(blockId, 5), blockId, label: "Performance", color }]
+						: []),
 				];
 			}),
 		[blocks, nodeById, diagramTagsByBlockName],
@@ -199,6 +232,13 @@ function MapBlocks({ blocks, layout }: MapBlocksProps) {
 				);
 				const blockHeight = getBlockHeight(blockName, layout);
 				const blockDiagrams = diagramTagsByBlockName.get(blockName) ?? [];
+				const target = block.verification?.connection;
+				const verificationEdge = target
+					? layout.edges.find(
+							(edge) =>
+								edge.source === blockName && edge.target === target && edge.sections?.length,
+						)
+					: undefined;
 
 				return (
 					<Block
@@ -219,6 +259,11 @@ function MapBlocks({ blocks, layout }: MapBlocksProps) {
 						links={block.links}
 						diagrams={blockDiagrams}
 						blockData={block}
+						diagramCommitSha={diagramCommitSha}
+						onBlockSelect={onBlockSelect}
+						onShowVerificationConnection={
+							verificationEdge ? () => onShowVerificationConnection(verificationEdge) : undefined
+						}
 					/>
 				);
 			})}
@@ -228,14 +273,22 @@ function MapBlocks({ blocks, layout }: MapBlocksProps) {
 
 export function MapDisplay() {
 	const selectedMap = useSelectedMap();
+	const [selection, setSelection] = useState<{ map: typeof selectedMap; connection: Connection }>();
 	const { blocks, error, isLoading } = useBlocksData(
 		selectedMap.id ? { scryIdentifier: selectedMap.id } : { sample: selectedMap.key || undefined },
 	);
+	// The diagram picker already fetches this metadata. Observe its cache without a second request.
+	const { data: diagramCommitSha } = useGetScryrMapsQuery(undefined, {
+		enabled: false,
+		select: (data) =>
+			data.scryrMaps.find((map) => (map.scryIdentifier || map.id) === selectedMap.id)
+				?.gitCommitSha ?? null,
+	});
 	const size = useThree((state) => state.size);
 	const aspect = size.width / Math.max(1, size.height);
 	const view = useMemo(() => ({ ...currentTheme.appearance.view, aspect }), [aspect]);
 	const { layout, layoutError, layoutView } = useMapLayout(blocks, view);
-	const { registerCards } = useCardFocus();
+	const { registerCards, closeFocus } = useCardFocus();
 	useEffect(() => {
 		if (error || layoutError || (!isLoading && blocks.length === 0)) registerCards([]);
 	}, [error, layoutError, isLoading, blocks.length, registerCards]);
@@ -258,6 +311,16 @@ export function MapDisplay() {
 		);
 	}
 
+	const connection = selection?.map === selectedMap ? selection.connection : undefined;
+	const verification = connection
+		? blocks.find((block) => block.name === connection.source)?.verification
+		: undefined;
+	const result = verification?.result;
+	const highlightedConnection =
+		verification?.connection === connection?.target && result && (result.failing || result.errors)
+			? connection
+			: undefined;
+
 	return (
 		<>
 			<CameraController />
@@ -265,8 +328,17 @@ export function MapDisplay() {
 			<MapFloor />
 			<MapRegions layout={layout} />
 			<MapRegionSigns layout={layout} />
-			<MapEdges layout={layout} />
-			<MapBlocks blocks={blocks} layout={layout} />
+			<MapEdges layout={layout} highlightedConnection={highlightedConnection} />
+			<MapBlocks
+				blocks={blocks}
+				layout={layout}
+				diagramCommitSha={diagramCommitSha}
+				onBlockSelect={() => setSelection(undefined)}
+				onShowVerificationConnection={(connection) => {
+					setSelection({ map: selectedMap, connection });
+					closeFocus();
+				}}
+			/>
 		</>
 	);
 }

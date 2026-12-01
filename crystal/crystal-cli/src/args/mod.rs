@@ -38,6 +38,8 @@ pub(crate) struct Args {
 pub(crate) enum Command {
     /// Check formatting, lint, Python types, execution, and Scryr rules.
     Check(GenerateCommonArgs),
+    /// Collect data for manifest integrations once or on their local schedules.
+    Collect(CollectArgs),
     /// Format manifest source files in place.
     Format(FormatArgs),
     /// Lint manifest sources; optionally apply safe fixes.
@@ -63,6 +65,8 @@ pub(crate) enum Command {
 /// Fully resolved top-level command consumed by execution.
 #[derive(Debug, Clone)]
 pub(crate) enum ResolvedCommand {
+    /// Collect data for manifest integrations.
+    Collect(CollectArgs),
     /// Check formatting, lint, Python types, execution, and Scryr rules.
     Check(GenerateCommonArgs),
     /// Format manifest source files in place.
@@ -93,6 +97,7 @@ impl Args {
         if let Some(command) = &self.command {
             return Ok(match command.clone() {
                 Command::Check(args) => ResolvedCommand::Check(args),
+                Command::Collect(args) => ResolvedCommand::Collect(args),
                 Command::Format(args) => ResolvedCommand::Format(args),
                 Command::Lint(args) => ResolvedCommand::Lint(args),
                 Command::Push(args) => ResolvedCommand::Push(args),
@@ -107,7 +112,7 @@ impl Args {
         }
 
         Err(
-            "missing command: use `check`, `format`, `lint`, `push`, `serve`, `report`, or `query`"
+            "missing command: use `check`, `format`, `lint`, `push`, `serve`, `collect`, `report`, or `query`"
                 .to_string(),
         )
     }

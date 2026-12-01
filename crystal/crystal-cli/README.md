@@ -373,6 +373,228 @@ run and attempt. Jobs enrich existing run history, and identical retries are ide
 The existing `report coverage`, `report dependencies`, and `report deployment`
 commands remain supported. All reporters support `--dry-run` and `--json`.
 
+### Verification
+
+Declare a named JUnit collection on the block that owns the test suite:
+
+```python
+from scryr import Collection, JUnitVerification, Manifest
+
+billing = Manifest(name="Billing")
+checkout = Manifest(
+    name="Checkout",
+    manifest_id="checkout",
+    connections=[billing],
+    verification=JUnitVerification(report_path="results/contract.xml", connection="Billing"),
+    collections=[Collection(name="checkout-contracts", provider="junit")],
+)
+```
+
+Have your test runner write a complete JUnit XML file at the declared path,
+relative to the manifest entrypoint. Load the diagram with `scryr serve` or
+`scryr push`, then run `scryr collect checkout-contracts` against that same
+endpoint after the suite finishes. Collect failed runs too. Use `--dry-run`
+to preview the report or add `every_seconds` to select the collection in
+`scryr collect --watch`. Use `--git-commit-sha` when the producing revision
+is known. GitHub Actions supplies revision and workflow run metadata by default.
+The optional `connection` identifies the outgoing edge to highlight on failure.
+
+### Security
+
+To enable the Security card, give the block a stable `manifest_id`, declare
+`security=TrivySecurity(report_path="path/to/trivy.json")`, and add a named
+`Collection(name="security-scan", provider="trivy")`. Import `TrivySecurity` from
+`scryr` and use a report path relative to the manifest entrypoint. Generate a
+Trivy repository vulnerability report in JSON format, then run
+`scryr collect security-scan` against the same endpoint used to push the diagram.
+The collector uses the report's Git metadata when present. For a report that
+lacks Git metadata, pass the full hash of the scanned commit with
+`--git-commit-sha` or supply it through `GITHUB_SHA`.
+
+### Performance evidence (k6)
+
+Add a stable manifest ID and declare one named k6 collection on the block
+that owns the customer workflow:
+
+```python
+from scryr import Collection, K6Performance, Manifest
+
+checkout = Manifest(
+    name="Checkout API",
+    manifest_id="checkout-api",
+    performance=K6Performance(
+        report_path="results/checkout-k6.json",
+        scenario="Checkout",
+        environment="staging",
+    ),
+    collections=[Collection(name="checkout-performance", provider="k6")],
+)
+```
+
+Run your load test against the intended environment and write the default
+`handleSummary(data)` object to the configured path. For example, save this
+as `checkout.js` and supply the URL of a staging test endpoint:
+
+```javascript
+import http from "k6/http";
+
+export const options = {
+    scenarios: {
+        checkout: {
+            executor: "constant-arrival-rate",
+            rate: 20,
+            timeUnit: "1s",
+            duration: "15s",
+            preAllocatedVUs: 10,
+        },
+    },
+    thresholds: {
+        http_req_duration: ["p(95)<400"],
+        http_req_failed: ["rate<0.01"],
+    },
+};
+
+export default function () {
+    http.get(__ENV.CHECKOUT_URL, { redirects: 0 });
+}
+
+export function handleSummary(data) {
+    return { "results/checkout-k6.json": JSON.stringify(data) };
+}
+```
+
+Scryr expects the default summary with exactly these two threshold expressions.
+Change the numeric bounds for your service. Leave k6's
+`--new-machine-readable-summary` flag off and include `p(95)` if setting custom
+summary trend statistics. The summary path is relative to the manifest
+entrypoint. The example assumes k6 runs from that same directory.
+
+Serve or push the diagram first. In CI, collect successful runs and runs that
+finish with k6's threshold-failure exit code (99). Preserve the k6 exit status
+so CI can enforce the thresholds. Remove the previous summary before running
+the test so a startup error cannot cause an earlier report to be collected:
+
+```sh
+mkdir -p results
+rm -f results/checkout-k6.json
+status=0
+k6 run checkout.js || status=$?
+case "$status" in
+    0|99)
+        scryr collect checkout-performance --git-commit-sha "$TESTED_COMMIT" || exit 1
+        ;;
+esac
+exit "$status"
+```
+
+Set `TESTED_COMMIT` to the full Git hash of the service version under test.
+Pass `--report-url` with a link to the full report when available. GitHub Actions
+supplies the workflow run link by default and can supply the commit through
+`GITHUB_SHA` when the workflow checks out the exact version being tested. Use
+`--dry-run` to inspect the observation before uploading. The card shows measured
+requests per second, p95 latency and HTTP error rate against the thresholds,
+the tested commit, and the summary file's modification time.
+
+### GitHub builds and releases
+
+Use `scryr collect` from the directory containing your trusted `index.scry`.
+The manifest's `delivery` selects the GitHub repository, workflow, artifacts,
+and environments. Its `collections` list names the local jobs that pull that data:
+
+```python
+from scryr import Collection, Manifest
+
+api = Manifest(
+    name="Payments API",
+    manifest_id="payments-api",
+    delivery=payments_delivery,  # The GitHubDelivery defined in this file.
+    collections=[
+        Collection(name="github-delivery", every_seconds=900, token_env="SCRYR_GITHUB_TOKEN"),
+    ],
+)
+```
+
+Set the named variable in the runner's environment to a GitHub token with read
+access to the selected sources, or omit `token_env` to use normal GitHub CLI
+authentication. Only the variable name belongs in source. Scryr upload credentials
+and the endpoint are configured separately, as for `scryr push`.
+
+```sh
+scryr collect github-delivery --dry-run  # Fetch and preview one collection
+scryr collect                            # Run all collections once
+scryr collect --watch                    # Run scheduled collections locally
+```
+
+Watch runs each scheduled collection immediately, then waits its configured
+interval after each attempt. Restart the process after editing the manifest.
+Omit `every_seconds` for
+manual collection. Serve or push the diagram to the same Scryr endpoint to view
+the collected evidence. Existing delivery manifests also work with one-shot
+collection using their stable manifest ID as the collection name.
+
+Configure `Manifest.delivery` in `index.scry`, then collect its selected GitHub
+workflows, release assets, and deployment environments:
+
+```bash
+gh auth login
+scryr collect github-delivery --task verify
+```
+
+The collector uses the open-source `gh` executable and its existing authentication.
+GitHub remains the hosted data source. Repository, Actions, and deployment read
+access are required for the configured sources. Credentials are never stored in
+the manifest or uploaded report. Collection actions are typed definitions in
+`GitHubDelivery.tasks`; Forge installs the tools. Opening the card or editing the
+manifest does not execute the collector.
+
+`--task collect` selects `delivery.tasks.collect`; `--task verify` selects
+`delivery.tasks.verify`. Omitting `--task` selects `collect`. Each task has a
+`limit` from 1 to 100 and a `verify_attestations` boolean. Existing declarations
+without `tasks` default to a limit of 20 for both tasks, with verification disabled
+for `collect` and enabled for `verify`. Partial task declarations retain those
+defaults. Explicit task settings are honored, including disabling verification
+in the verify task.
+
+`--limit` overrides the selected task's history bound. `--verify-attestations`
+enables verification regardless of the task's default; omitting it preserves the
+declared setting. `--dry-run` performs collection and validation but prints the report
+without uploading it. `--file snapshot.json` imports a previously collected typed
+snapshot while still validating it against the selected manifest configuration.
+Offline import does not execute collection or verify attestations; it rejects
+`--task verify`, `--verify-attestations`, and a collect task configured to verify.
+The dry-run output is the upload envelope; its `report.data.snapshot` member is
+the object accepted by `--file`. Reimporting that exact snapshot preserves its
+observation time and is idempotent.
+Native provider failures stop collection instead of reporting an empty successful
+history. Optional runtime or compatibility collection failures are recorded as
+source errors while retaining the independently collected native delivery data.
+
+The default verify task, or `--verify-attestations`, downloads release assets (up to 256 MB each),
+checks their SHA-256 digest, and runs `gh attestation verify` with the configured
+repository and build signer workflow. It requires a GitHub CLI version supporting
+`--signer-workflow`. Failed or unavailable verification remains unknown; it never
+becomes verified from a successful build. Reusable signer workflows that differ
+from the configured build workflow are not currently supported. Collection is
+bounded to 45 seconds per CLI invocation.
+
+For explicit source-to-deployment links, create the GitHub deployment with
+`payload.scryr` containing a `scryr.delivery.v1` record. Omit `deploymentId` when
+creating it; Scryr binds the link to the enclosing GitHub deployment ID. A supplied
+conflicting ID is rejected. Runtime and compatibility report artifacts must each
+contain one root `report.json` with their configured schema. Scryr accepts them
+only from successful runs of the selected workflow in the selected repository,
+excluding pull-request events, and checks the manifest and environment identity.
+Report artifacts and extracted contents are limited to 2 MB. The latest matching
+report within the bounded run history is used; missing or expired artifacts are
+not treated as successful verification.
+
+Workflow success, release publication, and deployment success are separate facts.
+A successful GitHub deployment does not prove what is running. Runtime and
+compatibility reports must be produced by configured workflows that actually
+inspect the environment and test the candidate version. Missing evidence stays
+unknown; expired evidence stays stale. Artifact provenance is not a reproducible
+build claim, and an Actions archive digest is not the digest of a binary inside it.
+
 ## Query declared providers
 
 ```bash

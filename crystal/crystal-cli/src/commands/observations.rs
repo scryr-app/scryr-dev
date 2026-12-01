@@ -3,7 +3,12 @@
 use crate::args::{ObservationArgs, ReportCommand, ReportsArgs};
 use crystal_core::reports::{DependencyAlert, Report, ReportData};
 use serde_json::{Value, json};
+pub(super) mod delivery;
+pub(super) mod junit;
+pub(super) mod k6;
+mod local_report;
 mod parsers;
+pub(super) mod trivy;
 
 fn required<'a>(v: Option<&'a str>, name: &str) -> Result<&'a str, String> {
     v.filter(|s| !s.is_empty())
@@ -196,9 +201,12 @@ pub(crate) async fn run(args: &ReportsArgs) -> Result<(), String> {
         schema_version: 1,
         source: match &data {
             ReportData::Dependencies { .. } => "dependabot",
+            ReportData::Security { .. } => "trivy",
+            ReportData::Performance { .. } => "k6",
             ReportData::Tests { .. } => "junit",
             ReportData::Coverage { .. } => a.format.as_deref().unwrap_or("coverage"),
             ReportData::Deployment { .. } => "cli",
+            ReportData::Delivery { .. } => "github",
         }
         .into(),
         scope,
@@ -219,19 +227,59 @@ pub(crate) async fn run(args: &ReportsArgs) -> Result<(), String> {
 }
 
 async fn send(a: &ObservationArgs, report: &Report) -> Result<(), String> {
-    let payload = json!({"manifestId":a.manifest_id,"report":report});
-    if a.dry_run {
+    submit(
+        &a.manifest_id,
+        report,
+        &a.endpoint,
+        a.clerk_org_id.as_deref(),
+        a.dry_run,
+        a.json,
+    )
+    .await
+}
+
+async fn submit_collection(
+    args: &crate::args::CollectArgs,
+    manifest_id: &str,
+    report: &Report,
+) -> Result<(), String> {
+    let endpoint = args
+        .common
+        .graphql_url
+        .clone()
+        .unwrap_or_else(crate::args::default_endpoint);
+    submit(
+        manifest_id,
+        report,
+        &endpoint,
+        args.common.clerk_org_id.as_deref(),
+        args.dry_run,
+        args.json,
+    )
+    .await
+}
+
+async fn submit(
+    manifest_id: &str,
+    report: &Report,
+    endpoint: &str,
+    organization: Option<&str>,
+    dry_run: bool,
+    as_json: bool,
+) -> Result<(), String> {
+    let payload = json!({"manifestId":manifest_id,"report":report});
+    if dry_run {
         println!(
             "{}",
             serde_json::to_string_pretty(&payload).map_err(|e| e.to_string())?
         );
         return Ok(());
     }
-    let mut req=client()?.post(super::report::endpoint(&a.endpoint)?).json(&json!({"query":"mutation Report($manifestId: String!, $report: JSON!) { recordReport(manifestId: $manifestId, report: $report) }","variables":payload}));
-    if let Some(token) = super::report::reporting_token(&a.endpoint).await? {
+    let mut req=client()?.post(super::report::endpoint(endpoint)?).json(&json!({"query":"mutation Report($manifestId: String!, $report: JSON!) { recordReport(manifestId: $manifestId, report: $report) }","variables":payload}));
+    if let Some(token) = super::report::reporting_token(endpoint).await? {
         req = req.bearer_auth(token);
     }
-    if let Some(org) = &a.clerk_org_id {
+    if let Some(org) = organization {
         req = req.header("X-Scryr-Clerk-Org-Id", org);
     }
     let response = req.send().await.map_err(|e| e.to_string())?;
@@ -239,26 +287,28 @@ async fn send(a: &ObservationArgs, report: &Report) -> Result<(), String> {
         return Err(format!("Scryr returned {}", response.status()));
     }
     let body: Value = response.json().await.map_err(|e| e.to_string())?;
+    let delivery = matches!(report.data, ReportData::Delivery { .. });
     if body.get("errors").is_some() {
-        return Err(format!("Scryr rejected report: {}", body["errors"]));
+        let kind = if delivery {
+            "delivery report"
+        } else {
+            "report"
+        };
+        return Err(format!("Scryr rejected {kind}: {}", body["errors"]));
     }
     let recorded = body["data"]["recordReport"]
         .as_bool()
         .ok_or("invalid reporting response")?;
-    if a.json {
-        println!(
-            "{}",
-            json!({"recorded":recorded,"manifestId":a.manifest_id})
-        );
+    if as_json {
+        println!("{}", json!({"recorded":recorded,"manifestId":manifest_id}));
     } else {
-        println!(
-            "{}",
-            if recorded {
-                "Recorded report"
-            } else {
-                "Report already recorded"
-            }
-        );
+        let message = match (delivery, recorded) {
+            (true, true) => "Recorded delivery snapshot",
+            (true, false) => "Delivery snapshot already recorded",
+            (false, true) => "Recorded report",
+            (false, false) => "Report already recorded",
+        };
+        println!("{message}");
     }
     Ok(())
 }

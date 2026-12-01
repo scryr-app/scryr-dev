@@ -1,8 +1,15 @@
 import { useEffect } from "react";
 import { cameraStore } from "@/camera";
-import { InfoCard, OtherDiagramCard } from "@/cards";
+import {
+	BuildsReleasesCard,
+	InfoCard,
+	OtherDiagramCard,
+	PerformanceCard,
+	SecurityCard,
+	VerificationCard,
+} from "@/cards";
 import { useMapTray } from "@/cards/MapTrayContext";
-import type { Block as GraphqlBlock } from "@/graphql/generated";
+import type { GetBlocksQuery } from "@/graphql/generated";
 import { currentTheme } from "@/theme/theme";
 import { CardSlots } from "./CardSlots";
 import { BLOCK_DIMENSIONS } from "./dimensions";
@@ -34,7 +41,10 @@ export interface BlockProps {
 	docs?: string[];
 	links?: BlockLink[];
 	diagrams?: string[];
-	blockData?: GraphqlBlock;
+	blockData?: GetBlocksQuery["blocks"][number];
+	diagramCommitSha?: string | null;
+	onShowVerificationConnection?: () => void;
+	onBlockSelect?: () => void;
 }
 
 /**
@@ -67,6 +77,9 @@ export function Block({
 	links = [],
 	diagrams = [],
 	blockData,
+	diagramCommitSha,
+	onShowVerificationConnection,
+	onBlockSelect,
 }: BlockProps) {
 	const hw = width / 2;
 	const hh = height / 2;
@@ -82,6 +95,7 @@ export function Block({
 		}
 
 		selectBlock(blockData.name, blockData.lineNumber ?? null);
+		onBlockSelect?.();
 	};
 
 	const CARD_MARGIN = 0.1; // world-unit margin around all edges
@@ -109,6 +123,53 @@ export function Block({
 	const allCards = [
 		{ components: [overviewCard] },
 		{ components: diagrams.length > 0 ? [otherDiagramCard] : [] },
+		{
+			components: blockData?.delivery
+				? [
+						<BuildsReleasesCard
+							key="builds-releases-card"
+							delivery={blockData.delivery}
+							snapshot={blockData.deliverySnapshot}
+							assessments={blockData.deliveryAssessments}
+						/>,
+					]
+				: [],
+		},
+		{
+			components: blockData?.verification
+				? [
+						<VerificationCard
+							key="verification-card"
+							verification={blockData.verification}
+							diagramCommitSha={diagramCommitSha}
+							onShowConnection={onShowVerificationConnection}
+						/>,
+					]
+				: [],
+		},
+		{
+			components: blockData?.security
+				? [
+						<SecurityCard
+							key="security-card"
+							security={blockData.security}
+							diagramCommitSha={diagramCommitSha}
+							owner={owners}
+						/>,
+					]
+				: [],
+		},
+		{
+			components: blockData?.performance
+				? [
+						<PerformanceCard
+							key="performance-card"
+							performance={blockData.performance}
+							diagramCommitSha={diagramCommitSha}
+						/>,
+					]
+				: [],
+		},
 	];
 
 	useEffect(() => {
