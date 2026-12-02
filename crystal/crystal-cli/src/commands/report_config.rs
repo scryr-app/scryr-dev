@@ -18,7 +18,7 @@ pub(crate) fn resolve(
     }
     let common = crate::args::GenerateCommonArgs {
         manifest_file: source.path.clone().unwrap_or_else(|| "index.scry".into()),
-        manifest_dir: source.manifest_dir.clone(),
+        manifest_dir: Some(source.manifest_dir.clone()),
         scryr_dir: source.scryr_dir.clone(),
         graphql_url: None,
         clerk_org_id: None,

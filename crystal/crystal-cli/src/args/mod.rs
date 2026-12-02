@@ -159,7 +159,7 @@ mod tests {
             return Err("expected push command".to_string());
         };
 
-        assert_eq!(push_args.manifest_dir, PathBuf::from("/tmp/manifest"));
+        assert_eq!(push_args.manifest_dir, Some(PathBuf::from("/tmp/manifest")));
         Ok(())
     }
 
@@ -172,6 +172,8 @@ mod tests {
         };
 
         assert_eq!(push_args.manifest_file, PathBuf::from("index.scry"));
+        assert_eq!(push_args.manifest_dir, None);
+        assert_eq!(push_args.manifest_dir(), std::path::Path::new("."));
         Ok(())
     }
 

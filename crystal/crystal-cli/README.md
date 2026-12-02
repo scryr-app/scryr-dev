@@ -164,6 +164,10 @@ persists them through the configured GraphQL API.
 scryr push --path index.scry
 ```
 
+The displayed source path includes the current folder by default, for example
+`my-project/index.scry`. With an explicit `--manifest-dir`, the displayed path
+is relative to that directory.
+
 When no endpoint is configured, `push` defaults to
 `http://127.0.0.1:8000/graphql` and uses tokenless local authentication unless `SCRYR_TOKEN` is explicitly set. Required for
 hosted Clerk-backed uploads:

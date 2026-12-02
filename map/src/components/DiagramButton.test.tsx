@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import type { GetScryrMapsQuery } from "@/graphql/generated";
 import { mapSelectionStore } from "@/graphql/sampleStore";
@@ -27,18 +27,33 @@ const maps: GetScryrMapsQuery["scryrMaps"] = [
 		folderPath: "tests/samples/mern",
 	},
 	{
+		id: "mern-ops-upload",
+		key: "mern/ops",
+		scryIdentifier: "mern-ops",
+		name: "MERN Operability",
+		folderPath: "tests/samples/mern",
+	},
+	{
 		id: "custom",
 		key: "custom",
 		scryIdentifier: "custom",
 		name: "My service",
 		folderPath: "services/api",
 	},
+	{
+		id: "workers",
+		key: "workers",
+		scryIdentifier: "workers",
+		name: "Workers",
+		folderPath: "services/api",
+		fileName: "workers.scry",
+	},
 ].map((map) => ({
 	...map,
 	clerkOrgId: "org",
 	orgSlug: null,
 	gitCommitSha: null,
-	fileName: "index.scry",
+	fileName: map.fileName ?? "index.scry",
 	updatedAt: "",
 }));
 vi.mock("@/graphql/generated", () => ({
@@ -51,17 +66,45 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("opens the cloud customer path and groups samples together without moving user diagrams", () => {
+it("opens the cloud customer path and groups diagrams by the full source path", () => {
 	render(<DiagramButton />);
 	expect(mapSelectionStore.get().id).toBe("mern-customer");
-	fireEvent.click(screen.getByRole("button", { name: /MERN Customer Path/ }));
-	expect(screen.getAllByText("Samples")).toHaveLength(1);
+	const trigger = screen.getByRole("button", { name: /MERN Customer Path/ });
+	expect(trigger.textContent).toContain("tests/samples/mern/index.scry");
+	fireEvent.click(trigger);
+	const chooser = within(screen.getByRole("region", { name: "Switch diagram" }));
+	expect(chooser.getAllByRole("heading", { name: "tests/samples/mern/index.scry" })).toHaveLength(
+		1,
+	);
+	expect(chooser.getByRole("heading", { name: "services/api/index.scry" })).toBeDefined();
+	expect(chooser.getByRole("heading", { name: "services/api/workers.scry" })).toBeDefined();
 	expect(
-		screen.getAllByText("services/api").find((label) => !label.closest("button")),
-	).toBeTruthy();
-	fireEvent.click(screen.getByRole("button", { name: /My service/ }));
-	expect(mapSelectionStore.get().id).toBe("custom");
-	expect(window.location.search).toBe("?diagram=custom");
+		chooser.getByRole("button", { name: "MERN Customer Path" }).getAttribute("aria-current"),
+	).toBe("true");
+	fireEvent.click(chooser.getByRole("button", { name: "MERN Operability" }));
+	expect(mapSelectionStore.get().id).toBe("mern-ops");
+	expect(window.location.search).toBe("?diagram=mern-ops");
+	expect(document.activeElement).toBe(trigger);
+});
+
+it("matches a whole file by path or individual diagrams by name", () => {
+	render(<DiagramButton />);
+	const trigger = screen.getByRole("button", { name: /MERN Customer Path/ });
+	fireEvent.click(trigger);
+	const search = screen.getByRole("searchbox");
+	expect(document.activeElement).toBe(search);
+	const chooser = within(screen.getByRole("region", { name: "Switch diagram" }));
+	fireEvent.change(search, { target: { value: "mern/INDEX.scry" } });
+	expect(chooser.getAllByRole("button")).toHaveLength(2);
+	fireEvent.change(search, { target: { value: "operability" } });
+	expect(chooser.getAllByRole("button")).toHaveLength(1);
+	expect(chooser.getByRole("button", { name: "MERN Operability" })).toBeDefined();
+	expect(chooser.getByRole("heading", { name: "tests/samples/mern/index.scry" })).toBeDefined();
+	fireEvent.change(search, { target: { value: "no-such-diagram" } });
+	expect(chooser.getByRole("status").textContent).toBe("No matching diagrams");
+	fireEvent.keyDown(search, { key: "Escape" });
+	expect(screen.queryByRole("searchbox")).toBeNull();
+	expect(document.activeElement).toBe(trigger);
 });
 it("honors a deep link before the default", () => {
 	window.history.replaceState({}, "", "/?diagram=calcom");
@@ -73,10 +116,10 @@ it("preserves an existing selection", () => {
 	render(<DiagramButton />);
 	expect(mapSelectionStore.get().id).toBe("custom");
 });
-it("keeps local diagram defaults and source folders", () => {
+it("keeps the local diagram default and shows its source file", () => {
 	state.local = true;
 	render(<DiagramButton />);
 	expect(mapSelectionStore.get().id).toBe("calcom");
 	fireEvent.click(screen.getByRole("button", { name: /Cal.com/ }));
-	expect(screen.queryByText("Samples")).toBeNull();
+	expect(screen.getByRole("heading", { name: "tests/samples/calcom/index.scry" })).toBeDefined();
 });

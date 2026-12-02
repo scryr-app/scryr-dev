@@ -1,5 +1,5 @@
-import { FileCode2, Folder, Layers } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Check, ChevronDown, FileCode2, Search } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import { isLocalAuthMode } from "@/auth/env";
 import { type GetScryrMapsQuery, useGetScryrMapsQuery } from "@/graphql/generated";
 import {
@@ -20,23 +20,14 @@ type ScryrMapOption = GetScryrMapsQuery["scryrMaps"][number];
 
 const DIAGRAM_SEARCH_PARAM = "diagram";
 
-function diagramGroup(map: ScryrMapOption): string {
+function isBundledSample(map: ScryrMapOption): boolean {
 	const folder = map.folderPath.trim().replaceAll("\\", "/").replace(/\/+$/, "");
-	return !isLocalAuthMode && /^(?:manifest\/)?tests\/samples\/[^/]+$/.test(folder)
-		? "Samples"
-		: map.folderPath.trim();
+	return /^(?:manifest\/)?tests\/samples\/[^/]+$/.test(folder);
 }
 
-function diagramSourceLabel(map: ScryrMapOption): string {
-	const folderPath = map.folderPath.trim().replace(/\/+$/, "");
-	const fileName = map.fileName.trim();
-	if (fileName === "index.scry") {
-		return folderPath || map.key;
-	}
-	if (folderPath && fileName) {
-		return `${folderPath}/${fileName}`;
-	}
-	return fileName || folderPath || map.key;
+function diagramSourcePath(map: ScryrMapOption): string {
+	const folder = map.folderPath.trim().replaceAll("\\", "/").replace(/\/+$/, "");
+	return [folder, map.fileName.trim()].filter(Boolean).join("/") || map.key;
 }
 
 function diagramDisplayName(map: ScryrMapOption): string {
@@ -88,63 +79,21 @@ function matchDiagramParam(
 	);
 }
 
-function fallbackSourceLabel(key: string): string {
-	if (key.endsWith("/index.scry")) {
-		return key.slice(0, -"/index.scry".length);
-	}
-	if (key === "index.scry") {
-		return "";
-	}
-	return key;
-}
-
-function fallbackDisplayLabel(key: string): string {
-	return getMapLabel(key);
-}
-
-function fallbackTitle(key: string): string {
-	const sourceLabel = fallbackSourceLabel(key);
-	return sourceLabel ? `${fallbackDisplayLabel(key)} - ${sourceLabel}` : fallbackDisplayLabel(key);
-}
-
-function scryrMapTitle(map: ScryrMapOption): string {
-	const sourceLabel = diagramSourceLabel(map);
-	return sourceLabel ? `${diagramDisplayName(map)} - ${sourceLabel}` : diagramDisplayName(map);
-}
-
-function visibleMapLabels(map: ScryrMapOption | { id: null; key: string }): {
-	primary: string;
-	secondary: string;
-	title: string;
-} {
-	if ("folderPath" in map) {
-		return {
-			primary: diagramDisplayName(map),
-			secondary: diagramSourceLabel(map),
-			title: scryrMapTitle(map),
-		};
-	}
-
-	return {
-		primary: fallbackDisplayLabel(map.key),
-		secondary: fallbackSourceLabel(map.key),
-		title: fallbackTitle(map.key),
-	};
-}
-
-function selectedMapTitle(map: ScryrMapOption | undefined, fallbackKey: string): string {
-	if (map) {
-		return scryrMapTitle(map);
-	}
-	return fallbackTitle(fallbackKey);
-}
-
 export function DiagramButton({ className = "" }: Props) {
 	const current = useSelectedMap();
 	const mapsQuery = useGetScryrMapsQuery();
 	const maps = mapsQuery.data?.scryrMaps ?? [];
 	const [open, setOpen] = useState(false);
-	const panelRef = useRef<HTMLDivElement>(null);
+	const [search, setSearch] = useState("");
+	const panelId = useId();
+	const containerRef = useRef<HTMLDivElement>(null);
+	const triggerRef = useRef<HTMLButtonElement>(null);
+	const searchRef = useRef<HTMLInputElement>(null);
+	const listRef = useRef<HTMLDivElement>(null);
+	const activeOptionRef = useRef<HTMLButtonElement>(null);
+	const currentMap = maps.find((map) => selectedMapEquals(selectedMapFromScryrMap(map), current));
+	const currentName = currentMap ? diagramDisplayName(currentMap) : getMapLabel(current.key);
+	const currentSource = currentMap ? diagramSourcePath(currentMap) : current.key;
 
 	useEffect(() => {
 		if (maps.length === 0) {
@@ -167,7 +116,7 @@ export function DiagramButton({ className = "" }: Props) {
 		const matchingMap =
 			maps.find((map) => map.key === current.key) ??
 			(!isLocalAuthMode
-				? maps.find((map) => diagramGroup(map) === "Samples" && map.name === "MERN Customer Path")
+				? maps.find((map) => isBundledSample(map) && map.name === "MERN Customer Path")
 				: undefined) ??
 			maps.at(0);
 		if (!matchingMap) {
@@ -194,114 +143,136 @@ export function DiagramButton({ className = "" }: Props) {
 		return () => window.removeEventListener("popstate", handlePopState);
 	}, [maps]);
 
-	// close on outside click
 	useEffect(() => {
 		if (!open) return;
-		function handler(e: MouseEvent) {
-			if (!panelRef.current?.contains(e.target as Node)) setOpen(false);
+		searchRef.current?.focus({ preventScroll: true });
+
+		function handleOutsideClick(event: MouseEvent) {
+			if (!containerRef.current?.contains(event.target as Node)) setOpen(false);
 		}
-		document.addEventListener("mousedown", handler);
-		return () => document.removeEventListener("mousedown", handler);
+		function handleEscape(event: KeyboardEvent) {
+			if (event.key !== "Escape" || !containerRef.current?.contains(event.target as Node)) return;
+			event.stopPropagation();
+			setOpen(false);
+			triggerRef.current?.focus();
+		}
+
+		document.addEventListener("mousedown", handleOutsideClick);
+		document.addEventListener("keydown", handleEscape);
+		return () => {
+			document.removeEventListener("mousedown", handleOutsideClick);
+			document.removeEventListener("keydown", handleEscape);
+		};
 	}, [open]);
 
-	function select(map: SelectedMap) {
-		mapSelectionStore.set(map);
-		const selectedScryrMap = maps.find((scryrMap) =>
-			selectedMapEquals(selectedMapFromScryrMap(scryrMap), map),
-		);
-		updateDiagramParam(selectedScryrMap ? diagramUrlValue(selectedScryrMap) : map.key);
+	useEffect(() => {
+		if (open) activeOptionRef.current?.scrollIntoView?.({ block: "nearest" });
+	}, [open, currentMap]);
+
+	function select(map: ScryrMapOption) {
+		updateDiagramParam(diagramUrlValue(map));
+		const next = selectedMapFromScryrMap(map);
+		if (!selectedMapEquals(current, next)) mapSelectionStore.set(next);
 		setOpen(false);
+		triggerRef.current?.focus();
 	}
 
-	const visibleMaps = maps;
-	const mapsByGroup = visibleMaps.reduce((groups, map) => {
-		const groupName = diagramGroup(map);
-		const group = groups.get(groupName) ?? [];
-		group.push(map);
-		groups.set(groupName, group);
-		return groups;
-	}, new Map<string, ScryrMapOption[]>());
-	const orderedGroups = Array.from(mapsByGroup.entries()).sort(
-		([left], [right]) => Number(Boolean(left)) - Number(Boolean(right)),
-	);
-	const currentMap = maps.find((map) => selectedMapEquals(selectedMapFromScryrMap(map), current));
-	const currentLabels = currentMap
-		? visibleMapLabels(currentMap)
-		: visibleMapLabels({ id: null, key: current.key });
-	const currentTitle = selectedMapTitle(currentMap, current.key);
+	const query = search.trim().toLowerCase();
+	const mapsByFile = new Map<string, ScryrMapOption[]>();
+	for (const map of maps) {
+		const path = diagramSourcePath(map);
+		if (
+			!path.toLowerCase().includes(query) &&
+			!diagramDisplayName(map).toLowerCase().includes(query)
+		) {
+			continue;
+		}
+		const fileMaps = mapsByFile.get(path) ?? [];
+		fileMaps.push(map);
+		mapsByFile.set(path, fileMaps);
+	}
+	const sourceFiles = Array.from(mapsByFile).sort(([left], [right]) => left.localeCompare(right));
 
 	return (
-		<div className={`${styles.container} ${className}`} ref={panelRef}>
-			{/* Trigger */}
+		<div className={`${styles.container} ${className}`} ref={containerRef}>
 			<button
 				type="button"
-				onClick={() => setOpen((v) => !v)}
-				title={currentTitle}
+				ref={triggerRef}
+				onClick={() => {
+					if (!open) setSearch("");
+					setOpen(!open);
+				}}
+				title={currentSource ? `${currentName} · ${currentSource}` : currentName}
 				aria-expanded={open}
+				aria-controls={open ? panelId : undefined}
 				className={styles.trigger}
 			>
-				<Layers size={13} strokeWidth={2.2} className={styles.triggerIcon} />
 				<span className={styles.triggerLabels}>
-					<span className={styles.triggerPrimary}>{currentLabels.primary}</span>
-					{currentLabels.secondary && (
-						<span className={styles.triggerSecondary}>{currentLabels.secondary}</span>
-					)}
+					<span className={styles.triggerPrimary}>{currentName}</span>
+					{currentSource && <span className={styles.triggerSecondary}>{currentSource}</span>}
 				</span>
+				<ChevronDown size={16} className={styles.chevron} aria-hidden="true" />
 			</button>
 
-			{/* Dropdown panel */}
 			{open && (
-				<div className={styles.panel} style={{ background: "rgba(0,0,0,0.88)" }}>
-					{mapsQuery.isLoading && (
-						<div className={styles.loading}>
-							<Loading />
+				<section id={panelId} aria-labelledby={`${panelId}-title`} className={styles.panel}>
+					<div className={styles.panelHeader}>
+						<h2 id={`${panelId}-title`}>Switch diagram</h2>
+						<div className={styles.searchField}>
+							<Search size={15} aria-hidden="true" />
+							<input
+								ref={searchRef}
+								type="search"
+								aria-label="Search diagrams or source files"
+								placeholder="Search diagrams or source files"
+								value={search}
+								onChange={(event) => {
+									setSearch(event.target.value);
+									if (listRef.current) listRef.current.scrollTop = 0;
+								}}
+							/>
 						</div>
-					)}
-					{Boolean(mapsQuery.error) && maps.length === 0 && (
-						<div className={styles.error}>Unable to load diagrams</div>
-					)}
-					<div className={styles.list}>
-						{orderedGroups.map(([groupName, groupMaps]) => (
-							<div key={groupName}>
-								{groupName && (
-									<div className={styles.groupHeading}>
-										<Folder size={13} className={styles.folderIcon} />
-										<span className={styles.groupLabel}>{groupName}</span>
-									</div>
-								)}
-								{groupMaps.map((map) => {
-									const isSelected =
-										(map.id && map.id === current.id) || (!current.id && map.key === current.key);
-									const labels = visibleMapLabels(map);
-
+					</div>
+					<div className={styles.list} ref={listRef}>
+						{sourceFiles.map(([path, fileMaps]) => (
+							<div key={path} className={styles.fileGroup}>
+								<h3 className={styles.fileHeading}>
+									<FileCode2 size={15} aria-hidden="true" />
+									<code>{path || "Unknown source"}</code>
+								</h3>
+								{fileMaps.map((map) => {
+									const isSelected = map === currentMap;
 									return (
 										<button
-											key={map.id ?? map.key}
+											key={map.id || map.key}
 											type="button"
-											onClick={() => select({ id: map.id, key: map.key })}
-											title={labels.title}
-											className={`${styles.option} ${isSelected ? styles.selectedOption : ""}`}
+											ref={isSelected ? activeOptionRef : undefined}
+											onClick={() => select(map)}
+											aria-current={isSelected ? "true" : undefined}
+											className={styles.option}
 										>
-											<div
-												className={`${styles.optionContent} ${groupName ? styles.groupedOption : ""}`}
-											>
-												<span className={styles.sourceIconContainer}>
-													<FileCode2 size={16} className={styles.sourceIcon} aria-hidden="true" />
-												</span>
-												<span className={styles.optionLabels}>
-													<span className={styles.optionPrimary}>{labels.primary}</span>
-													{labels.secondary && (
-														<span className={styles.optionSecondary}>{labels.secondary}</span>
-													)}
-												</span>
-											</div>
+											<span>{diagramDisplayName(map)}</span>
+											{isSelected && <Check size={16} aria-hidden="true" />}
 										</button>
 									);
 								})}
 							</div>
 						))}
+						{sourceFiles.length === 0 && (
+							<div className={styles.status} role="status">
+								{mapsQuery.isLoading ? (
+									<Loading />
+								) : mapsQuery.error && maps.length === 0 ? (
+									"Unable to load diagrams"
+								) : maps.length === 0 ? (
+									"No diagrams available"
+								) : (
+									"No matching diagrams"
+								)}
+							</div>
+						)}
 					</div>
-				</div>
+				</section>
 			)}
 		</div>
 	);

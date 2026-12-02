@@ -8,7 +8,7 @@ use crate::args::{GenerateCommonArgs, GenerateOutput, GenerateRequest, resolve_g
 use crate::manifest_paths::{derive_manifest_artifact_key, resolve_manifest_file};
 use crate::manifest_python::ManifestPythonMode;
 use crystal_core::generation::{GeneratedMapArtifact, map_artifacts_from_manifest_json};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// A prepared environment and resolved source location.
 pub(crate) struct Project {
@@ -105,7 +105,11 @@ pub(crate) fn validate_json(json: &str, key: &str) -> Result<Vec<GeneratedMapArt
     map_artifacts_from_manifest_json(json, key).map_err(|e| format!("Scryr rules: {e}"))
 }
 /// Publish previously checked data to the selected deployment.
-pub(crate) async fn publish(project: &Project, checked: Checked) -> Result<String, String> {
+pub(crate) async fn publish(
+    project: &Project,
+    checked: Checked,
+    source_base: &Path,
+) -> Result<String, String> {
     let target = project
         .args
         .graphql_url
@@ -119,7 +123,7 @@ pub(crate) async fn publish(project: &Project, checked: Checked) -> Result<Strin
         clerk_org_id: project.args.clerk_org_id.as_deref(),
         pydantic_schema: checked.schema,
         map_artifacts: checked.maps,
-        manifest_location: ManifestLocation::from_paths(&project.root, &project.file),
+        manifest_location: ManifestLocation::from_paths(source_base, &project.file),
         git_commit_sha: project.args.git_commit_sha.clone(),
     })
     .await?;
@@ -131,9 +135,15 @@ pub(crate) async fn publish(project: &Project, checked: Checked) -> Result<Strin
 }
 /// Check and publish a manifest.
 pub(crate) async fn push(common: GenerateCommonArgs) -> Result<(), String> {
+    let include_project_folder = common.manifest_dir.is_none();
     let project = Project::new(common)?;
     let checked = project.check()?;
-    publish(&project, checked).await?;
+    let source_base = if include_project_folder && project.file.starts_with(&project.root) {
+        project.root.parent().unwrap_or(&project.root)
+    } else {
+        &project.root
+    };
+    publish(&project, checked, source_base).await?;
     Ok(())
 }
 

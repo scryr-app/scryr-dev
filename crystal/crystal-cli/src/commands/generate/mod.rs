@@ -15,7 +15,7 @@ pub(super) async fn run(args: &GenerateRequest) -> Result<(), String> {
     if args.output == crate::args::GenerateOutput::Upload {
         let project = super::workflow::Project::from_request(args.clone())?;
         let checked = project.check()?;
-        super::workflow::publish(&project, checked).await?;
+        super::workflow::publish(&project, checked, &project.root).await?;
         return Ok(());
     }
     let manifest_dir = args.manifest_dir.canonicalize().map_err(|error| {

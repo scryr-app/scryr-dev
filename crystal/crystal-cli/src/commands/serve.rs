@@ -18,7 +18,7 @@ pub(super) async fn run(args: &ServerArgs) -> Result<(), String> {
     // Bind before starting the loader, so an occupied port cannot receive our upload.
     let root = args
         .common
-        .manifest_dir
+        .manifest_dir()
         .canonicalize()
         .map_err(|e| e.to_string())?;
     let file = crate::manifest_paths::resolve_manifest_file(&root, &args.common.manifest_file)?;
@@ -126,7 +126,7 @@ async fn load_loop(args: &ServerArgs, workspace: &crystal_server::editor::LocalW
             .await;
             let (result, revision) = match prepared {
                 Ok(Ok((project, checked, revision))) => {
-                    (publish(&project, checked).await, revision)
+                    (publish(&project, checked, &project.root).await, revision)
                 }
                 Ok(Err(error)) => (Err(error), fingerprint.clone()),
                 Err(error) => (Err(error.to_string()), fingerprint.clone()),
@@ -159,7 +159,7 @@ async fn load_loop(args: &ServerArgs, workspace: &crystal_server::editor::LocalW
 
 /// Fingerprint source contents, including creation/deletion, without executing code.
 fn fingerprint(args: &crate::args::GenerateCommonArgs) -> String {
-    let file = args.manifest_dir.join(&args.manifest_file);
+    let file = args.manifest_dir().join(&args.manifest_file);
     crate::manifest_source::collect_manifest_source_files(&file)
         .and_then(|files| serde_json::to_string(&files).map_err(|e| e.to_string()))
         .unwrap_or_else(|error| error)

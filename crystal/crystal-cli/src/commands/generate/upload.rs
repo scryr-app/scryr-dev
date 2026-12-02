@@ -102,7 +102,7 @@ pub(crate) struct GeneratedArtifactPersistence<'a> {
 
 /// Normalized source location metadata for the uploaded manifest file.
 pub(crate) struct ManifestLocation {
-    /// Diagram group derived from its folder relative to the manifest project directory.
+    /// Diagram group derived from its folder relative to the upload's source base.
     /// An empty group leaves the diagram ungrouped in the map dropdown.
     group: String,
     /// Manifest source file name.
@@ -111,9 +111,9 @@ pub(crate) struct ManifestLocation {
 
 impl ManifestLocation {
     /// Derive the diagram group and source file name from resolved manifest paths.
-    pub(crate) fn from_paths(manifest_dir: &Path, manifest_file: &Path) -> Self {
+    pub(crate) fn from_paths(source_base: &Path, manifest_file: &Path) -> Self {
         let relative = manifest_file
-            .strip_prefix(manifest_dir)
+            .strip_prefix(source_base)
             .unwrap_or(manifest_file);
         let group = relative
             .parent()

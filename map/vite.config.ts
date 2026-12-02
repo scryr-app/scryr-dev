@@ -5,6 +5,11 @@ import viteReact from "@vitejs/plugin-react";
 import { fileURLToPath, URL } from "node:url";
 // https://vitejs.dev/config/
 export default defineConfig({
+	// Frozen npm installs clear node_modules, so keep active caches outside it.
+	cacheDir: ".cache/vite",
+	test: {
+		fsModuleCachePath: fileURLToPath(new URL("./.cache/vitest", import.meta.url)),
+	},
 	fmt: {
 		useTabs: true,
 		ignorePatterns: [

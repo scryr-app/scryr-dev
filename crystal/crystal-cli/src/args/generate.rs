@@ -1,7 +1,7 @@
 //! Generate command argument parsing and request resolution.
 
 use clap::Args as ClapArgs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Shared arguments for generate subcommands.
 #[derive(ClapArgs, Debug, Clone)]
@@ -9,9 +9,9 @@ pub(crate) struct GenerateCommonArgs {
     /// Manifest Python or `.scry` file to execute, relative to `manifest_dir` or absolute.
     #[arg(long = "path", default_value = "index.scry")]
     pub(crate) manifest_file: PathBuf,
-    /// Path to the Python manifest project directory.
-    #[arg(long, default_value = ".")]
-    pub(crate) manifest_dir: PathBuf,
+    /// Path to the Python manifest project directory (defaults to the current directory).
+    #[arg(long)]
+    pub(crate) manifest_dir: Option<PathBuf>,
     /// Directory for Scryr-managed local state, including the uv Python environment.
     #[arg(long)]
     pub(crate) scryr_dir: Option<PathBuf>,
@@ -24,6 +24,15 @@ pub(crate) struct GenerateCommonArgs {
     /// Git commit SHA to associate with generated manifest uploads.
     #[arg(long, env = "SCRYR_GIT_COMMIT_SHA")]
     pub(crate) git_commit_sha: Option<String>,
+}
+
+impl GenerateCommonArgs {
+    /// Return the project directory used to resolve and execute the manifest.
+    pub(crate) fn manifest_dir(&self) -> &Path {
+        self.manifest_dir
+            .as_deref()
+            .unwrap_or_else(|| Path::new("."))
+    }
 }
 
 /// Shared arguments for Forge-backed generate subcommands.
@@ -83,9 +92,9 @@ pub(crate) fn resolve_generate_request(
     forge: Option<String>,
 ) -> GenerateRequest {
     GenerateRequest {
+        manifest_dir: common.manifest_dir().to_path_buf(),
         output,
         manifest_file: common.manifest_file,
-        manifest_dir: common.manifest_dir,
         scryr_dir: common.scryr_dir,
         forge,
         graphql_url: common
