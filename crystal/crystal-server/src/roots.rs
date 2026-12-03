@@ -91,7 +91,7 @@ async fn attach_delivery_history(
     Ok(())
 }
 
-/// Attach the latest evidence for the block's declared `JUnit` collection.
+/// Attach each declared `JUnit` suite independently, scoped to the diagram commit.
 async fn attach_verification_history(
     pool: &persistence::DatabasePool,
     clerk_org_id: &str,
@@ -102,43 +102,43 @@ async fn attach_verification_history(
         return Ok(());
     };
     block.remove("verificationResult");
-    let Some(config) = block.get("verification").and_then(Value::as_object) else {
-        return Ok(());
-    };
-    let Some(name) = block
+    block.remove("verificationResults");
+    let legacy = block.get("verification").and_then(Value::as_object);
+    let suites = block
         .get("collections")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .find(|collection| collection["provider"] == "junit")
-        .and_then(|collection| collection["name"].as_str())
-    else {
-        return Ok(());
-    };
-    let manifest_id = block
-        .get("manifestId")
-        .and_then(Value::as_str)
-        .ok_or("verification requires a stable manifestId")?;
-    let verification = VerificationResult {
-        name: name.to_owned(),
-        connection: config
-            .get("connection")
+        .filter(|collection| collection["provider"] == "junit")
+        .filter(|collection| legacy.is_some() || collection["reportPath"].is_string());
+    let mut results = Vec::new();
+    for suite in suites {
+        let name = suite["name"]
+            .as_str()
+            .ok_or("JUnit collection requires a name")?;
+        let id = block
+            .get("manifestId")
             .and_then(Value::as_str)
-            .map(str::to_owned),
-        result: persistence::read_verification_report(
-            pool,
-            clerk_org_id,
-            manifest_id,
-            name,
-            revision,
-        )
-        .await?
-        .and_then(verification_observation),
-    };
-    block.insert(
-        "verificationResult".into(),
-        serde_json::to_value(verification).map_err(|error| error.to_string())?,
-    );
+            .ok_or("verification requires a stable manifestId")?;
+        let report =
+            persistence::read_verification_report(pool, clerk_org_id, id, name, revision).await?;
+        results.push(VerificationResult {
+            name: suite["label"].as_str().unwrap_or(name).to_owned(),
+            connection: legacy
+                .and_then(|config| config.get("connection"))
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+            result: report.and_then(verification_observation).map(Box::new),
+        });
+    }
+    if !results.is_empty() {
+        let (key, value) = if legacy.is_some() {
+            ("verificationResult", serde_json::to_value(results.first()))
+        } else {
+            ("verificationResults", serde_json::to_value(results))
+        };
+        block.insert(key.into(), value.map_err(|error| error.to_string())?);
+    }
     Ok(())
 }
 
@@ -290,12 +290,14 @@ fn verification_observation(report: Report) -> Option<VerificationObservation> {
         failing,
         errors,
         skipped,
+        cases,
         ..
     } = report.data
     else {
         return None;
     };
     Some(VerificationObservation {
+        cases,
         passing: i32::try_from(passing).ok()?,
         failing: i32::try_from(failing).ok()?,
         errors: i32::try_from(errors).ok()?,
@@ -570,13 +572,19 @@ mod tests {
             clerk_org_role: Some("org:admin".into()),
             clerk_org_permissions: vec![],
         };
+        let revision = "a".repeat(40);
+        let cases = json!([
+            {"suite":"Orders","name":"adds item","status":"passed","durationSeconds":0.8},
+            {"suite":"Orders","name":"removes item","status":"passed","durationSeconds":null},
+            {"suite":"Orders","name":"rejects invalid item","status":"failed","durationSeconds":0.4}
+        ]);
         let report = Report {
             schema_version: 1,
             source: "junit".into(),
             scope: "contracts".into(),
             run_id: "1".into(),
             attempt: 1,
-            commit_sha: Some("tested-commit".into()),
+            commit_sha: Some(revision.clone()),
             branch: None,
             observed_at: "2026-01-01T12:00:00Z".parse()?,
             report_url: Some("https://example.test/test-run".into()),
@@ -586,6 +594,7 @@ mod tests {
                 errors: 0,
                 skipped: 0,
                 duration: 1.2,
+                cases: serde_json::from_value(cases.clone())?,
             },
         };
         persistence::record_report(&pool, &context, "api", report.clone()).await?;
@@ -602,23 +611,53 @@ mod tests {
             "verificationResult": {"result":{"passing":99}}
         });
 
-        super::attach_verification_history(&pool, "b", &mut block, None).await?;
+        super::attach_verification_history(&pool, "b", &mut block, Some(&revision)).await?;
         assert_eq!(
             block["verificationResult"],
             json!({"name":"contracts", "connection":"Billing", "result":null})
         );
-        super::attach_verification_history(&pool, "a", &mut block, None).await?;
+        super::attach_verification_history(&pool, "a", &mut block, Some(&revision)).await?;
         assert_eq!(
             block["verificationResult"]["result"],
             json!({
                 "passing":2, "failing":1, "errors":0, "skipped":0,
-                "commitSha":"tested-commit", "observedAt":"2026-01-01T12:00:00+00:00",
+                "cases":cases, "commitSha":revision, "observedAt":"2026-01-01T12:00:00+00:00",
                 "reportUrl":"https://example.test/test-run"
             })
         );
+        super::attach_verification_history(&pool, "a", &mut block, Some(&"b".repeat(40))).await?;
+        assert!(block["verificationResult"]["result"].is_null());
         block["verification"] = serde_json::Value::Null;
         super::attach_verification_history(&pool, "a", &mut block, None).await?;
         assert!(block.get("verificationResult").is_none());
+        block["collections"] = json!([
+            {"name":"contracts","provider":"junit","label":"Unit tests","reportPath":"unit.xml"},
+            {"name":"browser","provider":"junit","label":"Playwright","reportPath":"browser.xml"}
+        ]);
+        super::attach_verification_history(&pool, "a", &mut block, Some(&revision)).await?;
+        let schema = async_graphql::Schema::new(
+            super::Block { raw_json: block },
+            async_graphql::EmptyMutation,
+            async_graphql::EmptySubscription,
+        );
+        let response = schema.execute("{
+            cards {
+                __typename
+                ... on HealthCard {
+                    type
+                    verification { name result { passing cases { name suite status durationSeconds } } }
+                }
+            }
+        }").await;
+        assert!(response.errors.is_empty(), "{:?}", response.errors);
+        assert_eq!(
+            response.data.into_json()?,
+            json!({"cards": [
+                {"__typename":"InfoCard"},
+                {"__typename":"HealthCard","type":"HEALTH","verification":{"name":"Unit tests","result":{"passing":2,"cases":cases}}},
+                {"__typename":"HealthCard","type":"HEALTH","verification":{"name":"Playwright","result":null}}
+            ]})
+        );
         Ok(())
     }
 
@@ -748,7 +787,7 @@ mod tests {
         assert_eq!(result["metrics"]["p95Ms"], 680.0);
         assert_eq!(result["reportUrl"], "https://example.com/runs/1");
         super::attach_performance_history(&pool, "a", &mut block, None).await?;
-        assert_eq!(block["performanceResult"]["result"]["commitSha"], newer);
+        assert!(block["performanceResult"]["result"].is_null());
         for (field, value) in [("environment", "preview"), ("scenario", "Login")] {
             let mut reconfigured = block.clone();
             reconfigured["performance"][field] = json!(value);

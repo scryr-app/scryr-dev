@@ -72,15 +72,41 @@ impl Block {
         for kind in kinds {
             let card = match kind {
                 CardType::Info => Card::Info(InfoCard { r#type: kind }),
-                CardType::Health => Card::Health(HealthCard {
-                    r#type: kind,
-                    verification: self.card_data("verificationResult")?,
-                    performance: self.card_data("performanceResult")?,
-                    checks: self.card_data("healthChecks")?.unwrap_or_default(),
-                    missing_collections: self
-                        .card_data("missingHealthCollections")?
-                        .unwrap_or_default(),
-                }),
+                CardType::Health => {
+                    let suites: Option<Vec<super::VerificationResult>> =
+                        self.card_data("verificationResults")?;
+                    let has_suite_cards = suites.is_some();
+                    for suite in suites.unwrap_or_default() {
+                        cards.push(Card::Health(HealthCard {
+                            r#type: kind,
+                            verification: Some(suite),
+                            performance: None,
+                            checks: Vec::new(),
+                            missing_collections: Vec::new(),
+                        }));
+                    }
+                    let health = HealthCard {
+                        r#type: kind,
+                        verification: if has_suite_cards {
+                            None
+                        } else {
+                            self.card_data("verificationResult")?
+                        },
+                        performance: self.card_data("performanceResult")?,
+                        checks: self.card_data("healthChecks")?.unwrap_or_default(),
+                        missing_collections: self
+                            .card_data("missingHealthCollections")?
+                            .unwrap_or_default(),
+                    };
+                    if has_suite_cards
+                        && health.performance.is_none()
+                        && health.checks.is_empty()
+                        && health.missing_collections.is_empty()
+                    {
+                        continue;
+                    }
+                    Card::Health(health)
+                }
                 CardType::Vulnerabilities => Card::Vulnerabilities(VulnerabilitiesCard {
                     r#type: kind,
                     security: self.card_data("securityResult")?,
@@ -97,10 +123,15 @@ impl Block {
         Ok(cards)
     }
 
-    /// Declared `JUnit` collection and the latest observation attached by the server.
+    /// First declared `JUnit` collection and its observation for the diagram commit.
     /// # Errors
     /// Rejects malformed verification data.
     pub async fn verification(&self) -> async_graphql::Result<Option<super::VerificationResult>> {
+        if let Some(first) = self.raw_json["verificationResults"].get(0) {
+            return serde::Deserialize::deserialize(first)
+                .map(Some)
+                .map_err(|error: serde_json::Error| async_graphql::Error::new(error.to_string()));
+        }
         self.card_data("verificationResult")
     }
 

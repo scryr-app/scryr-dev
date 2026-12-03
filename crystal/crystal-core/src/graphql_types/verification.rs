@@ -3,7 +3,7 @@
 use async_graphql::SimpleObject;
 use serde::{Deserialize, Serialize};
 
-/// One declared test collection and its latest available observation.
+/// One declared test collection and its observation for the diagram commit.
 #[derive(SimpleObject, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VerificationResult {
@@ -11,14 +11,17 @@ pub struct VerificationResult {
     pub name: String,
     /// Outgoing connection that the suite verifies, when explicitly configured.
     pub connection: Option<String>,
-    /// Latest observation, if a report was collected.
-    pub result: Option<VerificationObservation>,
+    /// Latest observation for the diagram commit, when collected.
+    pub result: Option<Box<VerificationObservation>>,
 }
 
 /// Test results and their provenance from a collected `JUnit` report.
 #[derive(SimpleObject, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VerificationObservation {
+    /// Individual cases when the collector provided detailed results.
+    #[serde(default)]
+    pub cases: Vec<VerificationCase>,
     /// Number of passing tests.
     pub passing: i32,
     /// Number of assertion failures.
@@ -33,4 +36,18 @@ pub struct VerificationObservation {
     pub observed_at: String,
     /// Link back to the run or report, when available.
     pub report_url: Option<String>,
+}
+
+/// A runner-reported test and its outcome within a suite.
+#[derive(Clone, Debug, SimpleObject, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct VerificationCase {
+    /// Test case title from the runner.
+    pub name: String,
+    /// Group or class containing this test.
+    pub suite: String,
+    /// Normalized outcome: passed, failed, error, or skipped.
+    pub status: String,
+    /// Elapsed seconds when provided by the runner.
+    pub duration_seconds: Option<f64>,
 }

@@ -36,8 +36,10 @@ struct Collection {
     every_seconds: Option<NonZeroU32>,
     /// Name of the local credential variable.
     token_env: Option<String>,
-    /// Manifest-relative file for a health collection.
+    /// Manifest-relative file for a health or `JUnit` collection.
     report_path: Option<String>,
+    /// Display name for a `JUnit` Health card. The collection name remains its report scope.
+    label: Option<String>,
 }
 
 /// A validated integration bound to its source manifest and next run time.
@@ -84,6 +86,7 @@ fn discover<'a>(
                 every_seconds: None,
                 token_env: None,
                 report_path: None,
+                label: None,
             });
         }
         for collection in collections {
@@ -92,11 +95,11 @@ fn discover<'a>(
             }
             let section = match collection.provider {
                 Provider::GithubDelivery => Some("delivery"),
-                Provider::Junit => Some("verification"),
+                Provider::Junit if collection.report_path.is_none() => Some("verification"),
                 Provider::Trivy => Some("security"),
                 Provider::K6 => Some("performance"),
                 Provider::SecretPresence => Some("secrets"),
-                Provider::Health => None,
+                Provider::Junit | Provider::Health => None,
             };
             if let Some(section) = section
                 && manifest[section].is_null()
@@ -112,9 +115,17 @@ fn discover<'a>(
                     collection.name
                 ));
             }
-            if (collection.provider == Provider::Health) != collection.report_path.is_some() {
+            if collection.provider != Provider::Junit && collection.label.is_some() {
                 return Err(format!(
-                    "{}: reportPath is required for health collections and unsupported by other providers",
+                    "{}: label is only supported for JUnit collections",
+                    collection.name
+                ));
+            }
+            if collection.provider != Provider::Junit
+                && (collection.provider == Provider::Health) != collection.report_path.is_some()
+            {
+                return Err(format!(
+                    "{}: reportPath is required for health collections and only supported for health and JUnit collections",
                     collection.name
                 ));
             }
@@ -189,8 +200,14 @@ pub(super) async fn run(args: CollectArgs) -> Result<(), String> {
                         .await
                 }
                 Provider::Junit => {
-                    junit::run_manifest(&args, &project.file, job.manifest, &job.collection.name)
-                        .await
+                    junit::run_manifest(
+                        &args,
+                        &project.file,
+                        job.manifest,
+                        &job.collection.name,
+                        job.collection.report_path.as_deref(),
+                    )
+                    .await
                 }
                 Provider::Trivy => {
                     trivy::run_manifest(&args, &project.file, job.manifest, &job.collection.name)
@@ -260,6 +277,22 @@ mod tests {
         assert!(discover(&manifests, Some("missing"), false).is_err());
         let duplicates = json!([manifests[0], manifests[0]]);
         assert!(discover(&duplicates, None, false).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn junit_collections_can_select_independent_reports_on_one_block() -> Result<(), String> {
+        let manifests = json!([{"manifestId": "storefront", "collections": [
+            {"name":"unit","provider":"junit","label":"Unit Tests","reportPath":"unit.xml"},
+            {"name":"browser","provider":"junit","label":"Playwright","reportPath":"browser.xml"}
+        ]}]);
+        let jobs = discover(&manifests, None, false)?;
+        assert_eq!(jobs.len(), 2);
+        assert_eq!(jobs[0].collection.report_path.as_deref(), Some("unit.xml"));
+        assert_eq!(
+            jobs[1].collection.report_path.as_deref(),
+            Some("browser.xml")
+        );
         Ok(())
     }
 

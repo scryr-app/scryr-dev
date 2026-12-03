@@ -56,7 +56,7 @@ def test_health_collection_rejects_invalid_report_configuration() -> None:
     with pytest.raises(ValidationError, match="relative file path"):
         Collection(name="verify", provider="health", report_path="../checks.json")
     with pytest.raises(ValidationError, match="does not accept report_path"):
-        Collection(name="tests", provider="junit", report_path="checks.json")
+        Collection(name="build", provider="github-delivery", report_path="checks.json")
     health = Collection(name="verify", provider="health", report_path="checks.json")
     with pytest.raises(ValidationError, match="stable manifest_id"):
         Manifest(collections=[health])

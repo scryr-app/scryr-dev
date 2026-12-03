@@ -3,7 +3,7 @@ import { useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useState } from "react";
 import { Block } from "@/block";
 import { CameraController } from "@/camera";
-import { cardTypes, getBlockVerification } from "@/cards/cardTypes";
+import { identifyCards, matchesDiagramCommit } from "@/cards/cardTypes";
 import { getFocusCardId, useCardFocus } from "@/cards/CardFocusContext";
 import { type GetBlocksQuery, useGetScryrMapsQuery } from "@/graphql/generated";
 import { useSelectedMap } from "@/graphql/sampleStore";
@@ -180,10 +180,10 @@ function MapBlocks({
 				const blockId = block.name ?? "";
 				if (!nodeById.has(blockId)) return [];
 				const color = currentTheme.getColorByIndex(index);
-				return block.cards.map(({ type }) => ({
-					id: getFocusCardId(blockId, type),
+				return identifyCards(block.cards).map(({ key, label }) => ({
+					id: getFocusCardId(blockId, key),
 					blockId,
-					label: cardTypes[type].label,
+					label,
 					color,
 				}));
 			}),
@@ -206,13 +206,11 @@ function MapBlocks({
 				);
 				const blockHeight = getBlockHeight(blockName, layout);
 				const blockDiagrams = diagramTagsByBlockName.get(blockName) ?? [];
-				const target = getBlockVerification(block)?.connection;
-				const verificationEdge = target
-					? layout.edges.find(
-							(edge) =>
-								edge.source === blockName && edge.target === target && edge.sections?.length,
-						)
-					: undefined;
+				const verificationConnections = new Set(
+					layout.edges
+						.filter((edge) => edge.source === blockName && edge.sections?.length)
+						.map((edge) => edge.target),
+				);
 
 				return (
 					<Block
@@ -235,8 +233,9 @@ function MapBlocks({
 						blockData={block}
 						diagramCommitSha={diagramCommitSha}
 						onBlockSelect={onBlockSelect}
-						onShowVerificationConnection={
-							verificationEdge ? () => onShowVerificationConnection(verificationEdge) : undefined
+						verificationConnections={verificationConnections}
+						onShowVerificationConnection={(target) =>
+							onShowVerificationConnection({ source: blockName, target })
 						}
 					/>
 				);
@@ -283,14 +282,19 @@ export function MapDisplay({ onLoadingChange }: { onLoadingChange: (loading: boo
 	if (isLoading || !layout || !layoutView) return null;
 
 	const connection = selection?.map === selectedMap ? selection.connection : undefined;
-	const verification = connection
-		? getBlockVerification(blocks.find((block) => block.name === connection.source))
-		: undefined;
-	const result = verification?.result;
-	const highlightedConnection =
-		verification?.connection === connection?.target && result && (result.failing || result.errors)
-			? connection
-			: undefined;
+	const hasFailedSuite = blocks
+		.find((block) => block.name === connection?.source)
+		?.cards.some((card) => {
+			if (card.__typename !== "HealthCard" || card.verification?.connection !== connection?.target)
+				return false;
+			const result = card.verification?.result;
+			return (
+				result &&
+				matchesDiagramCommit(result.commitSha, diagramCommitSha) &&
+				(result.failing > 0 || result.errors > 0)
+			);
+		});
+	const highlightedConnection = hasFailedSuite ? connection : undefined;
 
 	return (
 		<>

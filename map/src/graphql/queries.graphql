@@ -36,6 +36,12 @@ query GetBlocks($scryIdentifier: String, $sample: String) {
 					name
 					connection
 					result {
+						cases {
+							name
+							suite
+							status
+							durationSeconds
+						}
 						passing
 						failing
 						errors

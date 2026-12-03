@@ -69,6 +69,52 @@ environments. Each run checks the selected environment and records names,
 environment, availability, and observation time. Declare references as names
 in `index.scry` and supply values through the runner's secret configuration.
 
+### Separate Health cards for test suites
+
+Define one JUnit collection per report in `index.scry`. Each collection produces
+a card titled **Health**. Its `label` identifies the suite inside the card and
+defaults to the collection name. Use your project's test runner to write JUnit
+XML to each declared path, relative to `index.scry`.
+
+```python
+from scryr import Collection, Manifest
+
+store = Manifest(
+    name="Storefront",
+    manifest_id="storefront",
+    collections=[
+        Collection(
+            name="store-unit",
+            provider="junit",
+            label="Unit Tests",
+            report_path="reports/unit.xml",
+        ),
+        Collection(
+            name="store-browser",
+            provider="junit",
+            label="Playwright",
+            report_path="reports/browser.xml",
+        ),
+    ],
+)
+```
+
+Push the diagram and collect the reports with the same full Git revision.
+Run the collection steps even if the tests fail so the card shows the failures.
+
+```sh
+revision="$(git rev-parse HEAD)"
+scryr push --git-commit-sha "$revision"
+scryr collect store-unit --git-commit-sha "$revision"
+scryr collect store-browser --git-commit-sha "$revision"
+```
+
+The cards show results for the diagram's commit. To adapt this example, change
+the manifest ID, collection names, labels, and report paths. Existing manifests
+with a single `verification=JUnitVerification(...)` and one JUnit collection
+continue to work. When adding a second suite, move the original report path
+into its collection and remove the top-level `verification` declaration.
+
 ## Info fields
 
 Enum fields are typed lists and default to empty. `deployments` combines hosting

@@ -3,11 +3,10 @@ import { useContext } from "react";
 import { HealthCategory, HealthCheckStatus } from "@/graphql/schema.generated";
 import styles from "./CardContent.module.css";
 import { CardCloseButton, CardContentInteractiveContext, CardTitle } from "./CardTitle";
-import type { HealthCardData } from "./cardTypes";
+import { isFullCommitSha, matchesDiagramCommit, type HealthCardData } from "./cardTypes";
 import { PerformanceResults } from "./PerformanceResults";
 import { TestResults } from "./TestResults";
 
-const fullCommitSha = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i;
 const categoryLabels = {
 	[HealthCategory.Lint]: "Lint",
 	[HealthCategory.TypeCheck]: "Type check",
@@ -29,7 +28,14 @@ export function HealthCard({ health, diagramCommitSha, onShowConnection }: Healt
 	const interactive = useContext(CardContentInteractiveContext);
 	const { checks, missingCollections, verification, performance } = health;
 	const commit = diagramCommitSha?.toLowerCase() ?? "";
-	const hasDiagramCommit = fullCommitSha.test(commit);
+	const hasDiagramCommit = isFullCommitSha(commit);
+	const currentChecks = checks.filter((report) => matchesDiagramCommit(report.commitSha, commit));
+	const missing = new Set([
+		...missingCollections,
+		...checks
+			.filter((report) => !matchesDiagramCommit(report.commitSha, commit))
+			.map((report) => report.name),
+	]);
 
 	return (
 		<article className={styles.card} aria-label="Health">
@@ -38,6 +44,13 @@ export function HealthCard({ health, diagramCommitSha, onShowConnection }: Healt
 					<ClipboardCheck aria-hidden="true" />
 					Health
 				</CardTitle>
+				<small className={styles.caption}>
+					{hasDiagramCommit ? (
+						<code title={commit}>{commit.slice(0, 8)}</code>
+					) : (
+						"Diagram commit unavailable"
+					)}
+				</small>
 				<CardCloseButton />
 			</header>
 			<div className={styles.sections} inert={!interactive}>
@@ -49,32 +62,26 @@ export function HealthCard({ health, diagramCommitSha, onShowConnection }: Healt
 							No health evidence collected yet.
 						</p>
 					)}
-				{checks.map((report) => {
-					const stale = hasDiagramCommit && report.commitSha.toLowerCase() !== commit;
-					return (
-						<section key={report.name} className={styles.panel} aria-label={report.name}>
-							<h3>{report.name}</h3>
-							{stale && <p role="status">No checks for this commit. Showing earlier evidence.</p>}
-							{!hasDiagramCommit && <p>Diagram commit unavailable.</p>}
-							<ul className={styles.evidenceList}>
-								{report.checks.map((check) => (
-									<li key={JSON.stringify([check.category, check.name])}>
-										<strong>{check.name}</strong> · {categoryLabels[check.category]} ·{" "}
-										{statusLabels[check.status]}
-									</li>
-								))}
-							</ul>
-							<p className={styles.evidenceDetails}>
-								Commit <code>{report.commitSha}</code> ·{" "}
-								<time dateTime={report.observedAt}>{report.observedAt}</time>
-							</p>
-						</section>
-					);
-				})}
-				{missingCollections.map((name) => (
+				{currentChecks.map((report) => (
+					<section key={report.name} className={styles.panel} aria-label={report.name}>
+						<h3>{report.name}</h3>
+						<ul className={styles.evidenceList}>
+							{report.checks.map((check) => (
+								<li key={JSON.stringify([check.category, check.name])}>
+									<strong>{check.name}</strong> · {categoryLabels[check.category]} ·{" "}
+									{statusLabels[check.status]}
+								</li>
+							))}
+						</ul>
+						<p className={styles.evidenceDetails}>
+							<time dateTime={report.observedAt}>{report.observedAt}</time>
+						</p>
+					</section>
+				))}
+				{Array.from(missing).map((name) => (
 					<section key={name} className={styles.panel} aria-label={name}>
 						<h3>{name}</h3>
-						<p role="status">No report collected.</p>
+						<p role="status">No results for this commit.</p>
 					</section>
 				))}
 				{verification && (

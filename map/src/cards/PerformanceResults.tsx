@@ -1,5 +1,5 @@
 import contentStyles from "./CardContent.module.css";
-import type { HealthCardData } from "./cardTypes";
+import { matchesDiagramCommit, type HealthCardData } from "./cardTypes";
 import { EvidenceLink } from "./EvidenceLink";
 import styles from "./PerformanceCard.module.css";
 
@@ -10,7 +10,6 @@ interface PerformanceResultsProps {
 	diagramCommitSha?: string | null;
 }
 
-const fullCommitSha = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i;
 const number = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 6 });
 const percent = new Intl.NumberFormat(undefined, {
 	style: "percent",
@@ -19,16 +18,10 @@ const percent = new Intl.NumberFormat(undefined, {
 
 export function PerformanceResults({ performance, diagramCommitSha }: PerformanceResultsProps) {
 	const { name, scenario, environment, result } = performance;
-	const diagramCommit = diagramCommitSha ?? "";
-	const hasDiagramCommit = fullCommitSha.test(diagramCommit);
-	const differentCommit =
-		result && hasDiagramCommit && diagramCommit.toLowerCase() !== result.commitSha.toLowerCase();
-	const currentResult = differentCommit ? null : result;
+	const currentResult = matchesDiagramCommit(result?.commitSha, diagramCommitSha) ? result : null;
 
-	let outcome = "No run collected";
-	if (differentCommit) {
-		outcome = "No run for this commit";
-	} else if (currentResult) {
+	let outcome = result ? "No run for this commit" : "No run collected";
+	if (currentResult) {
 		outcome =
 			currentResult.p95Ms < currentResult.p95LimitMs &&
 			currentResult.errorRate < currentResult.errorRateLimit
@@ -50,42 +43,37 @@ export function PerformanceResults({ performance, diagramCommitSha }: Performanc
 					Collect the k6 summary with <code>scryr collect {name}</code>.
 				</p>
 			)}
-			{result && (
+			{currentResult && (
 				<dl className={styles.facts}>
-					{currentResult && (
-						<>
-							<dt>Throughput</dt>
-							<dd>{number.format(currentResult.requestsPerSecond)} requests/sec</dd>
-							<dt>p95 latency</dt>
-							<dd>
-								{number.format(currentResult.p95Ms)} ms{" "}
-								<span className={styles.limit}>
-									(&lt; {number.format(currentResult.p95LimitMs)} ms required)
-								</span>
-							</dd>
-							<dt>HTTP error rate</dt>
-							<dd>
-								{percent.format(currentResult.errorRate)}{" "}
-								<span className={styles.limit}>
-									(&lt; {percent.format(currentResult.errorRateLimit)} required)
-								</span>
-							</dd>
-						</>
-					)}
+					<dt>Throughput</dt>
+					<dd>{number.format(currentResult.requestsPerSecond)} requests/sec</dd>
+					<dt>p95 latency</dt>
+					<dd>
+						{number.format(currentResult.p95Ms)} ms{" "}
+						<span className={styles.limit}>
+							(&lt; {number.format(currentResult.p95LimitMs)} ms required)
+						</span>
+					</dd>
+					<dt>HTTP error rate</dt>
+					<dd>
+						{percent.format(currentResult.errorRate)}{" "}
+						<span className={styles.limit}>
+							(&lt; {percent.format(currentResult.errorRateLimit)} required)
+						</span>
+					</dd>
 					<dt>Tested commit</dt>
 					<dd>
-						<code>{result.commitSha}</code>
+						<code>{currentResult.commitSha}</code>
 					</dd>
 					<dt>Tested at</dt>
 					<dd>
-						<time dateTime={result.observedAt}>{result.observedAt}</time>
+						<time dateTime={currentResult.observedAt}>{currentResult.observedAt}</time>
 					</dd>
 				</dl>
 			)}
-			{result && !hasDiagramCommit && <p className={styles.note}>Diagram commit unavailable.</p>}
-			{result?.reportUrl && (
+			{currentResult?.reportUrl && (
 				<p className={contentStyles.links}>
-					<EvidenceLink url={result.reportUrl}>Open report</EvidenceLink>
+					<EvidenceLink url={currentResult.reportUrl}>Open report</EvidenceLink>
 				</p>
 			)}
 		</section>

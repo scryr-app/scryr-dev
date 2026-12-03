@@ -501,13 +501,21 @@ test("security findings open through the map toolbar", async ({ page }) => {
 	await expect(card.getByText("1.0.1", { exact: true })).toBeVisible();
 });
 
-test("performance evidence opens from the toolbar and the focus picker", async ({ page }) => {
+test("Health cards open independently from the toolbar and focus picker", async ({ page }) => {
 	const performanceBlock = {
 		...blocks[0],
 		tags: [],
 		connections: [],
 		cards: [
 			infoCard,
+			...["Unit tests", "Browser journeys"].map((name) => ({
+				__typename: "HealthCard",
+				type: "HEALTH",
+				missingCollections: [],
+				checks: [],
+				performance: null,
+				verification: { name, connection: null, result: null },
+			})),
 			{
 				__typename: "HealthCard",
 				type: "HEALTH",
@@ -537,14 +545,26 @@ test("performance evidence opens from the toolbar and the focus picker", async (
 		const data = query.includes("GetBlocks")
 			? { blocks: [performanceBlock] }
 			: query.includes("GetScryrMaps")
-				? { scryrMaps: [] }
+				? {
+						scryrMaps: [
+							{
+								id: "orders",
+								key: "orders",
+								name: "Orders",
+								folderPath: ".",
+								fileName: "index.scry",
+								scryIdentifier: "orders",
+								gitCommitSha: "a".repeat(40),
+							},
+						],
+					}
 				: query.includes("HealthCheck")
 					? { health: { status: "ok", databaseOk: true } }
 					: { manifestDocument: null };
 		await route.fulfill({ json: { data } });
 	});
 	await page.goto(base);
-	await expect(page.locator("[data-card-id]")).toHaveCount(2, { timeout: 60_000 });
+	await expect(page.locator("[data-card-id]")).toHaveCount(4, { timeout: 60_000 });
 	await page.getByRole("button", { name: "Hide terminal file" }).click();
 
 	const card = surface(page, "Orders API", "HEALTH");
@@ -562,9 +582,18 @@ test("performance evidence opens from the toolbar and the focus picker", async (
 	await page.getByRole("button", { name: "Info", exact: true }).click();
 	await focus(page, surface(page, "Orders API"));
 	await page.getByRole("button", { name: "Add card", exact: true }).click();
-	await page.getByRole("button", { name: "Orders API — Health", exact: true }).click();
+	for (const name of ["Unit tests", "Browser journeys", "Health"]) {
+		const label = name === "Health" ? name : `Health · ${name}`;
+		await page.getByRole("button", { name: `Orders API — ${label}`, exact: true }).click();
+	}
 	await page.getByRole("button", { name: "Close card picker" }).click();
 	await expect(card).toHaveAttribute("data-card-focused", "true");
+	for (const name of ["Unit tests", "Browser journeys"]) {
+		const suite = surface(page, "Orders API", JSON.stringify(["HEALTH", name]));
+		await expect(suite).toHaveAttribute("data-card-focused", "true");
+		await expect(suite.locator("h2")).toHaveText("Health");
+		await expect(suite.getByRole("heading", { name, exact: true })).toBeVisible();
+	}
 });
 
 test("shows required secret availability and honors a block with no cards", async ({ page }) => {

@@ -48,7 +48,7 @@ pub struct PerformanceResult {
     pub scenario: String,
     /// Environment targeted by the test.
     pub environment: String,
-    /// Current revision result when available, or the newest matching result.
+    /// Result for the diagram commit, when collected.
     pub result: Option<PerformanceObservation>,
 }
 

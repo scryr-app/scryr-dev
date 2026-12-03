@@ -28,7 +28,7 @@ export type GetBlocksQueryVariables = Exact<{
 export type GetBlocksQuery = { blocks: Array<{ manifestId: string | null, name: string | null, description: string | null, version: string | null, lineNumber: number | null, consumerType: string | null, icon: string | null, languages: Array<string>, frameworks: Array<string>, deployments: Array<string>, sourceCodeUrl: string | null, connections: Array<string>, docs: Array<string>, owners: string | null, tags: Array<string>, metricTools: Array<string>, cicdTool: string | null, rawJsonString: string, cards: Array<
       | { __typename: 'ArtifactsCard', type: Schema.CardType }
       | { __typename: 'DeploymentsCard', type: Schema.CardType }
-      | { __typename: 'HealthCard', type: Schema.CardType, missingCollections: Array<string>, verification: { name: string, connection: string | null, result: { passing: number, failing: number, errors: number, skipped: number, commitSha: string | null, observedAt: string, reportUrl: string | null } | null } | null, performance: { name: string, scenario: string, environment: string, result: { commitSha: string, observedAt: string, reportUrl: string | null, requestsPerSecond: number, p95Ms: number, p95LimitMs: number, errorRate: number, errorRateLimit: number } | null } | null, checks: Array<{ name: string, commitSha: string, observedAt: string, checks: Array<{ name: string, category: Schema.HealthCategory, status: Schema.HealthCheckStatus }> }> }
+      | { __typename: 'HealthCard', type: Schema.CardType, missingCollections: Array<string>, verification: { name: string, connection: string | null, result: { passing: number, failing: number, errors: number, skipped: number, commitSha: string | null, observedAt: string, reportUrl: string | null, cases: Array<{ name: string, suite: string, status: string, durationSeconds: number | null }> } | null } | null, performance: { name: string, scenario: string, environment: string, result: { commitSha: string, observedAt: string, reportUrl: string | null, requestsPerSecond: number, p95Ms: number, p95LimitMs: number, errorRate: number, errorRateLimit: number } | null } | null, checks: Array<{ name: string, commitSha: string, observedAt: string, checks: Array<{ name: string, category: Schema.HealthCategory, status: Schema.HealthCheckStatus }> }> }
       | { __typename: 'InfoCard', type: Schema.CardType }
       | { __typename: 'SecretsCard', type: Schema.CardType, requirements: Array<{ name: string, environment: string, status: Schema.SecretStatus, observedAt: string | null }> }
       | { __typename: 'VulnerabilitiesCard', type: Schema.CardType, security: { name: string, result: { commitSha: string, observedAt: string, reportUrl: string | null, target: string | null, imageDigest: string | null, findings: Array<{ id: string, target: string, packageName: string, installedVersion: string, fixedVersion: string | null, severity: Schema.SecuritySeverity }> } | null } | null }
@@ -137,6 +137,12 @@ export const GetBlocksDocument = new TypedDocumentString(`
           name
           connection
           result {
+            cases {
+              name
+              suite
+              status
+              durationSeconds
+            }
             passing
             failing
             errors

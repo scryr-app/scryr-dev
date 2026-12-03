@@ -1,5 +1,5 @@
 //! Strict parsers for common CI artifact formats.
-use crystal_core::reports::ReportData;
+use crystal_core::reports::{ReportData, VerificationCase};
 use std::collections::BTreeMap;
 
 pub(super) fn tests(files: &[String], format: &str) -> Result<ReportData, String> {
@@ -8,6 +8,7 @@ pub(super) fn tests(files: &[String], format: &str) -> Result<ReportData, String
     }
     let (mut passing, mut failing, mut errors, mut skipped, mut duration) = (0, 0, 0, 0, 0.0);
     let mut identities = std::collections::HashSet::new();
+    let mut cases = Vec::new();
     for file in files {
         let doc = roxmltree::Document::parse(file).map_err(|e| e.to_string())?;
         if !matches!(
@@ -18,11 +19,12 @@ pub(super) fn tests(files: &[String], format: &str) -> Result<ReportData, String
         }
         let mut count = 0;
         for case in doc.descendants().filter(|n| n.has_tag_name("testcase")) {
-            if let Some(name) = case.attribute("name") {
-                let identity = (
-                    case.attribute("classname").unwrap_or("").to_owned(),
-                    name.to_owned(),
-                );
+            let parent = case.ancestors().find(|n| n.has_tag_name("testsuite"));
+            let suite_name = parent.and_then(|n| n.attribute("name")).unwrap_or("");
+            let class = case.attribute("classname").unwrap_or("");
+            let name = case.attribute("name").filter(|name| !name.is_empty());
+            if let Some(name) = name {
+                let identity = (suite_name.to_owned(), class.to_owned(), name.to_owned());
                 if !identities.insert(identity) {
                     return Err(
                         "duplicate testcase identity; report overlapping shards separately".into(),
@@ -30,24 +32,38 @@ pub(super) fn tests(files: &[String], format: &str) -> Result<ReportData, String
                 }
             }
             count += 1;
-            if case.children().any(|n| n.has_tag_name("error")) {
+            let status = if case.children().any(|n| n.has_tag_name("error")) {
                 errors += 1;
+                "error"
             } else if case.children().any(|n| n.has_tag_name("failure")) {
                 failing += 1;
+                "failed"
             } else if case.children().any(|n| n.has_tag_name("skipped")) {
                 skipped += 1;
+                "skipped"
             } else {
                 passing += 1;
-            }
-            let t = case
+                "passed"
+            };
+            let duration_seconds = case
                 .attribute("time")
-                .unwrap_or("0")
-                .parse::<f64>()
+                .map(str::parse::<f64>)
+                .transpose()
                 .map_err(|_| "invalid testcase duration")?;
-            if !t.is_finite() || t < 0.0 {
+            if duration_seconds.is_some_and(|seconds| !seconds.is_finite() || seconds < 0.0) {
                 return Err("invalid testcase duration".into());
             }
-            duration += t;
+            duration += duration_seconds.unwrap_or_default();
+            let suite = [class, suite_name]
+                .into_iter()
+                .find(|s| !s.is_empty())
+                .unwrap_or("Test suite");
+            cases.push(VerificationCase {
+                name: name.unwrap_or("Unnamed test").into(),
+                suite: suite.into(),
+                status: status.into(),
+                duration_seconds,
+            });
         }
         if count == 0
             && doc
@@ -63,6 +79,7 @@ pub(super) fn tests(files: &[String], format: &str) -> Result<ReportData, String
         errors,
         skipped,
         duration,
+        cases,
     })
 }
 
@@ -157,12 +174,22 @@ mod tests {
             errors,
             skipped,
             duration,
+            cases,
         } = super::tests(&[xml.into()], "junit")?
         else {
             return Err("wrong type".into());
         };
         assert_eq!((passing, failing, errors, skipped), (1, 1, 1, 1));
         assert!((duration - 1.0).abs() < f64::EPSILON);
+        assert_eq!(
+            cases
+                .iter()
+                .map(|case| case.status.as_str())
+                .collect::<Vec<_>>(),
+            ["passed", "failed", "error", "skipped"]
+        );
+        assert_eq!(cases[0].duration_seconds, Some(1.0));
+        assert_eq!(cases[1].duration_seconds, None);
         assert!(super::tests(&["<testsuite tests=\"2\"/>".into()], "junit").is_err());
         assert!(
             super::tests(
