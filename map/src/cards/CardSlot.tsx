@@ -114,7 +114,8 @@ export function CardSlot({
 						height={cardHeight}
 						focusId={focusId}
 						color={surfaceColor}
-						titleInteractive={!focusedIds.length && (isActive || isSlotHovered)}
+						titleInteractive={!focusedIds.length && !isSelecting && (isActive || isSlotHovered)}
+						hovered={isSlotHovered}
 					>
 						{config.content}
 					</CardSurface>

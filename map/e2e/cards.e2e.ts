@@ -286,6 +286,7 @@ test("delivery card separates recorded deployment from runtime and rollback evid
 	page.on("pageerror", (error) => (deliveryReady ? errors : startupErrors).push(error.message));
 	const deliveryBlock = {
 		...blocks[0],
+		description: "Order processing service.",
 		tags: [],
 		connections: [],
 		manifestId: "orders-api",
@@ -389,6 +390,27 @@ test("delivery card separates recorded deployment from runtime and rollback evid
 	await page.getByRole("button", { name: "Hide terminal file" }).click();
 	// Scope this regression to delivery interactions; retain shared startup errors as evidence.
 	deliveryReady = true;
+	const front = surface(page, "Orders API");
+	await settled(front);
+	const docs = front.locator('a[href="https://example.com/docs"]');
+	const bounds = await docs.boundingBox();
+	if (!bounds) throw new Error("Docked card link has no projected bounds");
+	await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+	await expect(front.getByRole("link", { name: "Docs" })).toBeVisible();
+	await expect(front).toHaveAttribute("data-card-focused", "false");
+	for (const type of ["ARTIFACTS", "DEPLOYMENTS"]) {
+		await expect(surface(page, "Orders API", type)).toHaveAttribute("inert", "");
+	}
+	await page
+		.context()
+		.route("https://example.com/docs", (route) =>
+			route.fulfill({ contentType: "text/plain", body: "Docs" }),
+		);
+	const opened = page.waitForEvent("popup");
+	await docs.click();
+	const popup = await opened;
+	await expect(popup).toHaveURL("https://example.com/docs");
+	await popup.close();
 	await page.getByRole("button", { name: "Deployments", exact: true }).click();
 	const card = surface(page, "Orders API", "DEPLOYMENTS");
 	await focus(page, card);

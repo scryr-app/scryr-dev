@@ -59,7 +59,9 @@ export function CardSlots({
 				return (
 					<group
 						key={type}
-						onPointerOver={() => {
+						onPointerOver={(event) => {
+							// R3F also delivers hover to farther intersections unless the nearest slot stops it.
+							event.stopPropagation();
 							setHoveredSlot(type);
 							previewCardForBlock(blockId, type);
 						}}

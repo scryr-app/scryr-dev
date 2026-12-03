@@ -194,9 +194,9 @@ Every card uses blending occlusion: a depth-tested mask reveals the transformed
 DOM below the transparent scene canvas. This clips cards as they slide out from
 behind blocks, while the foreground pass keeps focused cards above the diagram.
 All masks share a stacking range within an isolated scene stacking context.
-Only focused card content accepts DOM input; unfocused/hidden card content is
-inert so it cannot steal map navigation or slot selection. Use **Enlarge Card**
-to read, select text, scroll, and follow card links.
+Hover over a visible card to follow its links directly. The card under the
+pointer owns the hover preview, so cards behind it stay in their slots.
+Use **Enlarge Card** to read, select text, and scroll through the full card.
 
 Run `mise run verify:cards` for browser checks of card focus, layout reflow,
 comparison, scrolling, and return to the diagram using isolated fixture data.
