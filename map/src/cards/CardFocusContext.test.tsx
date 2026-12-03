@@ -2,6 +2,7 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, expect, it } from "vite-plus/test";
 import { mapSelectionStore } from "@/graphql/sampleStore";
+import { CardType } from "@/graphql/schema.generated";
 import {
 	CardFocusProvider,
 	type FocusCard,
@@ -10,7 +11,7 @@ import {
 } from "./CardFocusContext";
 
 const cards: FocusCard[] = ["API", "Database", "Worker"].map((blockId) => ({
-	id: getFocusCardId(blockId, 0),
+	id: getFocusCardId(blockId, CardType.Info),
 	blockId,
 	label: "Info",
 	color: "#ffffff",

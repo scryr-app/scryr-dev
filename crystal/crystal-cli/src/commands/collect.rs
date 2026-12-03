@@ -1,5 +1,5 @@
 //! Local one-shot and interval collection for manifest-declared integrations.
-use super::observations::{delivery, junit, k6, trivy};
+use super::observations::{delivery, health, junit, k6, secret_presence, trivy};
 use crate::args::CollectArgs;
 use serde::Deserialize;
 use serde_json::Value;
@@ -18,6 +18,10 @@ enum Provider {
     Trivy,
     /// Local k6 JSON performance evidence.
     K6,
+    /// Local JSON with lint, type-check and test statuses.
+    Health,
+    /// Presence of declared secret names in the runner environment.
+    SecretPresence,
 }
 
 /// Local runner settings emitted by the Python SDK.
@@ -32,6 +36,8 @@ struct Collection {
     every_seconds: Option<NonZeroU32>,
     /// Name of the local credential variable.
     token_env: Option<String>,
+    /// Manifest-relative file for a health collection.
+    report_path: Option<String>,
 }
 
 /// A validated integration bound to its source manifest and next run time.
@@ -77,6 +83,7 @@ fn discover<'a>(
                 provider: Provider::GithubDelivery,
                 every_seconds: None,
                 token_env: None,
+                report_path: None,
             });
         }
         for collection in collections {
@@ -84,12 +91,16 @@ fn discover<'a>(
                 return Err(format!("Duplicate integration name: {}", collection.name));
             }
             let section = match collection.provider {
-                Provider::GithubDelivery => "delivery",
-                Provider::Junit => "verification",
-                Provider::Trivy => "security",
-                Provider::K6 => "performance",
+                Provider::GithubDelivery => Some("delivery"),
+                Provider::Junit => Some("verification"),
+                Provider::Trivy => Some("security"),
+                Provider::K6 => Some("performance"),
+                Provider::SecretPresence => Some("secrets"),
+                Provider::Health => None,
             };
-            if manifest[section].is_null() {
+            if let Some(section) = section
+                && manifest[section].is_null()
+            {
                 return Err(format!(
                     "{} requires a {section} declaration",
                     collection.name
@@ -97,7 +108,13 @@ fn discover<'a>(
             }
             if collection.provider != Provider::GithubDelivery && collection.token_env.is_some() {
                 return Err(format!(
-                    "{}: local report collection does not use tokenEnv",
+                    "{}: only GitHub delivery collections use tokenEnv",
+                    collection.name
+                ));
+            }
+            if (collection.provider == Provider::Health) != collection.report_path.is_some() {
+                return Err(format!(
+                    "{}: reportPath is required for health collections and unsupported by other providers",
                     collection.name
                 ));
             }
@@ -134,6 +151,15 @@ pub(super) async fn run(args: CollectArgs) -> Result<(), String> {
     let project = super::workflow::Project::new(args.common.clone())?;
     let envelope: Value = serde_json::from_str(&project.json()?).map_err(|e| e.to_string())?;
     let mut jobs = discover(&envelope["manifests"], args.name.as_deref(), args.watch)?;
+    let checks_secret_presence = jobs
+        .iter()
+        .any(|job| job.collection.provider == Provider::SecretPresence);
+    if checks_secret_presence && args.environment.is_none() {
+        return Err("Secret presence collection requires --environment".into());
+    }
+    if !checks_secret_presence && args.environment.is_some() {
+        return Err("--environment requires a secret presence collection".into());
+    }
     if args.report_url.is_some()
         && !jobs
             .iter()
@@ -172,6 +198,19 @@ pub(super) async fn run(args: CollectArgs) -> Result<(), String> {
                 }
                 Provider::K6 => {
                     k6::run_manifest(&args, &project.file, job.manifest, &job.collection.name).await
+                }
+                Provider::Health => {
+                    health::run_manifest(
+                        &args,
+                        &project.file,
+                        job.manifest,
+                        &job.collection.name,
+                        job.collection.report_path.as_deref(),
+                    )
+                    .await
+                }
+                Provider::SecretPresence => {
+                    secret_presence::run_manifest(&args, job.manifest, &job.collection.name).await
                 }
             };
             if let Err(error) = result {
@@ -230,14 +269,19 @@ mod tests {
             "manifestId": "api", "delivery": {}, "verification": {"reportPath": "results.xml"},
             "security": {"reportPath": "trivy.json"},
             "performance": {"reportPath": "k6.json", "scenario": "Checkout", "environment": "staging"},
+            "secrets": [{"name":"API_TOKEN","environment":"staging"}],
             "collections": [
                 {"name":"api-tests", "provider":"junit", "everySeconds":60},
                 {"name":"api-security", "provider":"trivy"},
-                {"name":"api-performance", "provider":"k6"}
+                {"name":"api-performance", "provider":"k6"},
+                {"name":"api-health", "provider":"health", "reportPath":"health.json"},
+                {"name":"api-secrets", "provider":"secret-presence"}
             ]
         }]);
         let jobs = discover(&manifests, None, false)?;
-        assert_eq!(jobs.len(), 4);
+        assert_eq!(jobs.len(), 6);
+        assert_eq!(discover(&manifests, Some("api-health"), false)?.len(), 1);
+        assert_eq!(discover(&manifests, Some("api-secrets"), false)?.len(), 1);
         assert_eq!(discover(&manifests, Some("api-tests"), true)?.len(), 1);
         assert_eq!(discover(&manifests, Some("api-security"), false)?.len(), 1);
         assert_eq!(

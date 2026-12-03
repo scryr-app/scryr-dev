@@ -7,6 +7,14 @@
 	color: oklch(96.8% 0.007 247.896);
 }
 
+.loading {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	pointer-events: none;
+}
+
 /* Keep the canvas and HTML masks in one stacking context below application controls. */
 .canvas {
 	isolation: isolate;

@@ -30,9 +30,7 @@ function block(name: string, connections: string[] = [], tags: string[] = []): B
 		links: [],
 		rawJsonString: "{}",
 		deliveryAssessments: [],
-		verification: null,
-		security: null,
-		performance: null,
+		cards: [],
 	};
 }
 

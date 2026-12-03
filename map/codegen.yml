@@ -19,7 +19,7 @@ generates:
       - "typescript-operations"
       - "typescript-react-query"
     config:
-      importSchemaTypesFrom: "./schema.generated"
+      importSchemaTypesFrom: "src/graphql/schema.generated.ts"
       namespacedImportName: Schema
       fetcher:
         func: graphqlFetcher

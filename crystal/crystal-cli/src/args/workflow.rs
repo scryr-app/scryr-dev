@@ -110,6 +110,9 @@ pub(crate) struct CollectArgs {
     /// Link to the full report for a named k6 collection.
     #[arg(long, requires = "name", value_parser = parse_collection_report_url)]
     pub report_url: Option<url::Url>,
+    /// Name the declared environment represented by this secret-presence runner.
+    #[arg(long)]
+    pub environment: Option<String>,
     /// Print each upload result as JSON.
     #[arg(long)]
     pub json: bool,

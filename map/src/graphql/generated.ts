@@ -5,7 +5,7 @@ export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' |
 import { graphqlFetcher } from './client';
 export * from './schema.generated';
 
-import type * as Schema from '../../schema';
+import type * as Schema from './schema.generated';
 
 import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
 import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
@@ -25,7 +25,14 @@ export type GetBlocksQueryVariables = Exact<{
 }>;
 
 
-export type GetBlocksQuery = { blocks: Array<{ manifestId: string | null, name: string | null, description: string | null, version: string | null, lineNumber: number | null, consumerType: string | null, icon: string | null, languages: Array<string>, frameworks: Array<string>, deployments: Array<string>, sourceCodeUrl: string | null, connections: Array<string>, docs: Array<string>, owners: string | null, tags: Array<string>, metricTools: Array<string>, cicdTool: string | null, rawJsonString: string, security: { name: string, result: { commitSha: string, observedAt: string, reportUrl: string | null, findings: Array<{ id: string, target: string, packageName: string, installedVersion: string, fixedVersion: string | null, severity: Schema.SecuritySeverity }> } | null } | null, performance: { name: string, scenario: string, environment: string, result: { commitSha: string, observedAt: string, reportUrl: string | null, requestsPerSecond: number, p95Ms: number, p95LimitMs: number, errorRate: number, errorRateLimit: number } | null } | null, verification: { name: string, connection: string | null, result: { passing: number, failing: number, errors: number, skipped: number, commitSha: string | null, observedAt: string, reportUrl: string | null } | null } | null, delivery: { kind: Schema.DeliveryProvider, tasks: { collect: { limit: number, verifyAttestations: boolean }, verify: { limit: number, verifyAttestations: boolean } }, repository: { host: string, owner: string, name: string }, builds: { workflow: string, artifactNames: Array<string> }, releases: { includeDrafts: boolean, includePrereleases: boolean }, environments: Array<{ name: string, deployments: { environment: string, task: string }, runtime: { workflow: string, artifactName: string, schema: string, maxAgeSeconds: number } | null, compatibility: { workflow: string, artifactName: string, schema: string, maxAgeSeconds: number } | null, rollback: { requireArtifactAvailable: boolean, requireVerifiedProvenance: boolean, requireCompatibilityEvidence: boolean } }> } | null, deliverySnapshot: { host: string, repository: string, observedAt: string, sources: Array<{ category: Schema.DeliverySourceCategory, environment: string | null, state: Schema.DeliveryEvidenceState, message: string | null }>, builds: Array<{ id: string, attempt: number, workflow: string, name: string, commitSha: string, status: Schema.DeliveryRunStatus, conclusion: Schema.DeliveryConclusion | null, createdAt: string, updatedAt: string, url: string, jobs: Array<{ id: string, name: string, status: Schema.DeliveryRunStatus, conclusion: Schema.DeliveryConclusion | null, url: string }> }>, artifacts: Array<{ id: string, kind: Schema.DeliveryArtifactKind, name: string, digest: string | null, runId: string | null, releaseId: string | null, expired: boolean, url: string | null, provenance: Schema.DeliveryVerification }>, releases: Array<{ id: string, tag: string, name: string | null, publishedAt: string | null, draft: boolean, prerelease: boolean, url: string, assetIds: Array<string> }>, deployments: Array<{ id: string, environment: string, commitSha: string, status: Schema.DeliveryDeploymentStatus, createdAt: string, updatedAt: string, url: string | null, statuses: Array<{ status: Schema.DeliveryDeploymentStatus, createdAt: string, url: string | null }> }>, links: Array<{ schema: string, manifestId: string, environment: string, deploymentId: string, buildRunId: string, buildAttempt: number, sourceRevision: string, artifactDigest: string, releaseId: string | null, configurationRevision: string }>, runtime: Array<{ schema: string, manifestId: string, environment: string, deploymentId: string, configurationRevision: string, schemaRevision: string, observedAt: string, workloads: Array<{ name: string, artifactDigest: string, replicas: number, readyReplicas: number }> }>, compatibility: Array<{ schema: string, manifestId: string, environment: string, candidateDigest: string, currentSchemaRevision: string, currentConfigurationRevision: string, candidateConfigurationRevision: string | null, suiteRevision: string, observedAt: string, checks: Array<{ name: string, outcome: Schema.DeliveryCheckOutcome, message: string | null }> }> } | null, deliveryAssessments: Array<{ environment: string, runtimeState: Schema.DeliveryEvidenceState, runningMatchesDeployment: boolean | null, candidateDeploymentId: string | null, candidateDigest: string | null, eligibility: Schema.DeliveryEligibility, checks: Array<{ name: string, outcome: Schema.DeliveryCheckOutcome, message: string | null }> }>, links: Array<{ siteName: string | null, httpUrl: string | null }> }> };
+export type GetBlocksQuery = { blocks: Array<{ manifestId: string | null, name: string | null, description: string | null, version: string | null, lineNumber: number | null, consumerType: string | null, icon: string | null, languages: Array<string>, frameworks: Array<string>, deployments: Array<string>, sourceCodeUrl: string | null, connections: Array<string>, docs: Array<string>, owners: string | null, tags: Array<string>, metricTools: Array<string>, cicdTool: string | null, rawJsonString: string, cards: Array<
+      | { __typename: 'ArtifactsCard', type: Schema.CardType }
+      | { __typename: 'DeploymentsCard', type: Schema.CardType }
+      | { __typename: 'HealthCard', type: Schema.CardType, verification: { name: string, connection: string | null, result: { passing: number, failing: number, errors: number, skipped: number, commitSha: string | null, observedAt: string, reportUrl: string | null } | null } | null, performance: { name: string, scenario: string, environment: string, result: { commitSha: string, observedAt: string, reportUrl: string | null, requestsPerSecond: number, p95Ms: number, p95LimitMs: number, errorRate: number, errorRateLimit: number } | null } | null, checks: Array<{ name: string, commitSha: string, observedAt: string, checks: Array<{ name: string, category: Schema.HealthCategory, status: Schema.HealthCheckStatus }> }> }
+      | { __typename: 'InfoCard', type: Schema.CardType }
+      | { __typename: 'SecretsCard', type: Schema.CardType, requirements: Array<{ name: string, environment: string, status: Schema.SecretStatus, observedAt: string | null }> }
+      | { __typename: 'VulnerabilitiesCard', type: Schema.CardType, security: { name: string, result: { commitSha: string, observedAt: string, reportUrl: string | null, target: string | null, imageDigest: string | null, findings: Array<{ id: string, target: string, packageName: string, installedVersion: string, fixedVersion: string | null, severity: Schema.SecuritySeverity }> } | null } | null }
+    >, delivery: { kind: Schema.DeliveryProvider, tasks: { collect: { limit: number, verifyAttestations: boolean }, verify: { limit: number, verifyAttestations: boolean } }, repository: { host: string, owner: string, name: string }, builds: { workflow: string, artifactNames: Array<string> }, releases: { includeDrafts: boolean, includePrereleases: boolean }, environments: Array<{ name: string, deployments: { environment: string, task: string }, runtime: { workflow: string, artifactName: string, schema: string, maxAgeSeconds: number } | null, compatibility: { workflow: string, artifactName: string, schema: string, maxAgeSeconds: number } | null, rollback: { requireArtifactAvailable: boolean, requireVerifiedProvenance: boolean, requireCompatibilityEvidence: boolean } }> } | null, deliverySnapshot: { host: string, repository: string, observedAt: string, sources: Array<{ category: Schema.DeliverySourceCategory, environment: string | null, state: Schema.DeliveryEvidenceState, message: string | null }>, builds: Array<{ id: string, attempt: number, workflow: string, name: string, commitSha: string, status: Schema.DeliveryRunStatus, conclusion: Schema.DeliveryConclusion | null, createdAt: string, updatedAt: string, url: string, jobs: Array<{ id: string, name: string, status: Schema.DeliveryRunStatus, conclusion: Schema.DeliveryConclusion | null, url: string }> }>, artifacts: Array<{ id: string, kind: Schema.DeliveryArtifactKind, name: string, archive: boolean, digest: string | null, runId: string | null, releaseId: string | null, expired: boolean, url: string | null, provenance: Schema.DeliveryVerification }>, releases: Array<{ id: string, tag: string, name: string | null, publishedAt: string | null, draft: boolean, prerelease: boolean, url: string, assetIds: Array<string> }>, deployments: Array<{ id: string, environment: string, commitSha: string, status: Schema.DeliveryDeploymentStatus, createdAt: string, updatedAt: string, url: string | null, statuses: Array<{ status: Schema.DeliveryDeploymentStatus, createdAt: string, url: string | null }> }>, links: Array<{ schema: string, manifestId: string, environment: string, deploymentId: string, buildRunId: string, buildAttempt: number, sourceRevision: string, artifactDigest: string, releaseId: string | null, configurationRevision: string }>, runtime: Array<{ schema: string, manifestId: string, environment: string, deploymentId: string, configurationRevision: string, schemaRevision: string, observedAt: string, workloads: Array<{ name: string, artifactDigest: string, replicas: number, readyReplicas: number }> }>, compatibility: Array<{ schema: string, manifestId: string, environment: string, candidateDigest: string, currentSchemaRevision: string, currentConfigurationRevision: string, candidateConfigurationRevision: string | null, suiteRevision: string, observedAt: string, checks: Array<{ name: string, outcome: Schema.DeliveryCheckOutcome, message: string | null }> }> } | null, deliveryAssessments: Array<{ environment: string, runtimeState: Schema.DeliveryEvidenceState, runningMatchesDeployment: boolean | null, candidateDeploymentId: string | null, candidateDigest: string | null, eligibility: Schema.DeliveryEligibility, checks: Array<{ name: string, outcome: Schema.DeliveryCheckOutcome, message: string | null }> }>, links: Array<{ siteName: string | null, httpUrl: string | null }> }> };
 
 
 export class TypedDocumentString<TResult, TVariables>
@@ -118,48 +125,87 @@ export const GetBlocksDocument = new TypedDocumentString(`
     query GetBlocks($scryIdentifier: String, $sample: String) {
   blocks(scryIdentifier: $scryIdentifier, sample: $sample) {
     manifestId
-    security {
-      name
-      result {
-        commitSha
-        observedAt
-        reportUrl
-        findings {
-          id
-          target
-          packageName
-          installedVersion
-          fixedVersion
-          severity
+    cards {
+      __typename
+      ... on InfoCard {
+        type
+      }
+      ... on HealthCard {
+        type
+        verification {
+          name
+          connection
+          result {
+            passing
+            failing
+            errors
+            skipped
+            commitSha
+            observedAt
+            reportUrl
+          }
+        }
+        performance {
+          name
+          scenario
+          environment
+          result {
+            commitSha
+            observedAt
+            reportUrl
+            requestsPerSecond
+            p95Ms
+            p95LimitMs
+            errorRate
+            errorRateLimit
+          }
+        }
+        checks {
+          name
+          commitSha
+          observedAt
+          checks {
+            name
+            category
+            status
+          }
         }
       }
-    }
-    performance {
-      name
-      scenario
-      environment
-      result {
-        commitSha
-        observedAt
-        reportUrl
-        requestsPerSecond
-        p95Ms
-        p95LimitMs
-        errorRate
-        errorRateLimit
+      ... on VulnerabilitiesCard {
+        type
+        security {
+          name
+          result {
+            commitSha
+            observedAt
+            reportUrl
+            target
+            imageDigest
+            findings {
+              id
+              target
+              packageName
+              installedVersion
+              fixedVersion
+              severity
+            }
+          }
+        }
       }
-    }
-    verification {
-      name
-      connection
-      result {
-        passing
-        failing
-        errors
-        skipped
-        commitSha
-        observedAt
-        reportUrl
+      ... on SecretsCard {
+        type
+        requirements {
+          name
+          environment
+          status
+          observedAt
+        }
+      }
+      ... on ArtifactsCard {
+        type
+      }
+      ... on DeploymentsCard {
+        type
       }
     }
     delivery {
@@ -245,6 +291,7 @@ export const GetBlocksDocument = new TypedDocumentString(`
         id
         kind
         name
+        archive
         digest
         runId
         releaseId

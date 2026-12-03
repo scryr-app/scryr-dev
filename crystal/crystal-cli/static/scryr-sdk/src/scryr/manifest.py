@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Mapping, Sequence
-from enum import Enum
+from enum import Enum, StrEnum
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, Never, override
 
 from pydantic import (
@@ -19,6 +20,7 @@ from pydantic import (
 from .delivery import GitHubDelivery
 from .metrics_source import PostHogSource  # noqa: TC001
 from .performance import K6Performance
+from .report_path import validate_report_path
 from .security import TrivySecurity
 from .types import (
     CalendarVersion,
@@ -88,11 +90,33 @@ class _Section(BaseModel):
     )
 
 
+class CardType(StrEnum):
+    """Select the kind of content shown on a map block."""
+
+    INFO = "info"
+    HEALTH = "health"
+    VULNERABILITIES = "vulnerabilities"
+    SECRETS = "secrets"
+    ARTIFACTS = "artifacts"
+    DEPLOYMENTS = "deployments"
+
+
+class SecretRequirement(_Section):
+    """Declare the name and environment of a required secret."""
+
+    model_config = ConfigDict(hide_input_in_errors=True)
+
+    name: str = Field(min_length=1, max_length=256, pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")
+    environment: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+
+
 class Collection(_Section):
     """Configure a named local collector and its optional watch interval."""
 
     name: str = Field(min_length=1, max_length=256, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$")
-    provider: Literal["github-delivery", "junit", "k6", "trivy"] = "github-delivery"
+    provider: Literal["github-delivery", "health", "junit", "k6", "secret-presence", "trivy"] = (
+        "github-delivery"
+    )
     every_seconds: int | None = Field(
         default=None, ge=1, le=31536000, strict=True, alias="everySeconds"
     )
@@ -100,16 +124,28 @@ class Collection(_Section):
         default=None, max_length=256, pattern=r"^[A-Za-z_][A-Za-z0-9_]*$", alias="tokenEnv"
     )
 
+    report_path: str | None = Field(
+        default=None,
+        alias="reportPath",
+        exclude_if=lambda value: value is None,
+        description="Path to the health report, relative to the manifest entrypoint",
+    )
+
+    @field_validator("report_path")
+    @classmethod
+    def _validate_report_path(cls, value: str | None) -> str | None:
+        return None if value is None else validate_report_path(value)
+
     @model_validator(mode="after")
-    def _validate_credentials(self) -> Collection:
-        if self.provider == "junit" and self.token_env is not None:
-            msg = "JUnit collection does not accept token_env"
+    def _validate_provider_settings(self) -> Collection:
+        if self.provider != "github-delivery" and self.token_env is not None:
+            msg = f"{self.provider} collection does not accept token_env"
             raise ValueError(msg)
-        if self.provider == "k6" and self.token_env is not None:
-            msg = "k6 collection does not accept token_env"
+        if self.provider == "health" and self.report_path is None:
+            msg = "health collection requires report_path"
             raise ValueError(msg)
-        if self.provider == "trivy" and self.token_env is not None:
-            msg = "Trivy collection does not accept token_env"
+        if self.provider != "health" and self.report_path is not None:
+            msg = f"{self.provider} collection does not accept report_path"
             raise ValueError(msg)
         return self
 
@@ -455,6 +491,13 @@ class Manifest(BaseModel):
 
     # Manifest sections. Names intentionally match the map surface, but remain
     # domain-level Manifest section models rather than UI component references.
+    card_types: list[CardType] | None = Field(
+        default=None,
+        serialization_alias="cardTypes",
+        validation_alias=AliasChoices("card_types", "cardTypes"),
+        exclude_if=lambda value: value is None,
+        description="Select visible cards. Omit to infer the cards from existing configuration.",
+    )
     info: Info = Field(default_factory=Info)
     analytics: PostHogSource | None = Field(default=None)
     delivery: GitHubDelivery | None = Field(default=None)
@@ -463,6 +506,9 @@ class Manifest(BaseModel):
     )
     performance: K6Performance | None = Field(default=None, exclude_if=lambda value: value is None)
     security: TrivySecurity | None = Field(default=None, exclude_if=lambda value: value is None)
+    secrets: list[SecretRequirement] = Field(
+        default_factory=list, exclude_if=lambda value: not value
+    )
     collections: list[Collection] = Field(default_factory=list, exclude_if=lambda value: not value)
     other_diagram: OtherDiagram | None = Field(
         default=None,
@@ -480,12 +526,14 @@ class Manifest(BaseModel):
         tags: list[Label | str] | None = None,
         connections: list[Manifest] | None = None,
         forges: list[Label | str] | None = None,
+        card_types: list[CardType] | None = None,
         info: Info | None = None,
         analytics: PostHogSource | None = None,
         delivery: GitHubDelivery | None = None,
         verification: JUnitVerification | None = None,
         performance: K6Performance | None = None,
         security: TrivySecurity | None = None,
+        secrets: list[SecretRequirement] | None = None,
         collections: list[Collection] | None = None,
         other_diagram: OtherDiagram | None = None,
         description: Markdown | str | None = None,
@@ -511,11 +559,13 @@ class Manifest(BaseModel):
             "tags": tags,
             "connections": connections,
             "forges": forges,
+            "card_types": card_types,
             "analytics": analytics,
             "delivery": delivery,
             "verification": verification,
             "performance": performance,
             "security": security,
+            "secrets": secrets,
             "collections": collections,
             "other_diagram": other_diagram,
         }
@@ -548,6 +598,39 @@ class Manifest(BaseModel):
             data["info"] = info
 
         super().__init__(**data)
+
+    @model_validator(mode="after")
+    def _validate_card_declarations(self) -> Manifest:
+        if self.card_types is not None and len(set(self.card_types)) != len(self.card_types):
+            msg = "Card types must be unique within a manifest"
+            raise ValueError(msg)
+        return self
+
+    @model_validator(mode="after")
+    def _validate_health_and_secrets(self) -> Manifest:
+        if self.manifest_id is None and (
+            self.secrets or any(entry.provider == "health" for entry in self.collections)
+        ):
+            msg = "Health collections and secret requirements require a stable manifest_id"
+            raise ValueError(msg)
+        if len({(entry.name, entry.environment) for entry in self.secrets}) != len(self.secrets):
+            msg = "Secret names must be unique within an environment"
+            raise ValueError(msg)
+        max_secrets_per_environment = 256
+        if any(
+            count > max_secrets_per_environment
+            for count in Counter(entry.environment for entry in self.secrets).values()
+        ):
+            msg = f"An environment can declare at most {max_secrets_per_environment} secret names"
+            raise ValueError(msg)
+        secret_collections = sum(entry.provider == "secret-presence" for entry in self.collections)
+        if secret_collections > 1:
+            msg = "A manifest can declare at most one secret-presence collection"
+            raise ValueError(msg)
+        if secret_collections and not self.secrets:
+            msg = "secret-presence collection requires secret declarations"
+            raise ValueError(msg)
+        return self
 
     @model_validator(mode="after")
     def _validate_integrations(self) -> Manifest:

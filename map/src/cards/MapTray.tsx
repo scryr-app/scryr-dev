@@ -8,36 +8,23 @@ import {
 	ChevronLeft,
 	ChevronRight,
 	ChevronUp,
-	ClipboardCheck,
-	Gauge,
-	Info,
-	Layers,
 	Map as MapIcon,
 	Maximize2,
 	Minus,
 	Palette,
 	PencilLine,
 	Plus,
-	Package,
-	Shield,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cameraStore } from "@/camera";
 import { Button } from "@/components/button";
 import { ThemeOptions } from "@/theme/ThemeSwitcher";
 import { cn } from "@/utils";
+import type { CardType } from "@/graphql/schema.generated";
+import { cardTypes } from "./cardTypes";
 import { useCardFocus } from "./CardFocusContext";
 import styles from "./MapTray.module.css";
 import { useMapTray } from "./MapTrayContext";
-
-const CARD_TYPES = [
-	{ index: 0, icon: Info, label: "Info" },
-	{ index: 1, icon: Layers, label: "Diagrams" },
-	{ index: 2, icon: Package, label: "Builds" },
-	{ index: 3, icon: ClipboardCheck, label: "Verification" },
-	{ index: 4, icon: Shield, label: "Security" },
-	{ index: 5, icon: Gauge, label: "Performance" },
-] as const;
 
 /**
  * Floating pill toolbar at the bottom of the screen.
@@ -78,7 +65,7 @@ interface MapTrayProps {
 }
 
 export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
-	const { activeCardIndex, toggleCard } = useMapTray();
+	const { activeCardType, toggleCard } = useMapTray();
 	const { isSelecting, toggleSelection } = useCardFocus();
 	const [themeOpen, setThemeOpen] = useState(false);
 	const [viewMenuOpen, setViewMenuOpen] = useState(false);
@@ -87,8 +74,8 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 		setViewMode(null);
 		action();
 	};
-	const [hoveredIndex, setHoveredIndex] = useState<
-		| number
+	const [hoveredControl, setHoveredControl] = useState<
+		| CardType
 		| "enlarge"
 		| "editor"
 		| "theme"
@@ -169,24 +156,24 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 
 				{/* Rotate section — 4-quadrant circle */}
 				<div className={styles.control}>
-					{(hoveredIndex === "rotate-up" ||
-						hoveredIndex === "rotate-down" ||
-						hoveredIndex === "rotate-left" ||
-						hoveredIndex === "rotate-right") && (
+					{(hoveredControl === "rotate-up" ||
+						hoveredControl === "rotate-down" ||
+						hoveredControl === "rotate-left" ||
+						hoveredControl === "rotate-right") && (
 						<div className={styles.tooltip}>
-							{hoveredIndex === "rotate-up"
+							{hoveredControl === "rotate-up"
 								? "Rotate Up"
-								: hoveredIndex === "rotate-down"
+								: hoveredControl === "rotate-down"
 									? "Rotate Down"
-									: hoveredIndex === "rotate-left"
+									: hoveredControl === "rotate-left"
 										? "Rotate Left"
 										: "Rotate Right"}
 							<span className={styles.shortcut}>
-								{hoveredIndex === "rotate-up"
+								{hoveredControl === "rotate-up"
 									? "W"
-									: hoveredIndex === "rotate-down"
+									: hoveredControl === "rotate-down"
 										? "S"
-										: hoveredIndex === "rotate-left"
+										: hoveredControl === "rotate-left"
 											? "A"
 											: "D"}
 							</span>
@@ -198,10 +185,10 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 							className={styles.upButton}
 							{...holdAction(
 								() => cameraAction(() => cameraStore.rotateUp()),
-								() => setHoveredIndex(null),
+								() => setHoveredControl(null),
 							)}
-							onMouseEnter={() => setHoveredIndex("rotate-up")}
-							onMouseLeave={() => setHoveredIndex(null)}
+							onMouseEnter={() => setHoveredControl("rotate-up")}
+							onMouseLeave={() => setHoveredControl(null)}
 							aria-label="Rotate Up"
 						>
 							<ChevronUp size={10} />
@@ -211,10 +198,10 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 							className={styles.downButton}
 							{...holdAction(
 								() => cameraAction(() => cameraStore.rotateDown()),
-								() => setHoveredIndex(null),
+								() => setHoveredControl(null),
 							)}
-							onMouseEnter={() => setHoveredIndex("rotate-down")}
-							onMouseLeave={() => setHoveredIndex(null)}
+							onMouseEnter={() => setHoveredControl("rotate-down")}
+							onMouseLeave={() => setHoveredControl(null)}
 							aria-label="Rotate Down"
 						>
 							<ChevronDown size={10} />
@@ -224,10 +211,10 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 							className={styles.leftButton}
 							{...holdAction(
 								() => cameraAction(() => cameraStore.rotateLeft()),
-								() => setHoveredIndex(null),
+								() => setHoveredControl(null),
 							)}
-							onMouseEnter={() => setHoveredIndex("rotate-left")}
-							onMouseLeave={() => setHoveredIndex(null)}
+							onMouseEnter={() => setHoveredControl("rotate-left")}
+							onMouseLeave={() => setHoveredControl(null)}
 							aria-label="Rotate Left"
 						>
 							<ChevronLeft size={10} />
@@ -237,10 +224,10 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 							className={styles.rightButton}
 							{...holdAction(
 								() => cameraAction(() => cameraStore.rotateRight()),
-								() => setHoveredIndex(null),
+								() => setHoveredControl(null),
 							)}
-							onMouseEnter={() => setHoveredIndex("rotate-right")}
-							onMouseLeave={() => setHoveredIndex(null)}
+							onMouseEnter={() => setHoveredControl("rotate-right")}
+							onMouseLeave={() => setHoveredControl(null)}
 							aria-label="Rotate Right"
 						>
 							<ChevronRight size={10} />
@@ -250,10 +237,10 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 
 				{/* Zoom section — top/bottom half split */}
 				<div className={styles.control}>
-					{(hoveredIndex === "zoom-in" || hoveredIndex === "zoom-out") && (
+					{(hoveredControl === "zoom-in" || hoveredControl === "zoom-out") && (
 						<div className={styles.tooltip}>
-							{hoveredIndex === "zoom-in" ? "Zoom In" : "Zoom Out"}
-							<span className={styles.shortcut}>{hoveredIndex === "zoom-in" ? "E" : "Q"}</span>
+							{hoveredControl === "zoom-in" ? "Zoom In" : "Zoom Out"}
+							<span className={styles.shortcut}>{hoveredControl === "zoom-in" ? "E" : "Q"}</span>
 						</div>
 					)}
 					<div className={styles.zoomControl}>
@@ -262,10 +249,10 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 							className={styles.zoomInButton}
 							{...holdAction(
 								() => cameraAction(() => cameraStore.zoomIn()),
-								() => setHoveredIndex(null),
+								() => setHoveredControl(null),
 							)}
-							onMouseEnter={() => setHoveredIndex("zoom-in")}
-							onMouseLeave={() => setHoveredIndex(null)}
+							onMouseEnter={() => setHoveredControl("zoom-in")}
+							onMouseLeave={() => setHoveredControl(null)}
 							aria-label="Zoom In"
 						>
 							<Plus size={11} />
@@ -275,10 +262,10 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 							className={styles.zoomOutButton}
 							{...holdAction(
 								() => cameraAction(() => cameraStore.zoomOut()),
-								() => setHoveredIndex(null),
+								() => setHoveredControl(null),
 							)}
-							onMouseEnter={() => setHoveredIndex("zoom-out")}
-							onMouseLeave={() => setHoveredIndex(null)}
+							onMouseEnter={() => setHoveredControl("zoom-out")}
+							onMouseLeave={() => setHoveredControl(null)}
 							aria-label="Zoom Out"
 						>
 							<Minus size={11} />
@@ -288,25 +275,25 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 
 				{/* Pan section — 4-quadrant circle */}
 				<div className={styles.control}>
-					{(hoveredIndex === "pan-up" ||
-						hoveredIndex === "pan-down" ||
-						hoveredIndex === "pan-left" ||
-						hoveredIndex === "pan-right") && (
+					{(hoveredControl === "pan-up" ||
+						hoveredControl === "pan-down" ||
+						hoveredControl === "pan-left" ||
+						hoveredControl === "pan-right") && (
 						<div className={styles.tooltip}>
-							{hoveredIndex === "pan-up"
+							{hoveredControl === "pan-up"
 								? "Pan Up"
-								: hoveredIndex === "pan-down"
+								: hoveredControl === "pan-down"
 									? "Pan Down"
-									: hoveredIndex === "pan-left"
+									: hoveredControl === "pan-left"
 										? "Pan Left"
 										: "Pan Right"}
 							<span className={styles.panShortcut}>
 								<span className={styles.shiftKey}>⇧</span>
-								{hoveredIndex === "pan-up"
+								{hoveredControl === "pan-up"
 									? "W"
-									: hoveredIndex === "pan-down"
+									: hoveredControl === "pan-down"
 										? "S"
-										: hoveredIndex === "pan-left"
+										: hoveredControl === "pan-left"
 											? "A"
 											: "D"}
 							</span>
@@ -318,10 +305,10 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 							className={styles.upButton}
 							{...holdAction(
 								() => cameraAction(() => cameraStore.panUp()),
-								() => setHoveredIndex(null),
+								() => setHoveredControl(null),
 							)}
-							onMouseEnter={() => setHoveredIndex("pan-up")}
-							onMouseLeave={() => setHoveredIndex(null)}
+							onMouseEnter={() => setHoveredControl("pan-up")}
+							onMouseLeave={() => setHoveredControl(null)}
 							aria-label="Pan Up"
 						>
 							<ArrowUp size={10} />
@@ -331,10 +318,10 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 							className={styles.downButton}
 							{...holdAction(
 								() => cameraAction(() => cameraStore.panDown()),
-								() => setHoveredIndex(null),
+								() => setHoveredControl(null),
 							)}
-							onMouseEnter={() => setHoveredIndex("pan-down")}
-							onMouseLeave={() => setHoveredIndex(null)}
+							onMouseEnter={() => setHoveredControl("pan-down")}
+							onMouseLeave={() => setHoveredControl(null)}
 							aria-label="Pan Down"
 						>
 							<ArrowDown size={10} />
@@ -344,10 +331,10 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 							className={styles.leftButton}
 							{...holdAction(
 								() => cameraAction(() => cameraStore.panLeft()),
-								() => setHoveredIndex(null),
+								() => setHoveredControl(null),
 							)}
-							onMouseEnter={() => setHoveredIndex("pan-left")}
-							onMouseLeave={() => setHoveredIndex(null)}
+							onMouseEnter={() => setHoveredControl("pan-left")}
+							onMouseLeave={() => setHoveredControl(null)}
 							aria-label="Pan Left"
 						>
 							<ArrowLeft size={10} />
@@ -357,10 +344,10 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 							className={styles.rightButton}
 							{...holdAction(
 								() => cameraAction(() => cameraStore.panRight()),
-								() => setHoveredIndex(null),
+								() => setHoveredControl(null),
 							)}
-							onMouseEnter={() => setHoveredIndex("pan-right")}
-							onMouseLeave={() => setHoveredIndex(null)}
+							onMouseEnter={() => setHoveredControl("pan-right")}
+							onMouseLeave={() => setHoveredControl(null)}
 							aria-label="Pan Right"
 						>
 							<ArrowRight size={10} />
@@ -371,76 +358,34 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 				{/* Vertical divider */}
 				<div className={styles.divider} />
 
-				{/* Info button — middle section */}
-				{(() => {
-					const { icon: Icon, label, index } = CARD_TYPES[0];
+				{(Object.keys(cardTypes) as CardType[]).map((type) => {
+					const { icon: Icon, label } = cardTypes[type];
 					return (
-						<div className={styles.control}>
-							{hoveredIndex === index && <div className={styles.tooltip}>{label}</div>}
+						<div key={type} className={styles.control}>
+							{hoveredControl === type && <div className={styles.tooltip}>{label}</div>}
 							<Button
 								type="button"
 								variant="ghost"
 								size="icon"
-								className={cn(styles.trayButton, activeCardIndex === index && styles.selectedCard)}
+								className={cn(styles.trayButton, activeCardType === type && styles.selectedCard)}
 								aria-label={label}
-								aria-pressed={activeCardIndex === index}
-								onClick={() => toggleCard(index)}
-								onMouseEnter={() => setHoveredIndex(index)}
-								onMouseLeave={() => setHoveredIndex(null)}
+								aria-pressed={activeCardType === type}
+								onClick={() => toggleCard(type)}
+								onMouseEnter={() => setHoveredControl(type)}
+								onMouseLeave={() => setHoveredControl(null)}
 							>
 								<Icon size={18} />
 							</Button>
 						</div>
 					);
-				})()}
+				})}
 
-				{/* Remaining card type buttons before the diagrams shortcut */}
-				{CARD_TYPES.slice(2).map(({ index, icon: Icon, label }) => (
-					<div key={index} className={styles.control}>
-						{hoveredIndex === index && <div className={styles.tooltip}>{label}</div>}
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon"
-							className={cn(styles.trayButton, activeCardIndex === index && styles.selectedCard)}
-							aria-label={label}
-							aria-pressed={activeCardIndex === index}
-							onClick={() => toggleCard(index)}
-							onMouseEnter={() => setHoveredIndex(index)}
-							onMouseLeave={() => setHoveredIndex(null)}
-						>
-							<Icon size={18} />
-						</Button>
-					</div>
-				))}
-
-				{(() => {
-					const { icon: Icon, label, index } = CARD_TYPES[1];
-					return (
-						<div className={styles.control}>
-							{hoveredIndex === index && <div className={styles.tooltip}>{label}</div>}
-							<Button
-								type="button"
-								variant="ghost"
-								size="icon"
-								className={cn(styles.trayButton, activeCardIndex === index && styles.selectedCard)}
-								aria-label={label}
-								aria-pressed={activeCardIndex === index}
-								onClick={() => toggleCard(index)}
-								onMouseEnter={() => setHoveredIndex(index)}
-								onMouseLeave={() => setHoveredIndex(null)}
-							>
-								<Icon size={18} />
-							</Button>
-						</div>
-					);
-				})()}
-				{/* Divider between card diagrams and the editor */}
+				{/* Divider between card selection and the editor */}
 				<div className={styles.divider} />
 
 				{/* Theme section */}
 				<div className={styles.control}>
-					{hoveredIndex === "editor" && (
+					{hoveredControl === "editor" && (
 						<div className={styles.tooltip}>{isPyodideOpen ? "Hide Editor" : "Show Editor"}</div>
 					)}
 					<Button
@@ -449,8 +394,8 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 						size="icon"
 						className={cn(styles.trayButton, isPyodideOpen && styles.selected)}
 						onClick={onTogglePyodide}
-						onMouseEnter={() => setHoveredIndex("editor")}
-						onMouseLeave={() => setHoveredIndex(null)}
+						onMouseEnter={() => setHoveredControl("editor")}
+						onMouseLeave={() => setHoveredControl(null)}
 						aria-label={isPyodideOpen ? "Hide editor" : "Show editor"}
 					>
 						<PencilLine size={18} />
@@ -458,7 +403,7 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 				</div>
 
 				<div className={styles.control}>
-					{hoveredIndex === "theme" && <div className={styles.tooltip}>Style</div>}
+					{hoveredControl === "theme" && <div className={styles.tooltip}>Style</div>}
 					<Button
 						type="button"
 						variant="ghost"
@@ -467,15 +412,15 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 						aria-label="Choose diagram theme"
 						aria-expanded={themeOpen}
 						onClick={() => setThemeOpen((o) => !o)}
-						onMouseEnter={() => setHoveredIndex("theme")}
-						onMouseLeave={() => setHoveredIndex(null)}
+						onMouseEnter={() => setHoveredControl("theme")}
+						onMouseLeave={() => setHoveredControl(null)}
 					>
 						<Palette size={18} />
 					</Button>
 				</div>
 
 				<div className={styles.control}>
-					{(hoveredIndex === "enlarge" || isSelecting) && (
+					{(hoveredControl === "enlarge" || isSelecting) && (
 						<div className={styles.tooltip} role={isSelecting ? "status" : "tooltip"}>
 							{isSelecting ? "Select a card to enlarge · Esc to cancel" : "Enlarge Card"}
 						</div>
@@ -488,10 +433,10 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 						aria-label="Enlarge Card"
 						aria-pressed={isSelecting}
 						onClick={toggleSelection}
-						onMouseEnter={() => setHoveredIndex("enlarge")}
-						onMouseLeave={() => setHoveredIndex(null)}
-						onFocus={() => setHoveredIndex("enlarge")}
-						onBlur={() => setHoveredIndex(null)}
+						onMouseEnter={() => setHoveredControl("enlarge")}
+						onMouseLeave={() => setHoveredControl(null)}
+						onFocus={() => setHoveredControl("enlarge")}
+						onBlur={() => setHoveredControl(null)}
 					>
 						<Maximize2 size={18} />
 					</Button>

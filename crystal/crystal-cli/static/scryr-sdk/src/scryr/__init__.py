@@ -58,6 +58,7 @@ from .types import (
 )
 from .verification import JUnitVerification
 
+CardType = _manifest.CardType
 Collection = _manifest.Collection
 Diagram = _manifest.Diagram
 Forge = _manifest.Forge
@@ -72,6 +73,7 @@ Link = _manifest.Link
 Manifest = _manifest.Manifest
 ManifestQuery = _manifest.ManifestQuery
 OtherDiagram = _manifest.OtherDiagram
+SecretRequirement = _manifest.SecretRequirement
 
 __all__ = [
     "ActionStatusEvent",
@@ -80,6 +82,7 @@ __all__ = [
     "AuthType",
     "CICDToolType",
     "CalendarVersion",
+    "CardType",
     "Classification",
     "Collection",
     "CredentialRef",
@@ -125,6 +128,7 @@ __all__ = [
     "ProgrammingLanguage",
     "RollbackPolicy",
     "ScryrClient",
+    "SecretRequirement",
     "SemVer",
     "TracingType",
     "TrivySecurity",

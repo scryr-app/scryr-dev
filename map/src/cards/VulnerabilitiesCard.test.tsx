@@ -2,7 +2,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vite-plus/test";
 import { SecuritySeverity } from "@/graphql/schema.generated";
-import { SecurityCard } from "./SecurityCard";
+import { VulnerabilitiesCard } from "./VulnerabilitiesCard";
 
 afterEach(cleanup);
 
@@ -10,6 +10,8 @@ const observation = {
 	commitSha: "a".repeat(40),
 	observedAt: "2026-11-29T15:00:00Z",
 	reportUrl: "https://example.test/runs/123",
+	target: "example/service:v1",
+	imageDigest: `sha256:${"a".repeat(64)}`,
 	findings: [
 		{
 			id: "CVE-2026-1000",
@@ -32,21 +34,26 @@ const observation = {
 
 it("distinguishes a missing report from a scan without findings", () => {
 	const { rerender } = render(
-		<SecurityCard security={{ name: "dependency-scan", result: null }} />,
+		<VulnerabilitiesCard security={{ name: "dependency-scan", result: null }} />,
 	);
 	expect(screen.getByRole("status").textContent).toBe("No scan collected");
 	rerender(
-		<SecurityCard
+		<VulnerabilitiesCard
 			security={{ name: "dependency-scan", result: { ...observation, findings: [] } }}
 			diagramCommitSha={observation.commitSha}
 		/>,
 	);
 	expect(screen.getByRole("status").textContent).toBe("No vulnerabilities reported");
+	expect(screen.getByText(observation.target)).toBeDefined();
+	expect(screen.getByText(observation.imageDigest)).toBeDefined();
 });
 
 it("shows the scanned revision and prioritizes higher severity findings", () => {
 	render(
-		<SecurityCard security={{ name: "dependency-scan", result: observation }} owner="Scryr" />,
+		<VulnerabilitiesCard
+			security={{ name: "dependency-scan", result: observation }}
+			owner="Scryr"
+		/>,
 	);
 	expect(screen.getByRole("status").textContent).toBe("Vulnerabilities reported");
 	expect(screen.getByText(observation.commitSha)).toBeDefined();
@@ -62,7 +69,7 @@ it("shows the scanned revision and prioritizes higher severity findings", () => 
 
 it("withholds findings for a different commit while preserving the evidence link", () => {
 	render(
-		<SecurityCard
+		<VulnerabilitiesCard
 			security={{ name: "dependency-scan", result: observation }}
 			diagramCommitSha={"b".repeat(40)}
 		/>,

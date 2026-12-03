@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
-import type { CardSlotConfig } from "./CardSlot";
 
 /**
  * Calculate z-offset for cards based on total component count
  * Distributes cards evenly around the center (z=0)
- * Supports 0-5 total components
+ * Supports up to seven visible cards
  */
-export function getCardLayout(cardConfigs: Array<{ components: ReactNode[] }>): CardSlotConfig[] {
+export function getCardLayout<T extends { components: ReactNode[] }>(cardConfigs: T[]) {
 	// Calculate total component count
 	const totalComponents = cardConfigs.reduce((sum, config) => sum + config.components.length, 0);
 
@@ -27,7 +26,7 @@ export function getCardLayout(cardConfigs: Array<{ components: ReactNode[] }>): 
 
 	const offsets = offsetPatterns[count] || [];
 
-	// Empty categories retain their toolbar index but do not consume a physical slot.
+	// Empty categories do not consume a physical slot.
 	let visibleIndex = 0;
 	return cardConfigs.map((config) => {
 		const zOffset = config.components.length > 0 ? (offsets[visibleIndex++] ?? 0) : 0;

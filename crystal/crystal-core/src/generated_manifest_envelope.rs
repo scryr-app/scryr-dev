@@ -68,9 +68,13 @@ impl GeneratedManifestEnvelope {
     ///
     /// Returns an error if the envelope has no manifest array.
     pub fn require_manifests(&self) -> Result<&[GeneratedManifestRecord], String> {
-        self.manifests
-            .as_deref()
-            .ok_or_else(|| "Generated manifest JSON did not include a manifest array".to_string())
+        let manifests = self.manifests.as_deref().ok_or_else(|| {
+            "Generated manifest JSON did not include a manifest array".to_string()
+        })?;
+        for manifest in manifests {
+            crate::graphql_types::validate_card_declarations(&manifest.extra)?;
+        }
+        Ok(manifests)
     }
 
     /// Consume the envelope and return its manifest records as raw JSON values.

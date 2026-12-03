@@ -1,7 +1,7 @@
 //! Collect a manifest-declared local `JUnit` report.
 use super::local_report;
 use crate::args::CollectArgs;
-use crystal_core::reports::{Report, ReportData, validate_manifest_id};
+use crystal_core::reports::{ReportData, validate_manifest_id};
 use serde_json::Value;
 use std::{path::Path, time::SystemTime};
 
@@ -35,28 +35,12 @@ pub(crate) async fn run_manifest(
     let (data, observed_at) = tokio::task::spawn_blocking(move || read_report(&path, &directory))
         .await
         .map_err(|e| e.to_string())??;
-    let local_run_id = observed_at
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .map_err(|_| "JUnit report modification time precedes the Unix epoch")?;
-    let run = std::env::var("GITHUB_RUN_ID").ok();
-    let report_url = run.as_deref().and_then(local_report::github_run_url);
-    let report = Report {
-        schema_version: 1,
-        source: "junit".into(),
-        scope: name.into(),
-        run_id: run.unwrap_or_else(|| format!("local:{}", local_run_id.as_nanos())),
-        attempt: local_report::github_run_attempt()?,
-        commit_sha: args
-            .common
-            .git_commit_sha
-            .clone()
-            .or_else(|| std::env::var("GITHUB_SHA").ok()),
-        branch: std::env::var("GITHUB_REF_NAME").ok(),
-        observed_at: observed_at.into(),
-        report_url,
-        data,
-    };
-    report.validate()?;
+    let commit_sha = args
+        .common
+        .git_commit_sha
+        .clone()
+        .or_else(|| std::env::var("GITHUB_SHA").ok());
+    let report = local_report::report("junit", name, commit_sha, observed_at, data)?;
     super::submit_collection(args, manifest_id, &report).await
 }
 

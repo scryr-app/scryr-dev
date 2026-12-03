@@ -9,8 +9,10 @@ let server: Server;
 let base: string;
 const description =
 	"Deployment requires coordinated releases and careful monitoring across regions. ".repeat(70);
+const infoCard = { __typename: "InfoCard", type: "INFO" };
 const blocks = ["Orders API", "Payments API"].map((name, index) => ({
 	name,
+	cards: [infoCard],
 	description: index === 0 ? description : "Processes payments and publishes settlement events.",
 	version: "2.3.4",
 	consumerType: "public_api",
@@ -26,8 +28,8 @@ const blocks = ["Orders API", "Payments API"].map((name, index) => ({
 	rawJsonString: "{}",
 }));
 
-function surface(page: Page, block: string, index = 0) {
-	return page.locator(`[data-card-id=${JSON.stringify(JSON.stringify([block, index]))}]`);
+function surface(page: Page, block: string, type = "INFO") {
+	return page.locator(`[data-card-id=${JSON.stringify(JSON.stringify([block, type]))}]`);
 }
 
 async function settled(card: Locator) {
@@ -134,7 +136,7 @@ test("all cards use DOM, reflow in focus, compare, scroll, and return without re
 	await page.getByRole("button", { name: "Hide terminal file" }).click();
 	const orders = surface(page, "Orders API");
 	const payments = surface(page, "Payments API");
-	await expect(page.locator("[data-card-id]")).toHaveCount(4, { timeout: 60_000 });
+	await expect(page.locator("[data-card-id]")).toHaveCount(2, { timeout: 60_000 });
 	await settled(orders);
 	await expect(page.locator("canvas[layoutsubtree], canvas[content='drawable']")).toHaveCount(0);
 	await expect(page.locator("canvas [data-card-id]")).toHaveCount(0);
@@ -273,12 +275,9 @@ test("all cards use DOM, reflow in focus, compare, scroll, and return without re
 		}),
 	).toBe(true);
 	await capture(page, testInfo, "returned-cards");
-	await page.getByRole("button", { name: "Diagrams", exact: true }).click();
-	const diagrams = surface(page, "Orders API", 1);
-	await focus(page, diagrams);
-	await expect(diagrams.getByRole("article", { name: "Other diagrams" })).toBeVisible();
+	await focus(page, orders);
+	const diagrams = orders.getByRole("region", { name: "Related diagrams" });
 	await expect(diagrams.getByText("Commerce", { exact: true })).toBeVisible();
-	await capture(page, testInfo, "diagram-card");
 	expect(errors).toEqual([]);
 });
 
@@ -294,6 +293,11 @@ test("delivery card separates recorded deployment from runtime and rollback evid
 		tags: [],
 		connections: [],
 		manifestId: "orders-api",
+		cards: [
+			infoCard,
+			{ __typename: "ArtifactsCard", type: "ARTIFACTS" },
+			{ __typename: "DeploymentsCard", type: "DEPLOYMENTS" },
+		],
 		delivery: {
 			kind: "GITHUB",
 			tasks: {
@@ -330,7 +334,20 @@ test("delivery card separates recorded deployment from runtime and rollback evid
 				},
 			],
 			builds: [],
-			artifacts: [],
+			artifacts: [
+				{
+					id: "archive-1",
+					kind: "ACTIONS_ARTIFACT",
+					name: "orders-cli.zip",
+					archive: true,
+					digest: `sha256:${"b".repeat(64)}`,
+					runId: "91",
+					releaseId: null,
+					expired: false,
+					url: "https://github.com/example/orders/actions/runs/91/artifacts/1",
+					provenance: "UNKNOWN",
+				},
+			],
 			releases: [],
 			links: [],
 			runtime: [],
@@ -372,14 +389,14 @@ test("delivery card separates recorded deployment from runtime and rollback evid
 		await route.fulfill({ json: { data } });
 	});
 	await page.goto(base);
-	await expect(page.locator("[data-card-id]")).toHaveCount(2, { timeout: 60_000 });
+	await expect(page.locator("[data-card-id]")).toHaveCount(3, { timeout: 60_000 });
 	await page.getByRole("button", { name: "Hide terminal file" }).click();
 	// Scope this regression to delivery interactions; retain shared startup errors as evidence.
 	deliveryReady = true;
-	await page.getByRole("button", { name: "Builds & releases", exact: true }).click();
-	const card = surface(page, "Orders API", 2);
+	await page.getByRole("button", { name: "Deployments", exact: true }).click();
+	const card = surface(page, "Orders API", "DEPLOYMENTS");
 	await focus(page, card);
-	await expect(card.getByRole("article", { name: "Builds and releases" })).toBeVisible();
+	await expect(card.getByRole("article", { name: "Deployments" })).toBeVisible();
 	await expect(card.getByText("Not verified · missing")).toBeVisible();
 	await expect(card.getByText("#184 · success reported", { exact: true }).first()).toBeVisible();
 	await expect(card.getByText("No runtime report configured")).toBeVisible();
@@ -390,6 +407,14 @@ test("delivery card separates recorded deployment from runtime and rollback evid
 	await page.getByRole("button", { name: "Back to diagram", exact: true }).click();
 	await expect(card).toHaveAttribute("data-card-focused", "false");
 	await expect(card.locator("article > div").first()).toHaveAttribute("inert", "");
+	await page.getByRole("button", { name: "Artifacts", exact: true }).click();
+	const artifacts = surface(page, "Orders API", "ARTIFACTS");
+	await focus(page, artifacts);
+	await expect(artifacts.getByRole("article", { name: "Artifacts" })).toBeVisible();
+	await expect(artifacts.getByRole("link", { name: "orders-cli.zip" })).toBeVisible();
+	await expect(artifacts.getByText("Archive checksum:")).toBeVisible();
+	await expect(artifacts.getByText("Contained output digest: unavailable")).toBeVisible();
+	await expect(artifacts.getByText("Latest deployment")).toHaveCount(0);
 	if (startupErrors.length) {
 		await testInfo.attach("shared-startup-errors", {
 			body: JSON.stringify(startupErrors),
@@ -408,24 +433,33 @@ test("security findings open through the map toolbar", async ({ page }) => {
 		...blocks[0],
 		tags: [],
 		connections: [],
-		security: {
-			name: "orders-security",
-			result: {
-				commitSha: "a".repeat(40),
-				observedAt: "2026-11-04T12:00:00Z",
-				reportUrl: null,
-				findings: [
-					{
-						id: "CVE-2000-0001",
+		cards: [
+			infoCard,
+			{
+				__typename: "VulnerabilitiesCard",
+				type: "VULNERABILITIES",
+				security: {
+					name: "orders-security",
+					result: {
+						commitSha: "a".repeat(40),
+						observedAt: "2026-11-04T12:00:00Z",
+						reportUrl: null,
 						target: "package-lock.json",
-						packageName: "example-dependency",
-						installedVersion: "1.0.0",
-						fixedVersion: "1.0.1",
-						severity: "HIGH",
+						imageDigest: null,
+						findings: [
+							{
+								id: "CVE-2000-0001",
+								target: "package-lock.json",
+								packageName: "example-dependency",
+								installedVersion: "1.0.0",
+								fixedVersion: "1.0.1",
+								severity: "HIGH",
+							},
+						],
 					},
-				],
+				},
 			},
-		},
+		],
 	};
 	await page.route("**/graphql", async (route) => {
 		const query = route.request().postDataJSON().query as string;
@@ -441,10 +475,10 @@ test("security findings open through the map toolbar", async ({ page }) => {
 	await page.goto(base);
 	await expect(page.locator("[data-card-id]")).toHaveCount(2, { timeout: 60_000 });
 	await page.getByRole("button", { name: "Hide terminal file" }).click();
-	await page.getByRole("button", { name: "Security", exact: true }).click();
-	const card = surface(page, "Orders API", 4);
+	await page.getByRole("button", { name: "Vulnerabilities", exact: true }).click();
+	const card = surface(page, "Orders API", "VULNERABILITIES");
 	await focus(page, card);
-	await expect(card.getByRole("article", { name: "Security" })).toBeVisible();
+	await expect(card.getByRole("article", { name: "Vulnerabilities" })).toBeVisible();
 	await expect(card.getByText("CVE-2000-0001", { exact: true })).toBeVisible();
 	await expect(card.getByText("1.0.1", { exact: true })).toBeVisible();
 });
@@ -454,21 +488,30 @@ test("performance evidence opens from the toolbar and the focus picker", async (
 		...blocks[0],
 		tags: [],
 		connections: [],
-		performance: {
-			name: "orders-performance",
-			scenario: "Place an order",
-			environment: "staging",
-			result: {
-				commitSha: "a".repeat(40),
-				observedAt: "2026-11-04T12:00:00Z",
-				reportUrl: "https://example.com/runs/42",
-				requestsPerSecond: 20,
-				p95Ms: 680,
-				p95LimitMs: 400,
-				errorRate: 0.002,
-				errorRateLimit: 0.01,
+		cards: [
+			infoCard,
+			{
+				__typename: "HealthCard",
+				type: "HEALTH",
+				checks: [],
+				verification: null,
+				performance: {
+					name: "orders-performance",
+					scenario: "Place an order",
+					environment: "staging",
+					result: {
+						commitSha: "a".repeat(40),
+						observedAt: "2026-11-04T12:00:00Z",
+						reportUrl: "https://example.com/runs/42",
+						requestsPerSecond: 20,
+						p95Ms: 680,
+						p95LimitMs: 400,
+						errorRate: 0.002,
+						errorRateLimit: 0.01,
+					},
+				},
 			},
-		},
+		],
 	};
 	await page.route("**/graphql", async (route) => {
 		const query = route.request().postDataJSON().query as string;
@@ -485,10 +528,10 @@ test("performance evidence opens from the toolbar and the focus picker", async (
 	await expect(page.locator("[data-card-id]")).toHaveCount(2, { timeout: 60_000 });
 	await page.getByRole("button", { name: "Hide terminal file" }).click();
 
-	const card = surface(page, "Orders API", 5);
-	await page.getByRole("button", { name: "Performance", exact: true }).click();
+	const card = surface(page, "Orders API", "HEALTH");
+	await page.getByRole("button", { name: "Health", exact: true }).click();
 	await focus(page, card);
-	await expect(card.getByRole("article", { name: "Performance" })).toBeVisible();
+	await expect(card.getByRole("article", { name: "Health" })).toBeVisible();
 	await expect(card.getByRole("status")).toHaveText("Failed");
 	await expect(card.getByText("20 requests/sec")).toBeVisible();
 	await expect(card.getByRole("link", { name: "Open report" })).toHaveAttribute(
@@ -500,7 +543,51 @@ test("performance evidence opens from the toolbar and the focus picker", async (
 	await page.getByRole("button", { name: "Info", exact: true }).click();
 	await focus(page, surface(page, "Orders API"));
 	await page.getByRole("button", { name: "Add card", exact: true }).click();
-	await page.getByRole("button", { name: "Orders API — Performance", exact: true }).click();
+	await page.getByRole("button", { name: "Orders API — Health", exact: true }).click();
 	await page.getByRole("button", { name: "Close card picker" }).click();
 	await expect(card).toHaveAttribute("data-card-focused", "true");
+});
+
+test("shows required secret availability and honors a block with no cards", async ({ page }) => {
+	const secretBlocks = [
+		{
+			...blocks[0],
+			cards: [
+				{
+					__typename: "SecretsCard",
+					type: "SECRETS",
+					requirements: [
+						{
+							name: "ORDERS_API_TOKEN",
+							environment: "production",
+							status: "UNKNOWN",
+							observedAt: null,
+						},
+					],
+				},
+			],
+		},
+		{ ...blocks[1], cards: [] },
+	];
+	await page.route("**/graphql", async (route) => {
+		const query = route.request().postDataJSON().query as string;
+		const data = query.includes("GetBlocks")
+			? { blocks: secretBlocks }
+			: query.includes("GetScryrMaps")
+				? { scryrMaps: [] }
+				: query.includes("HealthCheck")
+					? { health: { status: "ok", databaseOk: true } }
+					: { manifestDocument: null };
+		await route.fulfill({ json: { data } });
+	});
+	await page.goto(base);
+	await expect(page.locator("[data-card-id]")).toHaveCount(1, { timeout: 60_000 });
+	await page.getByRole("button", { name: "Hide terminal file" }).click();
+	await page.getByRole("button", { name: "Secrets", exact: true }).click();
+	const card = surface(page, "Orders API", "SECRETS");
+	await focus(page, card);
+	await expect(card.getByRole("article", { name: "Secrets" })).toBeVisible();
+	await expect(card.getByText("ORDERS_API_TOKEN")).toBeVisible();
+	await expect(card.getByText("No observation collected")).toBeVisible();
+	await expect(surface(page, "Payments API")).toHaveCount(0);
 });

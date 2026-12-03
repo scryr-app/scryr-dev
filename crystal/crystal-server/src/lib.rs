@@ -3,6 +3,7 @@
 #![allow(clippy::useless_let_if_seq)]
 
 mod auth;
+mod card_history;
 /// Source editing and explicit local workspace registration.
 pub mod editor;
 mod generated_manifest_graphql;

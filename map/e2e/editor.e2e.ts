@@ -167,14 +167,16 @@ test("standalone serve edits disk, refreshes fresh blocks, survives restart, and
 }) => {
 	await launch(request);
 	await openEditor(page);
-	const changed = initial.replaceAll("React it all yo", "Console Web");
+	const changed = initial
+		.replace("from scryr import Diagram", "from scryr import CardType, Diagram")
+		.replace('name="React it all yo",', 'name="Console Web",\n    card_types=[CardType.HEALTH],');
 	await run(page, changed, "disk");
 	expect(await readFile(resolve(directory, "index.scry"), "utf8")).toContain("Console Web");
-	const blocks = await gql(request, "{ blocks { name } }");
+	const blocks = await gql(request, "{ blocks { name cards { ... on HealthCard { type } } } }");
 	expect(blocks.errors).toBeUndefined();
-	expect(blocks.data.blocks.some((block: { name: string }) => block.name === "Console Web")).toBe(
-		true,
-	);
+	expect(
+		blocks.data.blocks.find((block: { name: string }) => block.name === "Console Web"),
+	).toEqual({ name: "Console Web", cards: [{ type: "HEALTH" }] });
 	await run(page, changed.replaceAll("Console Web", "Console Web Again"), "disk");
 	await page
 		.locator(".cm-content")

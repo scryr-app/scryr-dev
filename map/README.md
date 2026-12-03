@@ -206,45 +206,30 @@ arrays. Deployment chips include IaC tools; metric chips combine monitoring,
 tracing, and logging tools. Ownership uses the single `owners` string.
 Authentication is not an Info card field.
 
-## Builds & releases card
+## Manifest card types
 
-Manifests with a typed `delivery` configuration get a **Builds & releases** card,
-available through the toolbar, individual card slots, and the focus picker.
-The card reads typed GraphQL delivery observations collected by the CLI through
-GitHub CLI; opening the card does not run workflows or contact deployment targets.
-Collection and verification settings are declared in `GitHubDelivery.tasks`,
-with typed `collect` and `verify` entries for the observation limit and attestation
-verification. Forge supplies tool versions; delivery task settings belong to the
-delivery definition in `index.scry`.
+`Manifest.card_types` controls the cards each block exposes. The block slots, toolbar,
+and focus picker use the same six card types. Existing manifests infer their cards
+from configured evidence sources. An explicit empty list creates a block with no
+cards. For the Python declarations, see the [Manifest SDK](../manifest/scryr/README.md).
 
-Builds, artifact inventory, published releases, and recorded deployments are
-shown separately. A successful GitHub deployment is labeled as reported status;
-running code stays unverified until a workflow supplies runtime evidence.
-Runtime details preserve the observed digest distribution during a mixed rollout,
-including replica readiness, probe time, schema identity, and configuration identity.
-Stale evidence remains visible with its timestamp and is not presented as current.
+- **Info** shows the description, technology logos, links, and related diagrams.
+- **Health** groups lint and type-check observations by collection and includes
+  existing JUnit test results, failing-connection actions, and k6 performance
+  measurements. Evidence from a different commit is labeled separately.
+- **Vulnerabilities** shows Trivy findings for the selected revision, including
+  the scanned target and image digest when available.
+- **Secrets** shows required names and observed availability by environment.
+  A requirement without an observation displays **Unknown**.
+- **Artifacts** shows build, release, and runnable-output evidence. Actions
+  archive checksums identify archive bytes. Output digests come from the artifact
+  record or explicit delivery linkage, with locations when available.
+- **Deployments** shows recorded deployment outcomes, runtime evidence, and
+  rollback assessments. A successful deployment is reported as such. Running
+  image digests and replica readiness come from runtime observations. Stale
+  observations remain inspectable with their timestamps.
 
-Rollback candidates display the server's evidence checks and one of **Unknown**,
-**Blocked**, or **Eligible under policy**. The card does not execute rollback.
-Provenance is shown per artifact, while reproducibility remains **Not tested**;
-a successful workflow or provenance verification does not prove a repeat build
-produces identical bytes. Collection errors and missing permissions appear in
-the evidence-source panel instead of becoming empty successful results.
-
-## Security card
-
-A manifest with a named Trivy collection gets a **Security** card in the toolbar,
-block slots, and focus picker. Scryr displays dependency vulnerability evidence
-for the diagram's Git commit when a scan exists. When the only evidence is for
-another commit, the card says the current commit has no scan. For diagrams
-without revision metadata it displays the available scan with its Git commit.
-
-## Performance card
-
-A manifest with a named k6 collection gets a **Performance** card in the toolbar,
-block slots, and focus picker. The card shows the test scenario, environment,
-measured request rate, p95 latency, and HTTP error rate. The run passes when
-latency and error rate are both below their thresholds.
-
-Scryr prefers the report for the diagram's commit. If only another commit has
-evidence, the card shows that commit and the report link when available.
+Artifacts and Deployments share the GitHub delivery snapshot. Evidence-source
+errors and missing permissions appear in the relevant card. A configured card
+without observations shows its empty state. Opening a card reads stored evidence.
+Collection runs through the CLI or CI.

@@ -5,7 +5,17 @@ Authenticate gh outside the manifest, then run the selected delivery task:
 scryr collect payments-api
 """
 
-from scryr import Diagram, Forge, ForgeTool, Info, Manifest, SemVer
+from scryr import (
+    CardType,
+    Collection,
+    Diagram,
+    Forge,
+    ForgeTool,
+    Info,
+    Manifest,
+    SecretRequirement,
+    SemVer,
+)
 from scryr.delivery import (
     ActionsBuildSource,
     ActionsReportSource,
@@ -20,6 +30,7 @@ from scryr.delivery import (
     GitHubRepository,
     RollbackPolicy,
 )
+from scryr.security import TrivySecurity
 from scryr.types import Markdown
 
 delivery_forge = Forge(
@@ -33,6 +44,22 @@ payments = Manifest(
     name="Payments API",
     icon="📦",
     forges=["GitHub delivery"],
+    card_types=[
+        CardType.INFO,
+        CardType.HEALTH,
+        CardType.VULNERABILITIES,
+        CardType.SECRETS,
+        CardType.ARTIFACTS,
+        CardType.DEPLOYMENTS,
+    ],
+    secrets=[SecretRequirement(name="PAYMENTS_API_KEY", environment="production")],
+    security=TrivySecurity(report_path=".cache/payments-trivy.json"),
+    collections=[
+        Collection(name="payments-api"),
+        Collection(name="payments-checks", provider="health", report_path=".cache/checks.json"),
+        Collection(name="payments-scan", provider="trivy"),
+        Collection(name="payments-secrets", provider="secret-presence"),
+    ],
     info=Info(
         description=Markdown(
             "Example GitHub-backed delivery configuration. Replace the repository and selectors "

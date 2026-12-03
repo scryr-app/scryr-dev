@@ -3,7 +3,7 @@
 //! Deployment success is separate from runtime observations and compatibility.
 #![allow(clippy::unused_async_trait_impl)] // async-graphql derives async resolvers for pure values.
 
-use async_graphql::{Enum, SimpleObject};
+use async_graphql::{ComplexObject, Enum, SimpleObject};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -430,6 +430,7 @@ pub struct DeliveryBuild {
 /// Typed `DeliveryArtifact` record.
 #[derive(Clone, Debug, Serialize, Deserialize, SimpleObject)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[graphql(complex)]
 pub struct DeliveryArtifact {
     /// Provider artifact/asset identity.
     pub id: String,
@@ -449,6 +450,30 @@ pub struct DeliveryArtifact {
     pub url: Option<String>,
     /// Verified cryptographic provenance, never inferred from build success.
     pub provenance: DeliveryVerification,
+}
+
+impl DeliveryArtifact {
+    /// Archive checksums identify the container, not the files it contains.
+    fn is_archive(&self) -> bool {
+        match self.kind {
+            DeliveryArtifactKind::ActionsArtifact => true,
+            DeliveryArtifactKind::ReleaseAsset => {
+                let filename = self.name.to_ascii_lowercase();
+                [".tar", ".tar.gz", ".tgz", ".zip"]
+                    .iter()
+                    .any(|suffix| filename.ends_with(suffix))
+            }
+            DeliveryArtifactKind::OciImage => false,
+        }
+    }
+}
+
+#[ComplexObject]
+impl DeliveryArtifact {
+    /// Whether the recorded checksum identifies a packaging archive.
+    async fn archive(&self) -> bool {
+        self.is_archive()
+    }
 }
 
 /// Typed `DeliveryRelease` record.
@@ -1281,7 +1306,8 @@ fn assess_artifact(
         .artifacts
         .iter()
         .filter(|artifact| {
-            link.is_some_and(|link| artifact.digest.as_ref() == Some(&link.artifact_digest))
+            !artifact.is_archive()
+                && link.is_some_and(|link| artifact.digest.as_ref() == Some(&link.artifact_digest))
         })
         .collect();
     if environment.rollback.require_artifact_available {
@@ -1491,6 +1517,27 @@ mod tests {
         let stale = config.assess(Some(&evidence), now + chrono::Duration::minutes(16));
         assert_eq!(stale[0].eligibility, DeliveryEligibility::Unknown);
         assert_eq!(stale[0].runtime_state, DeliveryEvidenceState::Stale);
+        Ok(())
+    }
+
+    #[test]
+    fn archive_checksum_does_not_prove_runnable_content_availability()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let config = configuration()?;
+        let now = Utc::now();
+        let mut evidence = snapshot(now)?;
+        evidence.artifacts[0].name = "api.TAR.GZ".into();
+        let assessment = config.assess(Some(&evidence), now);
+        assert_eq!(assessment[0].eligibility, DeliveryEligibility::Unknown);
+        for name in ["Artifact available", "Provenance"] {
+            assert!(
+                assessment[0]
+                    .checks
+                    .iter()
+                    .any(|check| check.name == name
+                        && check.outcome == DeliveryCheckOutcome::Unknown)
+            );
+        }
         Ok(())
     }
 

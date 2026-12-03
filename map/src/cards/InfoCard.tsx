@@ -1,5 +1,5 @@
 import { CardCloseButton, CardContentInteractiveContext, CardTitle } from "./CardTitle";
-import { Activity, Code, Info, Users } from "lucide-react";
+import { Activity, Code, Info, Layers, Users } from "lucide-react";
 import { type ReactNode, useContext } from "react";
 import type { BlockLink } from "@/block/Block";
 import { getClassificationMetadata } from "./ClassificationIcons";
@@ -120,6 +120,7 @@ export interface InfoCardProps {
 	docs?: string[];
 	/** External links */
 	links?: BlockLink[];
+	diagrams?: string[];
 }
 
 /** Ordinary React content; CardSurface owns its size, theme and 3D placement. */
@@ -134,11 +135,13 @@ export function InfoCard({
 	metricTools = [],
 	docs = [],
 	links = [],
+	diagrams = [],
 }: InfoCardProps) {
 	const info = classification ? getClassificationMetadata(classification) : undefined;
 	const ClassificationIcon = info?.icon;
 	const stack = [...languages, ...frameworks, ...deployments];
 	const operations = metricTools;
+	const diagramNames = [...new Set(diagrams.map((name) => name.trim()).filter(Boolean))];
 	const externalLinks = [
 		...docs.map((url, index) => ({
 			label: docs.length > 1 ? `Docs ${index + 1}` : "Docs",
@@ -165,7 +168,11 @@ export function InfoCard({
 			<div
 				inert={!useContext(CardContentInteractiveContext)}
 				className={styles.sections}
-				data-columns={hasDetails && (stack.length > 0 || operations.length > 0) ? "two" : "one"}
+				data-columns={
+					hasDetails && (stack.length > 0 || operations.length > 0 || diagramNames.length > 0)
+						? "two"
+						: "one"
+				}
 			>
 				{hasDetails && (
 					<section className={styles.panel} aria-label="Service details">
@@ -205,7 +212,7 @@ export function InfoCard({
 						)}
 					</section>
 				)}
-				{(stack.length > 0 || operations.length > 0) && (
+				{(stack.length > 0 || operations.length > 0 || diagramNames.length > 0) && (
 					<div className={styles.technicalPanels}>
 						{stack.length > 0 && (
 							<Panel title="Stack" icon={<Code aria-hidden="true" />}>
@@ -217,12 +224,22 @@ export function InfoCard({
 								<TechnologyList values={operations} />
 							</Panel>
 						)}
+						{diagramNames.length > 0 && (
+							<Panel title="Related diagrams" icon={<Layers aria-hidden="true" />}>
+								<ul className={styles.diagrams}>
+									{diagramNames.map((name) => (
+										<li key={name}>{name}</li>
+									))}
+								</ul>
+							</Panel>
+						)}
 					</div>
 				)}
 			</div>
-			{!hasDetails && stack.length === 0 && operations.length === 0 && (
-				<p className={styles.empty}>No service details provided.</p>
-			)}
+			{!hasDetails &&
+				stack.length === 0 &&
+				operations.length === 0 &&
+				diagramNames.length === 0 && <p className={styles.empty}>No service details provided.</p>}
 		</article>
 	);
 }
