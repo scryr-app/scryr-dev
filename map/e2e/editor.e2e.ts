@@ -244,11 +244,31 @@ test("serve watch reloads external source and preserves a dirty browser draft", 
 }) => {
 	await launch(request, false, true);
 	await openEditor(page);
+	const entrypoint = resolve(directory, "index.scry");
+	const editor = page.locator(".cm-content");
 	await writeFile(
-		resolve(directory, "index.scry"),
-		initial.replaceAll("React it all yo", "Watched Web"),
+		entrypoint,
+		`# Watched update
+${initial}`,
 	);
-	await expect(page.locator(".cm-content")).toContainText("Watched Web", { timeout: 60_000 });
+	await expect(editor).toContainText("Watched update", { timeout: 60_000 });
+
+	await editor.fill(`# Browser draft
+${initial}`);
+	await writeFile(
+		entrypoint,
+		`# Second watched update
+${initial}`,
+	);
+	await expect(page.getByRole("alert")).toContainText("Your draft is retained", {
+		timeout: 60_000,
+	});
+	await page.locator(".cm-scroller").evaluate((element) => {
+		element.scrollTop = 0;
+	});
+	await expect(editor).toContainText("Browser draft");
+	await page.getByRole("button", { name: "Reload source" }).click();
+	await expect(editor).toContainText("Second watched update");
 	await run(page, initial.replaceAll("React it all yo", "Browser Web"), "disk");
 	await page.waitForTimeout(2000);
 	expect(await readFile(resolve(directory, "index.scry"), "utf8")).toContain("Browser Web");
