@@ -4,6 +4,17 @@ Read `CONTRIBUTING.md` before changing code. Run mise commands from the checkout
 root. Read the component's `AGENTS.md` before editing that component, even when
 your session starts at the root.
 
+## Scryr workflows
+
+- For GitHub issue references, roadmap updates, labels, or branch naming, read
+  [Scryr GitHub issues](skills/scryr-github-issues/SKILL.md). Bare issue numbers
+  refer to `scryr-app/scryr-dev`.
+- For implementation, local testing, or example repositories, read
+  [Scryr local development](skills/scryr-local-development/SKILL.md). Use the main
+  worktree and the user's running `mise run contribute:oss` stack by default.
+- These Scryr defaults govern checkout selection, branch naming, and local testing
+  when using `feature-pr`. Follow explicit task instructions when they differ.
+
 ## Checkout safety
 
 - Preserve the user's uncommitted work. Do not reset, stash, move, or overwrite it.
