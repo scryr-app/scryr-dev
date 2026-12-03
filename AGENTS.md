@@ -7,10 +7,10 @@ your session starts at the root.
 ## Scryr workflows
 
 - For GitHub issue references, roadmap updates, labels, or branch naming, read
-  [Scryr GitHub issues](skills/scryr-github-issues/SKILL.md). Bare issue numbers
+  [Scryr GitHub issues](.agents/skills/scryr-github-issues/SKILL.md). Bare issue numbers
   refer to `scryr-app/scryr-dev`.
 - For implementation, local testing, or example repositories, read
-  [Scryr local development](skills/scryr-local-development/SKILL.md). Use the main
+  [Scryr local development](.agents/skills/scryr-local-development/SKILL.md). Use the main
   worktree and the user's running `mise run contribute:oss` stack by default.
 - These Scryr defaults govern checkout selection, branch naming, and local testing
   when using `feature-pr`. Follow explicit task instructions when they differ.
