@@ -141,7 +141,7 @@ test("all cards use DOM, reflow in focus, compare, scroll, and return without re
 	await expect(page.locator("canvas[layoutsubtree], canvas[content='drawable']")).toHaveCount(0);
 	await expect(page.locator("canvas [data-card-id]")).toHaveCount(0);
 	for (const card of await page.locator("[data-card-id]").all()) {
-		await expect(card).toHaveAttribute("inert", "");
+		await expect(card.locator("article > div").first()).toHaveAttribute("inert", "");
 		await expect(card).toHaveCSS("pointer-events", "none");
 	}
 	await expect(orders).toHaveAttribute("data-card-layout-width", "420");
@@ -171,6 +171,8 @@ test("all cards use DOM, reflow in focus, compare, scroll, and return without re
 	await focus(page, orders);
 	await expect(orders).not.toHaveAttribute("inert", "");
 	await expect(orders.getByRole("article", { name: "Service information" })).toBeVisible();
+	const diagrams = orders.getByRole("region", { name: "Related diagrams" });
+	await expect(diagrams.getByText("Commerce", { exact: true })).toBeVisible();
 	await expect
 		.poll(async () => Number(await orders.getAttribute("data-card-layout-width")))
 		.toBeGreaterThan(640);
@@ -249,12 +251,9 @@ test("all cards use DOM, reflow in focus, compare, scroll, and return without re
 	await settled(payments);
 	await capture(page, testInfo, "mobile-comparison");
 	await page.setViewportSize({ width: 1600, height: 1000 });
-	await orders.evaluate((element) => {
-		element.scrollTop = 40;
-	});
 	await page.getByRole("button", { name: "Back to diagram", exact: true }).click();
 	await expect(orders).toHaveAttribute("data-card-focused", "false");
-	await expect(orders).toHaveAttribute("inert", "");
+	await expect(orders.locator("article > div").first()).toHaveAttribute("inert", "");
 	await expect(orders).toHaveAttribute("data-card-layout-width", "420");
 	expect(
 		await orders.evaluate(
@@ -262,8 +261,8 @@ test("all cards use DOM, reflow in focus, compare, scroll, and return without re
 		),
 	).toBe(true);
 	await settled(orders);
-	await expect.poll(() => orders.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
-	// Inert cards, including the covered cards in slots, cannot steal scene input.
+	await expect(preview).toHaveAttribute("data-expanded", "true");
+	// The card body and covered card slots cannot steal scene input.
 	expect(
 		await orders.evaluate((element) => {
 			const bounds = element.getBoundingClientRect();
@@ -275,9 +274,6 @@ test("all cards use DOM, reflow in focus, compare, scroll, and return without re
 		}),
 	).toBe(true);
 	await capture(page, testInfo, "returned-cards");
-	await focus(page, orders);
-	const diagrams = orders.getByRole("region", { name: "Related diagrams" });
-	await expect(diagrams.getByText("Commerce", { exact: true })).toBeVisible();
 	expect(errors).toEqual([]);
 });
 

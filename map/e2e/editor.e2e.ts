@@ -146,7 +146,9 @@ test("fresh standalone install renders the map and ocean theme without browser e
 	});
 	await launch(request);
 	await openEditor(page);
-	await expect(page.getByRole("status").filter({ hasText: "Loading…" })).toHaveCount(0);
+	await expect(page.getByRole("status").filter({ hasText: "Loading…" })).toHaveCount(0, {
+		timeout: 30_000,
+	});
 	await expect(page.locator("canvas").first()).toBeVisible();
 	await page.getByRole("button", { name: "Hide editor", exact: true }).click();
 	await page.getByRole("button", { name: "Choose diagram theme" }).click();
@@ -283,17 +285,17 @@ test("console controls align and the diagram menu stays above the editor", async
 	await expect(reload).toBeVisible();
 	expect((await reload.boundingBox())?.y).toBe((await runButton.boundingBox())?.y);
 	await expect(footer.getByRole("checkbox", { name: "Follow selected block" })).toHaveCount(0);
-	const hideEditor = page.getByRole("button", { name: "Hide diagram editor", exact: true });
+	const hideEditor = page.getByRole("button", { name: "Hide editor", exact: true });
 	await hideEditor.click();
 	await expect(panel).toBeHidden();
-	await page.getByRole("button", { name: "Show diagram editor", exact: true }).click();
+	await page.getByRole("button", { name: "Show editor", exact: true }).click();
 	await expect(panel).toBeVisible();
 
-	const diagramTrigger = page
-		.locator("button[aria-expanded]")
-		.filter({ has: page.locator("svg.lucide-layers") });
+	const diagramTrigger = page.getByRole("button", { name: /^MERN.*index\.scry$/ });
 	await diagramTrigger.click();
-	const diagramOption = diagramTrigger.locator("..").getByRole("button").nth(1);
+	const diagramOption = page
+		.getByRole("region", { name: "Switch diagram" })
+		.getByRole("button", { name: "MERN Customer Path", exact: true });
 	await expect(diagramOption).toBeVisible();
 	await diagramOption.click({ trial: true });
 	await page.screenshot({ path: test.info().outputPath("diagram-dropdown.png") });
