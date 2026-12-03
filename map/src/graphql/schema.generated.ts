@@ -58,8 +58,21 @@ export enum ArtifactKind {
   Value = 'value'
 }
 
+/** Artifact card backed by the block's delivery configuration and snapshot. */
+export type ArtifactsCard = {
+  __typename?: 'ArtifactsCard';
+  /** Category shared by the map's selectors. */
+  type: CardType;
+};
+
 export type Block = {
   __typename?: 'Block';
+  /**
+   * Cards explicitly selected by the manifest or inferred from legacy sections.
+   * # Errors
+   * Rejects malformed card declarations and observations.
+   */
+  cards: Array<Card>;
   /** CI/CD pipeline platform (`github_actions`, `jenkins`, `circleci`, etc.). */
   cicdTool?: Maybe<Scalars['String']['output']>;
   /** Named connections to other components in the graph. */
@@ -138,11 +151,34 @@ export type Block = {
   version?: Maybe<Scalars['String']['output']>;
 };
 
+/** One typed card exposed by a block. */
+export type Card = ArtifactsCard | DeploymentsCard | HealthCard | InfoCard | SecretsCard | VulnerabilitiesCard;
+
+/** Presentation and evidence category selected by a manifest. */
+export enum CardType {
+  /** Build outputs and provenance. */
+  Artifacts = 'ARTIFACTS',
+  /** Reported deployments and observed runtime identity. */
+  Deployments = 'DEPLOYMENTS',
+  /** Lint, type-check, test, and performance evidence. */
+  Health = 'HEALTH',
+  /** Static description, technology, and links. */
+  Info = 'INFO',
+  /** Availability of required secret names. */
+  Secrets = 'SECRETS',
+  /** Dependency or image vulnerabilities. */
+  Vulnerabilities = 'VULNERABILITIES'
+}
+
 /** Typed `DeliveryArtifact` record. */
 export type DeliveryArtifact = {
   __typename?: 'DeliveryArtifact';
+  /** Whether the recorded checksum identifies a packaging archive. */
+  archive: Scalars['Boolean']['output'];
   /** Digest of this artifact, distinct from contained files. */
   digest?: Maybe<Scalars['String']['output']>;
+  /** Resolved identity of the recorded checksum. */
+  digestIdentity: DeliveryDigestIdentity;
   /** Provider reports artifact expired. */
   expired: Scalars['Boolean']['output'];
   /** Provider artifact/asset identity. */
@@ -336,6 +372,16 @@ export enum DeliveryDeploymentStatus {
   /** Success. */
   Success = 'SUCCESS',
   /** Unknown. */
+  Unknown = 'UNKNOWN'
+}
+
+/** What an inventory checksum identifies for deployment and rollback assessment. */
+export enum DeliveryDigestIdentity {
+  /** The package containing an output. */
+  Archive = 'ARCHIVE',
+  /** The deployable output itself. */
+  Runnable = 'RUNNABLE',
+  /** Available evidence does not establish the type of content. */
   Unknown = 'UNKNOWN'
 }
 
@@ -598,6 +644,13 @@ export enum DeliveryVerification {
   Verified = 'VERIFIED'
 }
 
+/** Deployment card backed by the block's delivery snapshot and assessments. */
+export type DeploymentsCard = {
+  __typename?: 'DeploymentsCard';
+  /** Category shared by the map's selectors. */
+  type: CardType;
+};
+
 export type GeneratedManifestMutationRoot = {
   __typename?: 'GeneratedManifestMutationRoot';
   /** Record one GitHub Actions observation without rewriting a generated Manifest. */
@@ -682,6 +735,65 @@ export type GitHubRepository = {
   owner: Scalars['String']['output'];
 };
 
+/** Verification, CI checks, and load tests. */
+export type HealthCard = {
+  __typename?: 'HealthCard';
+  /** Latest evidence for each configured check collection. */
+  checks: Array<HealthChecksObservation>;
+  /** Names of configured check collections that have never reported. */
+  missingCollections: Array<Scalars['String']['output']>;
+  /** Load-test evidence. */
+  performance?: Maybe<PerformanceResult>;
+  /** Category shared by the map's selectors. */
+  type: CardType;
+  /** Unit or integration test evidence. */
+  verification?: Maybe<VerificationResult>;
+};
+
+/** Category of CI check. */
+export enum HealthCategory {
+  /** Linter. */
+  Lint = 'LINT',
+  /** Test runner. */
+  Test = 'TEST',
+  /** Static type checker. */
+  TypeCheck = 'TYPE_CHECK'
+}
+
+/** One check result, without command output. */
+export type HealthCheck = {
+  __typename?: 'HealthCheck';
+  /** Kind of check. */
+  category: HealthCategory;
+  /** Stable label for the check. */
+  name: Scalars['String']['output'];
+  /** Outcome from the runner. */
+  status: HealthCheckStatus;
+};
+
+/** Result reported by the check runner. */
+export enum HealthCheckStatus {
+  /** Check failed. */
+  Failed = 'FAILED',
+  /** Check succeeded. */
+  Passed = 'PASSED',
+  /** Check did not run. */
+  Skipped = 'SKIPPED'
+}
+
+/** CI observation for one named collection. */
+export type HealthChecksObservation = {
+  __typename?: 'HealthChecksObservation';
+  /** Outcomes from the check runner. */
+  checks: Array<HealthCheck>;
+  /** Code revision checked. */
+  commitSha: Scalars['String']['output'];
+  /** Name of the collection. */
+  name: Scalars['String']['output'];
+  /** Source observation timestamp. */
+  observedAt: Scalars['String']['output'];
+};
+
 /** Health check result exposed over GraphQL and HTTP. */
 export type HealthStatus = {
   __typename?: 'HealthStatus';
@@ -691,6 +803,13 @@ export type HealthStatus = {
   databaseOk: Scalars['Boolean']['output'];
   /** Overall service status. */
   status: Scalars['String']['output'];
+};
+
+/** Static card backed by the block's Info fields. */
+export type InfoCard = {
+  __typename?: 'InfoCard';
+  /** Category shared by the map's selectors. */
+  type: CardType;
 };
 
 /** External reference associated with a block (e.g., repo, docs, dashboard). */
@@ -820,6 +939,38 @@ export type ScryrMap = {
   updatedAt: Scalars['String']['output'];
 };
 
+/** A secret declaration with availability from the corresponding runner. */
+export type SecretRequirementStatus = {
+  __typename?: 'SecretRequirementStatus';
+  /** Environment that requires the secret. */
+  environment: Scalars['String']['output'];
+  /** Environment variable name. */
+  name: Scalars['String']['output'];
+  /** Time of the observation, when present. */
+  observedAt?: Maybe<Scalars['String']['output']>;
+  /** Observed availability or unknown. */
+  status: SecretStatus;
+};
+
+/** Availability of a declared secret. */
+export enum SecretStatus {
+  /** Set in the checked environment. */
+  Available = 'AVAILABLE',
+  /** Missing in the checked environment. */
+  Missing = 'MISSING',
+  /** No applicable observation was found. */
+  Unknown = 'UNKNOWN'
+}
+
+/** Required secrets scoped to their environments. */
+export type SecretsCard = {
+  __typename?: 'SecretsCard';
+  /** Declared secret names and their availability. */
+  requirements: Array<SecretRequirementStatus>;
+  /** Category shared by the map's selectors. */
+  type: CardType;
+};
+
 /** One vulnerable package in a scanned dependency file. */
 export type SecurityFinding = {
   __typename?: 'SecurityFinding';
@@ -844,10 +995,14 @@ export type SecurityObservation = {
   commitSha: Scalars['String']['output'];
   /** Findings from the completed scan, possibly empty. */
   findings: Array<SecurityFinding>;
+  /** Immutable scanned image identity, when known. */
+  imageDigest?: Maybe<Scalars['String']['output']>;
   /** Time the scan was observed. */
   observedAt: Scalars['String']['output'];
   /** Browser-safe link to the producing CI run, when available. */
   reportUrl?: Maybe<Scalars['String']['output']>;
+  /** Scanner-reported input label, even when there were no findings. */
+  target?: Maybe<Scalars['String']['output']>;
 };
 
 /** A declared security collection and its available evidence. */
@@ -928,4 +1083,13 @@ export type VerificationResult = {
   name: Scalars['String']['output'];
   /** Latest observation, if a report was collected. */
   result?: Maybe<VerificationObservation>;
+};
+
+/** Dependency or image scanning card. */
+export type VulnerabilitiesCard = {
+  __typename?: 'VulnerabilitiesCard';
+  /** Declared scan and latest evidence. */
+  security?: Maybe<SecurityResult>;
+  /** Category shared by the map's selectors. */
+  type: CardType;
 };

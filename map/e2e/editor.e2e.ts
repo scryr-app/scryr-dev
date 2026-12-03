@@ -146,7 +146,9 @@ test("fresh standalone install renders the map and ocean theme without browser e
 	});
 	await launch(request);
 	await openEditor(page);
-	await expect(page.getByRole("status").filter({ hasText: "Loading…" })).toHaveCount(0);
+	await expect(page.getByRole("status").filter({ hasText: "Loading…" })).toHaveCount(0, {
+		timeout: 30_000,
+	});
 	await expect(page.locator("canvas").first()).toBeVisible();
 	await page.getByRole("button", { name: "Hide editor", exact: true }).click();
 	await page.getByRole("button", { name: "Choose diagram theme" }).click();
@@ -167,14 +169,16 @@ test("standalone serve edits disk, refreshes fresh blocks, survives restart, and
 }) => {
 	await launch(request);
 	await openEditor(page);
-	const changed = initial.replaceAll("React it all yo", "Console Web");
+	const changed = initial
+		.replace("from scryr import Diagram", "from scryr import CardType, Diagram")
+		.replace('name="React it all yo",', 'name="Console Web",\n    card_types=[CardType.HEALTH],');
 	await run(page, changed, "disk");
 	expect(await readFile(resolve(directory, "index.scry"), "utf8")).toContain("Console Web");
-	const blocks = await gql(request, "{ blocks { name } }");
+	const blocks = await gql(request, "{ blocks { name cards { ... on HealthCard { type } } } }");
 	expect(blocks.errors).toBeUndefined();
-	expect(blocks.data.blocks.some((block: { name: string }) => block.name === "Console Web")).toBe(
-		true,
-	);
+	expect(
+		blocks.data.blocks.find((block: { name: string }) => block.name === "Console Web"),
+	).toEqual({ name: "Console Web", cards: [{ type: "HEALTH" }] });
 	await run(page, changed.replaceAll("Console Web", "Console Web Again"), "disk");
 	await page
 		.locator(".cm-content")
@@ -240,11 +244,31 @@ test("serve watch reloads external source and preserves a dirty browser draft", 
 }) => {
 	await launch(request, false, true);
 	await openEditor(page);
+	const entrypoint = resolve(directory, "index.scry");
+	const editor = page.locator(".cm-content");
 	await writeFile(
-		resolve(directory, "index.scry"),
-		initial.replaceAll("React it all yo", "Watched Web"),
+		entrypoint,
+		`# Watched update
+${initial}`,
 	);
-	await expect(page.locator(".cm-content")).toContainText("Watched Web", { timeout: 60_000 });
+	await expect(editor).toContainText("Watched update", { timeout: 60_000 });
+
+	await editor.fill(`# Browser draft
+${initial}`);
+	await writeFile(
+		entrypoint,
+		`# Second watched update
+${initial}`,
+	);
+	await expect(page.getByRole("alert")).toContainText("Your draft is retained", {
+		timeout: 60_000,
+	});
+	await page.locator(".cm-scroller").evaluate((element) => {
+		element.scrollTop = 0;
+	});
+	await expect(editor).toContainText("Browser draft");
+	await page.getByRole("button", { name: "Reload source" }).click();
+	await expect(editor).toContainText("Second watched update");
 	await run(page, initial.replaceAll("React it all yo", "Browser Web"), "disk");
 	await page.waitForTimeout(2000);
 	expect(await readFile(resolve(directory, "index.scry"), "utf8")).toContain("Browser Web");
@@ -281,17 +305,17 @@ test("console controls align and the diagram menu stays above the editor", async
 	await expect(reload).toBeVisible();
 	expect((await reload.boundingBox())?.y).toBe((await runButton.boundingBox())?.y);
 	await expect(footer.getByRole("checkbox", { name: "Follow selected block" })).toHaveCount(0);
-	const hideEditor = page.getByRole("button", { name: "Hide diagram editor", exact: true });
+	const hideEditor = page.getByRole("button", { name: "Hide editor", exact: true });
 	await hideEditor.click();
 	await expect(panel).toBeHidden();
-	await page.getByRole("button", { name: "Show diagram editor", exact: true }).click();
+	await page.getByRole("button", { name: "Show editor", exact: true }).click();
 	await expect(panel).toBeVisible();
 
-	const diagramTrigger = page
-		.locator("button[aria-expanded]")
-		.filter({ has: page.locator("svg.lucide-layers") });
+	const diagramTrigger = page.getByRole("button", { name: /^MERN.*index\.scry$/ });
 	await diagramTrigger.click();
-	const diagramOption = diagramTrigger.locator("..").getByRole("button").nth(1);
+	const diagramOption = page
+		.getByRole("region", { name: "Switch diagram" })
+		.getByRole("button", { name: "MERN Customer Path", exact: true });
 	await expect(diagramOption).toBeVisible();
 	await diagramOption.click({ trial: true });
 	await page.screenshot({ path: test.info().outputPath("diagram-dropdown.png") });

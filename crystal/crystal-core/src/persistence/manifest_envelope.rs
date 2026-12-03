@@ -23,6 +23,15 @@ pub(super) fn parse_manifest_blocks_value(
     artifact_key: &str,
     content: &str,
 ) -> Result<Value, String> {
+    let envelope = parse_manifest_envelope(artifact_key, content)?;
+    Ok(Value::Array(envelope.into_manifest_values()))
+}
+
+/// Apply the same envelope and declaration checks to reads and uploads.
+pub(super) fn parse_manifest_envelope(
+    artifact_key: &str,
+    content: &str,
+) -> Result<GeneratedManifestEnvelope, String> {
     let envelope = serde_json::from_str::<GeneratedManifestEnvelope>(content).map_err(|error| {
         format!("Failed to parse generated manifest artifact {artifact_key} as JSON: {error}")
     })?;
@@ -62,7 +71,7 @@ pub(super) fn parse_manifest_blocks_value(
         }
     }
 
-    Ok(Value::Array(envelope.into_manifest_values()))
+    Ok(envelope)
 }
 
 #[cfg(test)]

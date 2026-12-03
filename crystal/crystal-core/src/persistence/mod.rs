@@ -9,8 +9,8 @@ use uuid::Uuid;
 pub mod documents;
 mod reports;
 pub use reports::{
-    read_delivery_snapshot, read_performance_report, read_reports, read_security_report,
-    read_verification_report, record_report,
+    read_delivery_snapshot, read_health_report, read_performance_report, read_reports,
+    read_secret_presence_report, read_security_report, read_verification_report, record_report,
 };
 mod action_history;
 pub use action_history::{read_action_history, record_action_run};
@@ -39,12 +39,16 @@ pub use models::{ArtifactKind, DatabasePool, GeneratedManifestMap};
 ///
 /// # Errors
 ///
-/// Returns an error if schema bootstrap, upsert execution, or UUID parsing fails.
+/// Rejects invalid value artifacts or storage failures.
 pub async fn persist_generated_manifest(
     pool: &DatabasePool,
     input: &UpsertGeneratedManifestInput,
     request_context: &ManifestRequestContext,
 ) -> Result<Uuid, crate::Error> {
+    if input.artifact_kind == ArtifactKind::Value {
+        manifest_envelope::parse_manifest_envelope(&input.artifact_key, &input.content)
+            .map_err(crate::Error::Validation)?;
+    }
     persist::persist_generated_manifest(pool, input, request_context)
         .await
         .map_err(crate::Error::Storage)
@@ -172,6 +176,69 @@ mod tests {
     async fn test_sqlite_pool() -> Result<DatabasePool, String> {
         let path = std::env::temp_dir().join(format!("scryr-test-{}.db", uuid::Uuid::new_v4()));
         connect_sqlite_path(&path).await.map_err(String::from)
+    }
+
+    #[tokio::test]
+    async fn invalid_card_upload_preserves_current_map_and_ledger()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use crate::manifest::{ManifestRequestContext, UpsertGeneratedManifestInput};
+        use serde_json::json;
+
+        let sqlite = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await?;
+        let pool = DatabasePool::Sqlite(sqlite.clone());
+        let context = ManifestRequestContext {
+            clerk_user_id: "user".into(),
+            clerk_org_id: "org".into(),
+            clerk_org_slug: None,
+            clerk_org_role: Some("org:admin".into()),
+            clerk_org_permissions: vec![],
+        };
+        let mut envelope = json!({
+            "files": [{"path":"index.scry","content":"api = Manifest(name='API')"}],
+            "manifests": [{"name":"API","line_number":1}]
+        });
+        let original = envelope["manifests"].clone();
+        let mut input = UpsertGeneratedManifestInput {
+            artifact_kind: ArtifactKind::Value,
+            artifact_key: "api".into(),
+            folder_path: None,
+            file_name: None,
+            scry_identifier: Some("api".into()),
+            name: Some("API".into()),
+            git_commit_sha: None,
+            content: envelope.to_string(),
+        };
+        super::persist_generated_manifest(&pool, &input, &context).await?;
+        for (key, invalid) in [
+            ("cardTypes", json!(["info", "info"])),
+            (
+                "secrets",
+                json!([{"name":"TOKEN","environment":"prod","value":"test-value"}]),
+            ),
+            (
+                "collections",
+                json!([{"name":"checks","provider":"health"}]),
+            ),
+        ] {
+            envelope["manifests"] = original.clone();
+            envelope["manifests"][0][key] = invalid;
+            input.content = envelope.to_string();
+            assert!(matches!(
+                super::persist_generated_manifest(&pool, &input, &context).await,
+                Err(crate::Error::Validation(_))
+            ));
+        }
+        let blocks =
+            super::read_generated_manifest_json_by_scry_identifier(&pool, "org", "api").await?;
+        assert_eq!(blocks, original);
+        let uploads: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM generated_manifest_uploads")
+            .fetch_one(&sqlite)
+            .await?;
+        assert_eq!(uploads, 1);
+        Ok(())
     }
 
     #[test]

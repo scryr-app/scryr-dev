@@ -1,6 +1,7 @@
 //! GraphQL object and enum types shared by the server and CLI.
 
 mod block;
+mod cards;
 mod health;
 mod json_access;
 mod map;
@@ -9,6 +10,11 @@ mod security;
 mod verification;
 
 pub use block::{Block, Link};
+pub(crate) use cards::validate_card_declarations;
+pub use cards::{
+    Card, CardType, HealthChecksObservation, SecretRequirement, SecretRequirementStatus,
+    secret_requirements,
+};
 pub use health::HealthStatus;
 pub use map::ScryrMap;
 pub use performance::{PerformanceMetrics, PerformanceObservation, PerformanceResult};

@@ -160,7 +160,7 @@ pub fn prepare_save(
         .map_err(|e| e.to_string())?;
     maps.into_iter()
         .map(|map| {
-            super::manifest_envelope::parse_manifest_blocks_value(
+            super::manifest_envelope::parse_manifest_envelope(
                 &map.artifact_key,
                 &map.manifest_json,
             )?;

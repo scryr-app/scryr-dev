@@ -4,10 +4,12 @@ use crate::args::{ObservationArgs, ReportCommand, ReportsArgs};
 use crystal_core::reports::{DependencyAlert, Report, ReportData};
 use serde_json::{Value, json};
 pub(super) mod delivery;
+pub(super) mod health;
 pub(super) mod junit;
 pub(super) mod k6;
 mod local_report;
 mod parsers;
+pub(super) mod secret_presence;
 pub(super) mod trivy;
 
 fn required<'a>(v: Option<&'a str>, name: &str) -> Result<&'a str, String> {
@@ -199,14 +201,12 @@ pub(crate) async fn run(args: &ReportsArgs) -> Result<(), String> {
     };
     let report = Report {
         schema_version: 1,
-        source: match &data {
-            ReportData::Dependencies { .. } => "dependabot",
-            ReportData::Security { .. } => "trivy",
-            ReportData::Performance { .. } => "k6",
-            ReportData::Tests { .. } => "junit",
-            ReportData::Coverage { .. } => a.format.as_deref().unwrap_or("coverage"),
-            ReportData::Deployment { .. } => "cli",
-            ReportData::Delivery { .. } => "github",
+        source: match &args.command {
+            ReportCommand::Dependencies(_) => "dependabot",
+            ReportCommand::Tests(_) => "junit",
+            ReportCommand::Coverage(_) => a.format.as_deref().unwrap_or("coverage"),
+            ReportCommand::Deployment(_) => "cli",
+            ReportCommand::Actions(_) => unreachable!(),
         }
         .into(),
         scope,

@@ -27,6 +27,48 @@ Values serialize as strings. `InterfaceType` remains an import alias for
 `Classification`; its former tuple values and interface metadata properties
 (`category`, `id`, and `description`) are no longer supported.
 
+## Card types
+
+Use `Manifest.card_types` to choose which cards appear on a block. The supported
+types are `INFO`, `HEALTH`, `VULNERABILITIES`, `SECRETS`, `ARTIFACTS`, and
+`DEPLOYMENTS`. Omit the field to infer cards from the manifest's existing
+configuration. Use an empty list to hide all cards for the block. Collectors
+continue to use their declared settings when their cards are hidden.
+
+```python
+from scryr import CardType, Collection, Manifest, SecretRequirement
+
+api = Manifest(
+    name="Customer API",
+    manifest_id="customer-api",
+    card_types=[CardType.INFO, CardType.HEALTH, CardType.SECRETS],
+    secrets=[SecretRequirement(name="DATABASE_PASSWORD", environment="staging")],
+    collections=[
+        Collection(name="api-checks", provider="health", report_path="reports/checks.json"),
+        Collection(name="api-secrets", provider="secret-presence"),
+    ],
+)
+```
+
+Use a stable `manifest_id` for evidence. Info reads the block's `Info` section and
+related diagrams. Health also reads existing JUnit and k6 evidence.
+Vulnerabilities reads Trivy findings. Artifacts and Deployments share the
+configured GitHub delivery snapshot.
+
+Run lint, type checks, and tests in CI and write a health report next to the
+entrypoint using the declared relative path. The normalized report format is
+`{"checks":[{"name":"ruff","category":"lint","status":"passed"}]}`. Categories
+are `lint`, `type-check`, and `test`. Statuses are `passed`, `failed`, and
+`skipped`. Import it with `scryr collect api-checks` when CI sets
+`GITHUB_SHA` to the checked revision. Otherwise pass the full checked revision
+with `--git-commit-sha`.
+
+Run `scryr collect api-secrets --environment staging` in the environment where
+the required variables are expected. A single collection serves the declared
+environments. Each run checks the selected environment and records names,
+environment, availability, and observation time. Declare references as names
+in `index.scry` and supply values through the runner's secret configuration.
+
 ## Info fields
 
 Enum fields are typed lists and default to empty. `deployments` combines hosting

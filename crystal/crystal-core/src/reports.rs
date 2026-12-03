@@ -1,8 +1,11 @@
 //! Versioned operational observations, independent of manifest generation.
+#![allow(clippy::unused_async_trait_impl)] // async-graphql enum derives require async.
 pub use crate::graphql_types::{PerformanceMetrics, SecurityFinding, SecuritySeverity};
+use async_graphql::{Enum, SimpleObject};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::collections::HashSet;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -78,6 +81,12 @@ pub enum ReportData {
     Security {
         /// Findings from the completed scan, possibly empty.
         findings: Vec<SecurityFinding>,
+        /// Scanner-reported input label, including on scans with no findings.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        target: Option<String>,
+        /// Immutable image identity when explicitly provided by the scanner.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        image_digest: Option<String>,
     },
     /// HTTP load test for a specific customer workflow and environment.
     Performance {
@@ -87,6 +96,18 @@ pub enum ReportData {
         environment: String,
         /// Measured request performance and corresponding thresholds.
         metrics: PerformanceMetrics,
+    },
+    /// CI lint, type-check, and test check outcomes for a Git revision.
+    Health {
+        /// Checks completed or skipped in this collection.
+        checks: Vec<HealthCheck>,
+    },
+    /// Presence of configured secret names in a single runner environment.
+    SecretPresence {
+        /// Environment checked by the runner.
+        environment: String,
+        /// Names and availability only.
+        requirements: Vec<SecretPresence>,
     },
     /// One environment deployment observation.
     Deployment {
@@ -98,6 +119,84 @@ pub enum ReportData {
         version: String,
     },
 }
+/// Category of CI check.
+#[derive(Clone, Copy, Debug, Deserialize, Enum, Eq, Hash, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum HealthCategory {
+    /// Linter.
+    Lint,
+    /// Static type checker.
+    TypeCheck,
+    /// Test runner.
+    Test,
+}
+
+/// Result reported by the check runner.
+#[derive(Clone, Copy, Debug, Deserialize, Enum, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum HealthCheckStatus {
+    /// Check succeeded.
+    Passed,
+    /// Check failed.
+    Failed,
+    /// Check did not run.
+    Skipped,
+}
+
+/// One check result, without command output.
+#[derive(Clone, Debug, Deserialize, Serialize, SimpleObject)]
+#[serde(deny_unknown_fields)]
+pub struct HealthCheck {
+    /// Stable label for the check.
+    pub name: String,
+    /// Kind of check.
+    pub category: HealthCategory,
+    /// Outcome from the runner.
+    pub status: HealthCheckStatus,
+}
+
+/// Availability of a declared secret.
+#[derive(Clone, Copy, Debug, Deserialize, Enum, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SecretStatus {
+    /// Set in the checked environment.
+    Available,
+    /// Missing in the checked environment.
+    Missing,
+    /// No applicable observation was found.
+    Unknown,
+}
+
+/// Stored availability evidence for a secret name.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct SecretPresence {
+    /// Environment variable name.
+    pub name: String,
+    /// Availability recorded by the runner.
+    pub status: SecretStatus,
+}
+
+/// Whether the identifier is an ASCII environment variable name.
+#[must_use]
+pub fn is_secret_name(name: &str) -> bool {
+    name.len() <= 256
+        && name.starts_with(|c: char| c == '_' || c.is_ascii_alphabetic())
+        && name
+            .bytes()
+            .all(|byte| byte == b'_' || byte.is_ascii_alphanumeric())
+}
+
+/// Whether the name is a bounded environment slug.
+#[must_use]
+pub fn is_secret_environment(environment: &str) -> bool {
+    environment.len() <= 128
+        && environment.starts_with(|c: char| c.is_ascii_alphanumeric())
+        && environment
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 /// A dependency security finding from a complete provider snapshot.
@@ -129,6 +228,8 @@ impl Report {
             ReportData::Deployment { .. } => "deployment",
             ReportData::Security { .. } => "security",
             ReportData::Performance { .. } => "performance",
+            ReportData::Health { .. } => "health",
+            ReportData::SecretPresence { .. } => "secretPresence",
         }
     }
     /// Validate the version, identities, counts and provider states.
@@ -188,30 +289,25 @@ impl Report {
                 manifest_path,
                 alerts,
             } => {
-                if repository.split('/').count() != 2 || manifest_path.is_empty() {
-                    return Err("repository and manifest path are required".into());
-                }
-                let mut ids = std::collections::HashSet::new();
-                for a in alerts {
-                    if !ids.insert(a.number)
-                        || a.package.is_empty()
-                        || a.manifest_path != *manifest_path
-                        || !matches!(
-                            a.state.as_str(),
-                            "open" | "fixed" | "dismissed" | "auto_dismissed"
-                        )
-                        || !matches!(a.severity.as_str(), "low" | "medium" | "high" | "critical")
-                    {
-                        return Err("invalid or duplicate dependency alert".into());
-                    }
-                }
+                Self::validate_dependencies(repository, manifest_path, alerts)?;
             }
-            ReportData::Security { findings } => self.validate_security(findings)?,
+            ReportData::Security {
+                findings,
+                target,
+                image_digest,
+            } => self.validate_security(findings, target.as_deref(), image_digest.as_deref())?,
             ReportData::Performance {
                 scenario,
                 environment,
                 metrics,
             } => self.validate_performance(scenario, environment, metrics)?,
+            ReportData::Health { checks } => self.validate_health(checks)?,
+            ReportData::SecretPresence {
+                environment,
+                requirements,
+            } => {
+                self.validate_secret_presence(environment, requirements)?;
+            }
             ReportData::Deployment {
                 environment,
                 status,
@@ -233,6 +329,72 @@ impl Report {
         }
         Ok(())
     }
+    fn validate_dependencies(
+        repository: &str,
+        manifest_path: &str,
+        alerts: &[DependencyAlert],
+    ) -> Result<(), String> {
+        if repository.split('/').count() != 2 || manifest_path.is_empty() {
+            return Err("repository and manifest path are required".into());
+        }
+        let mut ids = std::collections::HashSet::new();
+        for a in alerts {
+            if !ids.insert(a.number)
+                || a.package.is_empty()
+                || a.manifest_path != manifest_path
+                || !matches!(
+                    a.state.as_str(),
+                    "open" | "fixed" | "dismissed" | "auto_dismissed"
+                )
+                || !matches!(a.severity.as_str(), "low" | "medium" | "high" | "critical")
+            {
+                return Err("invalid or duplicate dependency alert".into());
+            }
+        }
+        Ok(())
+    }
+
+    fn validate_health(&self, checks: &[HealthCheck]) -> Result<(), String> {
+        let mut identities = HashSet::new();
+        if self.source != "health"
+            || !self.commit_sha.as_deref().is_some_and(is_full_commit_sha)
+            || checks.is_empty()
+            || checks.len() > 256
+            || checks.iter().any(|check| {
+                check.name.trim().is_empty()
+                    || check.name.len() > 128
+                    || !identities.insert((check.category, check.name.as_str()))
+            })
+        {
+            return Err(
+                "health reports require a full Git commit hash and unique named checks".into(),
+            );
+        }
+        Ok(())
+    }
+
+    fn validate_secret_presence(
+        &self,
+        environment: &str,
+        requirements: &[SecretPresence],
+    ) -> Result<(), String> {
+        let mut names = HashSet::new();
+        if self.source != "secret-presence"
+            || !is_secret_environment(environment)
+            || self.report_url.is_some()
+            || requirements.is_empty()
+            || requirements.len() > 256
+            || requirements.iter().any(|entry| {
+                !is_secret_name(&entry.name)
+                    || !names.insert(entry.name.as_str())
+                    || entry.status == SecretStatus::Unknown
+            })
+        {
+            return Err("secret presence reports require an environment and unique names with observed availability".into());
+        }
+        Ok(())
+    }
+
     fn validate_performance(
         &self,
         scenario: &str,
@@ -252,7 +414,21 @@ impl Report {
         metrics.validate()
     }
 
-    fn validate_security(&self, findings: &[SecurityFinding]) -> Result<(), String> {
+    fn validate_security(
+        &self,
+        findings: &[SecurityFinding],
+        target: Option<&str>,
+        image_digest: Option<&str>,
+    ) -> Result<(), String> {
+        if target.is_some_and(|target| {
+            target.trim().is_empty() || target.len() > 512 || target.chars().any(char::is_control)
+        }) || image_digest.is_some_and(|digest| {
+            !digest.strip_prefix("sha256:").is_some_and(|hex| {
+                hex.len() == 64 && hex.bytes().all(|byte| byte.is_ascii_hexdigit())
+            })
+        }) {
+            return Err("invalid scan target or image digest".into());
+        }
         if self.source != "trivy" || !self.commit_sha.as_deref().is_some_and(is_full_commit_sha) {
             return Err("security reports require Trivy and a full Git commit hash".into());
         }
@@ -316,7 +492,9 @@ impl Report {
             ReportData::Deployment { .. }
             | ReportData::Delivery { .. }
             | ReportData::Security { .. }
-            | ReportData::Performance { .. } => json!({}),
+            | ReportData::Performance { .. }
+            | ReportData::Health { .. }
+            | ReportData::SecretPresence { .. } => json!({}),
         }
     }
 }

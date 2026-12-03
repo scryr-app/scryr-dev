@@ -1,6 +1,10 @@
 //! GraphQL block types backed by raw manifest JSON.
 #![allow(clippy::unused_async_trait_impl)] // async-graphql requires async field resolvers.
 
+use super::cards::{
+    ArtifactsCard, Card, CardType, DeploymentsCard, HealthCard, InfoCard, SecretsCard,
+    VulnerabilitiesCard, resolved_cards,
+};
 use super::json_access::{section_string_array_or_top, section_string_or_top};
 use async_graphql::{Object, SimpleObject};
 use serde_json::Value;
@@ -13,6 +17,17 @@ pub struct Block {
 }
 
 impl Block {
+    fn card_data<T: serde::de::DeserializeOwned>(
+        &self,
+        key: &str,
+    ) -> async_graphql::Result<Option<T>> {
+        self.raw_json
+            .get(key)
+            .map(T::deserialize)
+            .transpose()
+            .map_err(|error| async_graphql::Error::new(error.to_string()))
+    }
+
     fn delivery_config(&self) -> Result<Option<crate::delivery::GitHubDelivery>, String> {
         let Some(value) = self.raw_json.get("delivery").filter(|v| !v.is_null()) else {
             return Ok(None);
@@ -48,40 +63,59 @@ pub struct Link {
 
 #[Object]
 impl Block {
+    /// Cards explicitly selected by the manifest or inferred from legacy sections.
+    /// # Errors
+    /// Rejects malformed card declarations and observations.
+    pub async fn cards(&self) -> async_graphql::Result<Vec<Card>> {
+        let kinds = resolved_cards(&self.raw_json).map_err(async_graphql::Error::new)?;
+        let mut cards = Vec::with_capacity(kinds.len());
+        for kind in kinds {
+            let card = match kind {
+                CardType::Info => Card::Info(InfoCard { r#type: kind }),
+                CardType::Health => Card::Health(HealthCard {
+                    r#type: kind,
+                    verification: self.card_data("verificationResult")?,
+                    performance: self.card_data("performanceResult")?,
+                    checks: self.card_data("healthChecks")?.unwrap_or_default(),
+                    missing_collections: self
+                        .card_data("missingHealthCollections")?
+                        .unwrap_or_default(),
+                }),
+                CardType::Vulnerabilities => Card::Vulnerabilities(VulnerabilitiesCard {
+                    r#type: kind,
+                    security: self.card_data("securityResult")?,
+                }),
+                CardType::Secrets => Card::Secrets(SecretsCard {
+                    r#type: kind,
+                    requirements: self.card_data("secretStatuses")?.unwrap_or_default(),
+                }),
+                CardType::Artifacts => Card::Artifacts(ArtifactsCard { r#type: kind }),
+                CardType::Deployments => Card::Deployments(DeploymentsCard { r#type: kind }),
+            };
+            cards.push(card);
+        }
+        Ok(cards)
+    }
+
     /// Declared `JUnit` collection and the latest observation attached by the server.
     /// # Errors
     /// Rejects malformed verification data.
     pub async fn verification(&self) -> async_graphql::Result<Option<super::VerificationResult>> {
-        self.raw_json
-            .get("verificationResult")
-            .cloned()
-            .map(serde_json::from_value)
-            .transpose()
-            .map_err(|error| async_graphql::Error::new(error.to_string()))
+        self.card_data("verificationResult")
     }
 
     /// Declared vulnerability scan and its organization-scoped observation.
     /// # Errors
     /// Rejects malformed security data.
     pub async fn security(&self) -> async_graphql::Result<Option<super::SecurityResult>> {
-        self.raw_json
-            .get("securityResult")
-            .cloned()
-            .map(serde_json::from_value)
-            .transpose()
-            .map_err(|error| async_graphql::Error::new(error.to_string()))
+        self.card_data("securityResult")
     }
 
     /// Declared load test and its organization-scoped observation.
     /// # Errors
     /// Rejects malformed performance data.
     pub async fn performance(&self) -> async_graphql::Result<Option<super::PerformanceResult>> {
-        self.raw_json
-            .get("performanceResult")
-            .cloned()
-            .map(serde_json::from_value)
-            .transpose()
-            .map_err(|error| async_graphql::Error::new(error.to_string()))
+        self.card_data("performanceResult")
     }
 
     /// Declarative GitHub delivery sources, without credentials or network access.

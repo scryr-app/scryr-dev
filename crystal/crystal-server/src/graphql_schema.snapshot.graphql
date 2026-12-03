@@ -48,7 +48,23 @@ enum ArtifactKind {
 	schema
 }
 
+"""
+Artifact card backed by the block's delivery configuration and snapshot.
+"""
+type ArtifactsCard {
+	"""
+	Category shared by the map's selectors.
+	"""
+	type: CardType!
+}
+
 type Block {
+	"""
+	Cards explicitly selected by the manifest or inferred from legacy sections.
+	# Errors
+	Rejects malformed card declarations and observations.
+	"""
+	cards: [Card!]!
 	"""
 	Declared `JUnit` collection and the latest observation attached by the server.
 	# Errors
@@ -168,6 +184,41 @@ type Block {
 }
 
 """
+One typed card exposed by a block.
+"""
+union Card = InfoCard | HealthCard | VulnerabilitiesCard | SecretsCard | ArtifactsCard | DeploymentsCard
+
+"""
+Presentation and evidence category selected by a manifest.
+"""
+enum CardType {
+	"""
+	Static description, technology, and links.
+	"""
+	INFO
+	"""
+	Lint, type-check, test, and performance evidence.
+	"""
+	HEALTH
+	"""
+	Dependency or image vulnerabilities.
+	"""
+	VULNERABILITIES
+	"""
+	Availability of required secret names.
+	"""
+	SECRETS
+	"""
+	Build outputs and provenance.
+	"""
+	ARTIFACTS
+	"""
+	Reported deployments and observed runtime identity.
+	"""
+	DEPLOYMENTS
+}
+
+"""
 Implement the DateTime<Utc> scalar
 
 The input/output is a string in RFC3339 format.
@@ -214,6 +265,14 @@ type DeliveryArtifact {
 	Verified cryptographic provenance, never inferred from build success.
 	"""
 	provenance: DeliveryVerification!
+	"""
+	Resolved identity of the recorded checksum.
+	"""
+	digestIdentity: DeliveryDigestIdentity!
+	"""
+	Whether the recorded checksum identifies a packaging archive.
+	"""
+	archive: Boolean!
 }
 
 """
@@ -536,6 +595,24 @@ enum DeliveryDeploymentStatus {
 	INACTIVE
 	"""
 	Unknown.
+	"""
+	UNKNOWN
+}
+
+"""
+What an inventory checksum identifies for deployment and rollback assessment.
+"""
+enum DeliveryDigestIdentity {
+	"""
+	The package containing an output.
+	"""
+	ARCHIVE
+	"""
+	The deployable output itself.
+	"""
+	RUNNABLE
+	"""
+	Available evidence does not establish the type of content.
 	"""
 	UNKNOWN
 }
@@ -1002,6 +1079,16 @@ enum DeliveryVerification {
 	UNKNOWN
 }
 
+"""
+Deployment card backed by the block's delivery snapshot and assessments.
+"""
+type DeploymentsCard {
+	"""
+	Category shared by the map's selectors.
+	"""
+	type: CardType!
+}
+
 type GeneratedManifestMutationRoot {
 	"""
 	Save source and all its diagram artifacts with optimistic concurrency.
@@ -1098,6 +1185,108 @@ type GitHubRepository {
 }
 
 """
+Verification, CI checks, and load tests.
+"""
+type HealthCard {
+	"""
+	Category shared by the map's selectors.
+	"""
+	type: CardType!
+	"""
+	Unit or integration test evidence.
+	"""
+	verification: VerificationResult
+	"""
+	Load-test evidence.
+	"""
+	performance: PerformanceResult
+	"""
+	Latest evidence for each configured check collection.
+	"""
+	checks: [HealthChecksObservation!]!
+	"""
+	Names of configured check collections that have never reported.
+	"""
+	missingCollections: [String!]!
+}
+
+"""
+Category of CI check.
+"""
+enum HealthCategory {
+	"""
+	Linter.
+	"""
+	LINT
+	"""
+	Static type checker.
+	"""
+	TYPE_CHECK
+	"""
+	Test runner.
+	"""
+	TEST
+}
+
+"""
+One check result, without command output.
+"""
+type HealthCheck {
+	"""
+	Stable label for the check.
+	"""
+	name: String!
+	"""
+	Kind of check.
+	"""
+	category: HealthCategory!
+	"""
+	Outcome from the runner.
+	"""
+	status: HealthCheckStatus!
+}
+
+"""
+Result reported by the check runner.
+"""
+enum HealthCheckStatus {
+	"""
+	Check succeeded.
+	"""
+	PASSED
+	"""
+	Check failed.
+	"""
+	FAILED
+	"""
+	Check did not run.
+	"""
+	SKIPPED
+}
+
+"""
+CI observation for one named collection.
+"""
+type HealthChecksObservation {
+	"""
+	Name of the collection.
+	"""
+	name: String!
+	"""
+	Code revision checked.
+	"""
+	commitSha: String!
+	"""
+	Source observation timestamp.
+	"""
+	observedAt: String!
+	"""
+	Outcomes from the check runner.
+	"""
+	checks: [HealthCheck!]!
+}
+
+"""
 Health check result exposed over GraphQL and HTTP.
 """
 type HealthStatus {
@@ -1113,6 +1302,16 @@ type HealthStatus {
 	Details about the database health check result.
 	"""
 	databaseMessage: String!
+}
+
+"""
+Static card backed by the block's Info fields.
+"""
+type InfoCard {
+	"""
+	Category shared by the map's selectors.
+	"""
+	type: CardType!
 }
 
 """
@@ -1274,6 +1473,60 @@ type ScryrMap {
 }
 
 """
+A secret declaration with availability from the corresponding runner.
+"""
+type SecretRequirementStatus {
+	"""
+	Environment variable name.
+	"""
+	name: String!
+	"""
+	Environment that requires the secret.
+	"""
+	environment: String!
+	"""
+	Observed availability or unknown.
+	"""
+	status: SecretStatus!
+	"""
+	Time of the observation, when present.
+	"""
+	observedAt: String
+}
+
+"""
+Availability of a declared secret.
+"""
+enum SecretStatus {
+	"""
+	Set in the checked environment.
+	"""
+	AVAILABLE
+	"""
+	Missing in the checked environment.
+	"""
+	MISSING
+	"""
+	No applicable observation was found.
+	"""
+	UNKNOWN
+}
+
+"""
+Required secrets scoped to their environments.
+"""
+type SecretsCard {
+	"""
+	Category shared by the map's selectors.
+	"""
+	type: CardType!
+	"""
+	Declared secret names and their availability.
+	"""
+	requirements: [SecretRequirementStatus!]!
+}
+
+"""
 One vulnerable package in a scanned dependency file.
 """
 type SecurityFinding {
@@ -1319,6 +1572,14 @@ type SecurityObservation {
 	Browser-safe link to the producing CI run, when available.
 	"""
 	reportUrl: String
+	"""
+	Scanner-reported input label, even when there were no findings.
+	"""
+	target: String
+	"""
+	Immutable scanned image identity, when known.
+	"""
+	imageDigest: String
 	"""
 	Findings from the completed scan, possibly empty.
 	"""
@@ -1475,6 +1736,20 @@ type VerificationResult {
 	Latest observation, if a report was collected.
 	"""
 	result: VerificationObservation
+}
+
+"""
+Dependency or image scanning card.
+"""
+type VulnerabilitiesCard {
+	"""
+	Category shared by the map's selectors.
+	"""
+	type: CardType!
+	"""
+	Declared scan and latest evidence.
+	"""
+	security: SecurityResult
 }
 
 """

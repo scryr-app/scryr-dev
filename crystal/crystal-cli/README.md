@@ -403,17 +403,60 @@ to preview the report or add `every_seconds` to select the collection in
 is known. GitHub Actions supplies revision and workflow run metadata by default.
 The optional `connection` identifies the outgoing edge to highlight on failure.
 
-### Security
+### Health check summaries
 
-To enable the Security card, give the block a stable `manifest_id`, declare
-`security=TrivySecurity(report_path="path/to/trivy.json")`, and add a named
-`Collection(name="security-scan", provider="trivy")`. Import `TrivySecurity` from
-`scryr` and use a report path relative to the manifest entrypoint. Generate a
-Trivy repository vulnerability report in JSON format, then run
-`scryr collect security-scan` against the same endpoint used to push the diagram.
-The collector uses the report's Git metadata when present. For a report that
-lacks Git metadata, pass the full hash of the scanned commit with
-`--git-commit-sha` or supply it through `GITHUB_SHA`.
+Add a stable manifest ID and declare
+`Collection(name="api-health", provider="health", report_path="reports/health.json")`.
+Have the CI job run its checks and write a JSON summary after they complete.
+Write the file even when a check fails. The file contains the observed status
+for each executed or skipped check:
+
+```json
+{
+  "checks": [
+    {"name": "ruff", "category": "lint", "status": "passed"},
+    {"name": "ty", "category": "type-check", "status": "failed"},
+    {"name": "pytest", "category": "test", "status": "skipped"}
+  ]
+}
+```
+
+Run `scryr collect api-health` in GitHub Actions, where `GITHUB_SHA` identifies
+the revision. If CI checks a different revision, or collection runs locally,
+pass the full tested commit with `--git-commit-sha`. The collector uses the
+file's modification time as the observation time. JUnit collections can still
+provide test totals and the connection to highlight when a test fails.
+
+### Vulnerabilities
+
+To enable the Vulnerabilities card, give the block a stable `manifest_id`,
+declare `security=TrivySecurity(report_path="path/to/trivy.json")`, and add a
+named `Collection(name="security-scan", provider="trivy")`. Import
+`TrivySecurity` from `scryr` and use a report path relative to the manifest
+entrypoint. Generate a Trivy repository, filesystem, or container image
+vulnerability report in JSON format, then run `scryr collect security-scan`
+against the same endpoint used to push the diagram.
+
+The collector uses the report's Git metadata when available. For scans without
+Git metadata, pass the full hash of the source commit with `--git-commit-sha`
+or supply it through `GITHUB_SHA`. The image digest comes from an explicit
+digest reference or from registry metadata with one distinct digest.
+
+### Secret availability
+
+Declare each required environment variable by name and environment, for example
+`secrets=[SecretRequirement(name="DATABASE_URL", environment="staging")]`, and
+add `Collection(name="api-secrets", provider="secret-presence")` to the same
+manifest. Run this collection in the trusted job that receives those variables:
+
+```sh
+scryr collect api-secrets --environment staging
+```
+
+The collector checks only the selected environment's declared names. An unset or
+empty variable is marked missing. The report contains the names, environment,
+statuses, and observation time. Availability in the runner is reported as of
+that observation. Use `--dry-run` to inspect the presence-only payload.
 
 ### Performance evidence (k6)
 
@@ -532,7 +575,8 @@ scryr collect --watch                    # Run scheduled collections locally
 Watch runs each scheduled collection immediately, then waits its configured
 interval after each attempt. Restart the process after editing the manifest.
 Omit `every_seconds` for
-manual collection. Serve or push the diagram to the same Scryr endpoint to view
+manual collection. Pass `--environment` whenever the selection includes a
+secret-presence collection. Serve or push the diagram to the same Scryr endpoint to view
 the collected evidence. Existing delivery manifests also work with one-shot
 collection using their stable manifest ID as the collection name.
 
@@ -597,7 +641,12 @@ A successful GitHub deployment does not prove what is running. Runtime and
 compatibility reports must be produced by configured workflows that actually
 inspect the environment and test the candidate version. Missing evidence stays
 unknown; expired evidence stays stale. Artifact provenance is not a reproducible
-build claim, and an Actions archive digest is not the digest of a binary inside it.
+build claim. Rollback availability and provenance checks require the digest of a
+runnable output. Actions artifacts and recognized release archives carry archive
+checksums. OCI images carry runnable digests. A GitHub release asset with an
+ambiguous file type has unknown digest identity. In an imported snapshot, an
+inventory producer can set the artifact's `digestIdentity` to `"runnable"` when
+it verifies that the checksum identifies the deployable file itself.
 
 ## Query declared providers
 

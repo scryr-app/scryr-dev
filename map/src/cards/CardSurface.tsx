@@ -18,6 +18,7 @@ export function CardSurface({
 	focusId,
 	color,
 	titleInteractive,
+	hovered,
 	children,
 }: {
 	width: number;
@@ -25,6 +26,7 @@ export function CardSurface({
 	focusId: string;
 	color: string;
 	titleInteractive: boolean;
+	hovered: boolean;
 	children: ReactNode;
 }) {
 	// Html uses a separate DOM root; keep card data hooks on the app query cache.
@@ -32,7 +34,7 @@ export function CardSurface({
 	const { focusedIds, expandedId, isSelecting, cards, focusCard, closeFocus } = useCardFocus();
 	const visibleIds = expandedId ? [expandedId] : focusedIds;
 	const focused = visibleIds.includes(focusId);
-	const interactive = focused && !isSelecting;
+	const interactive = !isSelecting && (focused || (!focusedIds.length && hovered));
 	const size = useThree((state) => state.size);
 	const foreground = useCardForeground();
 	const group = useRef<Group>(null);
@@ -72,7 +74,7 @@ export function CardSurface({
 		backgroundColor: color,
 		width: layout.pixelWidth,
 		height: layout.pixelHeight,
-		pointerEvents: interactive ? "auto" : "none",
+		pointerEvents: focused && interactive ? "auto" : "none",
 	} as CSSProperties;
 
 	useFrame(() => {
@@ -116,7 +118,7 @@ export function CardSurface({
 						aria-label={label}
 						aria-hidden={!interactive && !titleInteractive}
 						inert={!interactive && !titleInteractive}
-						tabIndex={interactive ? 0 : -1}
+						tabIndex={focused && interactive ? 0 : -1}
 						onPointerDown={(event) => event.stopPropagation()}
 						onPointerUp={(event) => event.stopPropagation()}
 						onPointerMove={(event) => event.stopPropagation()}

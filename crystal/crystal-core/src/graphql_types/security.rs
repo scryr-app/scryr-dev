@@ -58,6 +58,10 @@ pub struct SecurityObservation {
     pub observed_at: String,
     /// Browser-safe link to the producing CI run, when available.
     pub report_url: Option<String>,
+    /// Scanner-reported input label, even when there were no findings.
+    pub target: Option<String>,
+    /// Immutable scanned image identity, when known.
+    pub image_digest: Option<String>,
     /// Findings from the completed scan, possibly empty.
     pub findings: Vec<SecurityFinding>,
 }

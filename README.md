@@ -58,25 +58,28 @@ Use `mise run verify` for the full checks without applying fixes. Component
 checks are `verify:manifest`, `verify:crystal`, and `verify:map`.
 `mise run release` and `mise run deploy` show the maintainer workflows and inputs.
 
-### Collect Verification results
+### Collect Health results
 
-The Scryr CLI block in `index.scry` declares a JUnit collection named
-`scryr-tests`. With a local Scryr server running, load this diagram, generate the
-report, and collect it:
+The Scryr CLI block in `index.scry` declares `scryr-checks` for lint and
+type-check outcomes and `scryr-tests` for JUnit results. With a local Scryr
+server running, load the diagram, generate the reports, and collect them:
 
 ```sh
-scryr push --endpoint http://127.0.0.1:8000/graphql
+revision="$(git rev-parse HEAD)"
+scryr push --git-commit-sha "$revision" --endpoint http://127.0.0.1:8000/graphql
+mise run contribute:health:report
 mise run contribute:verification:report
-scryr collect scryr-tests --endpoint http://127.0.0.1:8000/graphql
+scryr collect scryr-checks --git-commit-sha "$revision" --endpoint http://127.0.0.1:8000/graphql
+scryr collect scryr-tests --git-commit-sha "$revision" --endpoint http://127.0.0.1:8000/graphql
 ```
 
 Run collection after the suite finishes, including when tests fail. Add
 `--dry-run` to preview the observation. Provide `--git-commit-sha` if you know
 which revision produced the report. In GitHub Actions, Scryr also reads the
-workflow commit and run details from the environment. Open the CLI block's
-**Verification** card to see the collected result.
+workflow commit and run details from the environment. The **Health** card
+shows the collected checks and structured test results.
 
-### Collect Security results
+### Collect Vulnerabilities results
 
 With Trivy 0.65.0 or newer installed and a local Scryr server running, scan the
 current committed source and collect dependency findings for the CLI block:
@@ -87,14 +90,14 @@ scryr push --git-commit-sha "$(git rev-parse HEAD)" --endpoint http://127.0.0.1:
 scryr collect scryr-security --endpoint http://127.0.0.1:8000/graphql
 ```
 
-Open the block's **Security** card to see the scanned commit, finding severity,
+Open the block's **Vulnerabilities** card to see the scanned commit, finding severity,
 affected packages, and available fixes. Rerun the report task to refresh the scan.
 
 ### Collect Performance results
 
 Declare a k6 collection on a block and import the JSON summary from a load test
-with `scryr collect checkout-performance`. The **Performance** card shows
-actual throughput, p95 latency, and HTTP error rate against the run's
+with `scryr collect checkout-performance`. The **Performance** section of
+the **Health** card shows actual throughput, p95 latency, and HTTP error rate against the run's
 thresholds for the tested commit. See the
 [k6 collection example](crystal/crystal-cli/README.md#performance-evidence-k6).
 

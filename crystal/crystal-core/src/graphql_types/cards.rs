@@ -1,0 +1,272 @@
+//! Per-block card declarations and normalized evidence returned by GraphQL.
+#![allow(clippy::unused_async_trait_impl)] // async-graphql enum derives require async.
+
+use super::{PerformanceResult, SecurityResult, VerificationResult};
+use crate::reports::{HealthCheck, SecretStatus, is_secret_environment, is_secret_name};
+use async_graphql::{Enum, SimpleObject, Union};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde_json::Value;
+use std::collections::HashSet;
+
+/// Presentation and evidence category selected by a manifest.
+#[derive(Clone, Copy, Debug, Deserialize, Enum, Eq, Hash, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CardType {
+    /// Static description, technology, and links.
+    Info,
+    /// Lint, type-check, test, and performance evidence.
+    Health,
+    /// Dependency or image vulnerabilities.
+    Vulnerabilities,
+    /// Availability of required secret names.
+    Secrets,
+    /// Build outputs and provenance.
+    Artifacts,
+    /// Reported deployments and observed runtime identity.
+    Deployments,
+}
+
+/// One typed card exposed by a block.
+#[derive(Union)]
+pub enum Card {
+    /// Static block metadata.
+    Info(InfoCard),
+    /// Checks for the block.
+    Health(HealthCard),
+    /// Vulnerability evidence.
+    Vulnerabilities(VulnerabilitiesCard),
+    /// Secret availability.
+    Secrets(SecretsCard),
+    /// Build outputs from the block's shared delivery evidence.
+    Artifacts(ArtifactsCard),
+    /// Deployments from the block's shared delivery evidence.
+    Deployments(DeploymentsCard),
+}
+
+/// Static card backed by the block's Info fields.
+#[derive(SimpleObject)]
+pub struct InfoCard {
+    /// Category shared by the map's selectors.
+    pub r#type: CardType,
+}
+
+/// Verification, CI checks, and load tests.
+#[derive(SimpleObject)]
+pub struct HealthCard {
+    /// Category shared by the map's selectors.
+    pub r#type: CardType,
+    /// Unit or integration test evidence.
+    pub verification: Option<VerificationResult>,
+    /// Load-test evidence.
+    pub performance: Option<PerformanceResult>,
+    /// Latest evidence for each configured check collection.
+    pub checks: Vec<HealthChecksObservation>,
+    /// Names of configured check collections that have never reported.
+    pub missing_collections: Vec<String>,
+}
+
+/// CI observation for one named collection.
+#[derive(Deserialize, Serialize, SimpleObject)]
+#[serde(rename_all = "camelCase")]
+pub struct HealthChecksObservation {
+    /// Name of the collection.
+    pub name: String,
+    /// Code revision checked.
+    pub commit_sha: String,
+    /// Source observation timestamp.
+    pub observed_at: String,
+    /// Outcomes from the check runner.
+    pub checks: Vec<HealthCheck>,
+}
+
+/// Dependency or image scanning card.
+#[derive(SimpleObject)]
+pub struct VulnerabilitiesCard {
+    /// Category shared by the map's selectors.
+    pub r#type: CardType,
+    /// Declared scan and latest evidence.
+    pub security: Option<SecurityResult>,
+}
+
+/// Required secrets scoped to their environments.
+#[derive(SimpleObject)]
+pub struct SecretsCard {
+    /// Category shared by the map's selectors.
+    pub r#type: CardType,
+    /// Declared secret names and their availability.
+    pub requirements: Vec<SecretRequirementStatus>,
+}
+
+/// A secret declaration with availability from the corresponding runner.
+#[derive(Deserialize, Serialize, SimpleObject)]
+#[serde(rename_all = "camelCase")]
+pub struct SecretRequirementStatus {
+    /// Environment variable name.
+    pub name: String,
+    /// Environment that requires the secret.
+    pub environment: String,
+    /// Observed availability or unknown.
+    pub status: SecretStatus,
+    /// Time of the observation, when present.
+    pub observed_at: Option<String>,
+}
+
+/// Artifact card backed by the block's delivery configuration and snapshot.
+#[derive(SimpleObject)]
+pub struct ArtifactsCard {
+    /// Category shared by the map's selectors.
+    pub r#type: CardType,
+}
+
+/// Deployment card backed by the block's delivery snapshot and assessments.
+#[derive(SimpleObject)]
+pub struct DeploymentsCard {
+    /// Category shared by the map's selectors.
+    pub r#type: CardType,
+}
+
+/// A manifest's declaration contains only an environment variable name and scope.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SecretRequirement {
+    /// Environment variable name.
+    pub name: String,
+    /// Runner environment that requires the secret.
+    pub environment: String,
+}
+
+/// Decode and validate explicit card choices while preserving omitted vs empty.
+///
+/// # Errors
+/// Rejects malformed choices and repeated categories.
+pub(crate) fn explicit_cards(value: Option<&Value>) -> Result<Option<Vec<CardType>>, String> {
+    let cards = value.map(parse::<Vec<CardType>>).transpose()?;
+    if let Some(cards) = &cards {
+        let mut types = HashSet::new();
+        if cards.iter().any(|kind| !types.insert(kind)) {
+            return Err("cardTypes must be unique".into());
+        }
+    }
+    Ok(cards)
+}
+
+/// Read the name and environment pairs permitted in a secret declaration.
+///
+/// # Errors
+/// Rejects undeclared fields, invalid identifiers, and duplicate pairs.
+pub fn secret_requirements(value: Option<&Value>) -> Result<Vec<SecretRequirement>, String> {
+    let requirements = value
+        .map(parse::<Vec<SecretRequirement>>)
+        .transpose()
+        .map_err(|_| "secrets must contain only name and environment".to_owned())?
+        .unwrap_or_default();
+    let mut keys = HashSet::new();
+    if requirements.iter().any(|requirement| {
+        !is_secret_name(&requirement.name)
+            || !is_secret_environment(&requirement.environment)
+            || !keys.insert((&requirement.name, &requirement.environment))
+    }) {
+        return Err("invalid or duplicate secret name and environment".into());
+    }
+    Ok(requirements)
+}
+
+/// Validate source-owned fields before serving or persisting the generated envelope.
+pub(crate) fn validate_card_declarations(
+    fields: &serde_json::Map<String, Value>,
+) -> Result<(), String> {
+    explicit_cards(fields.get("cardTypes"))?;
+    let requirements = secret_requirements(fields.get("secrets"))?;
+    if !requirements.is_empty() || has_health_collection(fields.get("collections")) {
+        crate::reports::validate_manifest_id(
+            fields
+                .get("manifestId")
+                .and_then(Value::as_str)
+                .unwrap_or_default(),
+        )?;
+    }
+    Ok(())
+}
+
+/// Deserialize a typed field without exposing values from malformed declarations.
+fn parse<T: DeserializeOwned>(value: &Value) -> Result<T, String> {
+    T::deserialize(value).map_err(|_| "invalid card declaration".into())
+}
+
+fn has_health_collection(collections: Option<&Value>) -> bool {
+    collections
+        .and_then(Value::as_array)
+        .is_some_and(|entries| entries.iter().any(|entry| entry["provider"] == "health"))
+}
+
+/// Return the card types for a block, including cards inferred for older manifests.
+pub(super) fn resolved_cards(value: &Value) -> Result<Vec<CardType>, String> {
+    if let Some(cards) = explicit_cards(value.get("cardTypes"))? {
+        return Ok(cards);
+    }
+
+    let has_section = |key: &str| value.get(key).is_some_and(|section| !section.is_null());
+    let has_delivery = has_section("delivery");
+    Ok([
+        (true, CardType::Info),
+        (
+            has_section("verification")
+                || has_section("performance")
+                || has_health_collection(value.get("collections")),
+            CardType::Health,
+        ),
+        (has_section("security"), CardType::Vulnerabilities),
+        (
+            value["secrets"]
+                .as_array()
+                .is_some_and(|items| !items.is_empty()),
+            CardType::Secrets,
+        ),
+        (has_delivery, CardType::Artifacts),
+        (has_delivery, CardType::Deployments),
+    ]
+    .into_iter()
+    .filter_map(|(enabled, kind)| enabled.then_some(kind))
+    .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CardType, resolved_cards, validate_card_declarations};
+    use serde_json::json;
+
+    #[test]
+    fn explicit_card_selection_overrides_legacy_inference() -> Result<(), String> {
+        let legacy = json!({"delivery":{}, "performance":{}, "security":{}});
+        assert_eq!(
+            resolved_cards(&legacy)?,
+            vec![
+                CardType::Info,
+                CardType::Health,
+                CardType::Vulnerabilities,
+                CardType::Artifacts,
+                CardType::Deployments
+            ]
+        );
+        assert_eq!(resolved_cards(&json!({"delivery":{}, "cardTypes":[]}))?, []);
+        assert_eq!(
+            resolved_cards(&json!({"delivery":{}, "cardTypes":["secrets", "info"]}))?,
+            vec![CardType::Secrets, CardType::Info]
+        );
+        assert!(resolved_cards(&json!({"cardTypes":["info", "info"]})).is_err());
+        assert!(resolved_cards(&json!({"cardTypes":["other"]})).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn secret_declarations_reject_values_without_echoing_input() {
+        let fields = serde_json::Map::from_iter([(
+            "secrets".to_owned(),
+            json!([{"name":"TOKEN", "environment":"prod", "value":"test-value"}]),
+        )]);
+        assert_eq!(
+            validate_card_declarations(&fields),
+            Err("secrets must contain only name and environment".into())
+        );
+    }
+}

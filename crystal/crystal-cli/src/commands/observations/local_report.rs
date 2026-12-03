@@ -1,5 +1,6 @@
-//! Shared manifest-relative report file access.
+//! Shared report file access and runner metadata.
 
+use crystal_core::reports::{Report, ReportData};
 use std::{
     fs::{self, File},
     io::Read,
@@ -87,4 +88,33 @@ pub(super) fn github_run_attempt() -> Result<u32, String> {
         })
         .transpose()?
         .unwrap_or(1))
+}
+
+/// Combine a normalized observation with the current runner's metadata.
+pub(super) fn report(
+    source: &str,
+    scope: &str,
+    commit_sha: Option<String>,
+    observed_at: SystemTime,
+    data: ReportData,
+) -> Result<Report, String> {
+    let local_run_id = observed_at
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_err(|_| "Report observation time precedes the Unix epoch")?;
+    let run_id = std::env::var("GITHUB_RUN_ID").ok();
+    let report_url = run_id.as_deref().and_then(github_run_url);
+    let report = Report {
+        schema_version: 1,
+        source: source.into(),
+        scope: scope.into(),
+        run_id: run_id.unwrap_or_else(|| format!("local:{}", local_run_id.as_nanos())),
+        attempt: github_run_attempt()?,
+        commit_sha,
+        branch: std::env::var("GITHUB_REF_NAME").ok(),
+        observed_at: observed_at.into(),
+        report_url,
+        data,
+    };
+    report.validate()?;
+    Ok(report)
 }

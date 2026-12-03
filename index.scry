@@ -1,6 +1,6 @@
 """Scryr's CLI, server, and map, with delivery, test, and security evidence sources."""
 
-from scryr import Collection, Diagram, Forge, ForgeTool, Info, Manifest
+from scryr import CardType, Collection, Diagram, Forge, ForgeTool, Info, Manifest
 from scryr.delivery import (
     ActionsBuildSource,
     DeliveryEnvironment,
@@ -48,6 +48,13 @@ scryr_cli = Manifest(
     classification=Classification.sdk,
     tags=["Standalone CLI"],
     forges=[scryr_forge.name],
+    card_types=[
+        CardType.INFO,
+        CardType.HEALTH,
+        CardType.VULNERABILITIES,
+        CardType.ARTIFACTS,
+        CardType.DEPLOYMENTS,
+    ],
     info=Info(
         description=Markdown(
             "The standalone Scryr CLI embeds the map and Python SDK. GitHub CI runs and "
@@ -63,6 +70,9 @@ scryr_cli = Manifest(
     security=_security,
     collections=[
         Collection(name="github-delivery", every_seconds=900),
+        Collection(
+            name="scryr-checks", provider="health", report_path=".cache/verification/health.json"
+        ),
         Collection(name="scryr-tests", provider="junit"),
         Collection(name="scryr-security", provider="trivy"),
     ],
@@ -72,11 +82,10 @@ scryr_server = Manifest(
     name="Scryr server",
     classification=Classification.internal_api,
     tags=["Standalone CLI"],
+    card_types=[CardType.INFO],
     connections=[scryr_cli],
     info=Info(
-        description=Markdown(
-            "GraphQL API, authentication, and persistence for Scryr diagrams."
-        ),
+        description=Markdown("GraphQL API, authentication, and persistence for Scryr diagrams."),
         languages=[ProgrammingLanguage.rust],
         frameworks=[WebFramework.actix],
         owners="Scryr",
@@ -87,11 +96,10 @@ scryr_map = Manifest(
     name="Scryr map",
     classification=Classification.public_ui,
     tags=["Standalone CLI"],
+    card_types=[CardType.INFO],
     connections=[scryr_server],
     info=Info(
-        description=Markdown(
-            "Interactive architecture map embedded in the CLI release."
-        ),
+        description=Markdown("Interactive architecture map embedded in the CLI release."),
         languages=[ProgrammingLanguage.typescript],
         owners="Scryr",
     ),

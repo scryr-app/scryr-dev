@@ -3,7 +3,7 @@ import { Lightformer } from "@react-three/drei/core/Lightformer";
 import { OrbitControls } from "@react-three/drei/core/OrbitControls";
 import { PerspectiveCamera } from "@react-three/drei/core/PerspectiveCamera";
 import { Canvas as DiagramSurface, useFrame } from "@react-three/fiber";
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 import type {
 	DirectionalLight as DirectionalLightType,
 	PerspectiveCamera as PerspectiveCameraType,
@@ -13,6 +13,7 @@ import { cameraStore } from "@/camera";
 import { CardFocusScene } from "@/cards/CardFocusScene";
 import { useCardFocus } from "@/cards/CardFocusContext";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { Loading } from "@/components/Loading";
 import { currentTheme } from "@/theme/theme";
 import styles from "./MapDiagram.module.css";
 import { MapDisplay } from "./MapDisplay";
@@ -45,6 +46,7 @@ function MovingThemeLight() {
 export function MapDiagram() {
 	const { focusedIds } = useCardFocus();
 	const isFocused = focusedIds.length > 0;
+	const [isLoading, setIsLoading] = useState(true);
 	const { lighting, view } = currentTheme.appearance;
 	const cameraRef = useRef<PerspectiveCameraType>(null);
 
@@ -118,7 +120,7 @@ export function MapDiagram() {
 				/>
 				<MovingThemeLight />
 				<CardFocusScene>
-					<MapDisplay />
+					<MapDisplay onLoadingChange={setIsLoading} />
 				</CardFocusScene>
 				<OrbitControls
 					enabled={!isFocused}
@@ -129,6 +131,11 @@ export function MapDiagram() {
 					minPolarAngle={0}
 				/>
 			</DiagramSurface>
+			{isLoading && (
+				<div className={styles.loading} style={{ color: currentTheme.fontColor }}>
+					<Loading />
+				</div>
+			)}
 		</ErrorBoundary>
 	);
 }

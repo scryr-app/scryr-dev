@@ -1,16 +1,16 @@
-import { Package } from "lucide-react";
-import { useContext } from "react";
-import type { GetBlocksQuery } from "@/graphql/generated";
+import { Package, Rocket } from "lucide-react";
+import { type ReactNode, useContext } from "react";
+import { DeliveryDigestIdentity, type GetBlocksQuery } from "@/graphql/generated";
 import { CardCloseButton, CardContentInteractiveContext, CardTitle } from "./CardTitle";
 import { EvidenceLink } from "./EvidenceLink";
-import styles from "./BuildsReleasesCard.module.css";
+import styles from "./DeliveryCards.module.css";
 
 type DeliveryBlock = GetBlocksQuery["blocks"][number];
 type Snapshot = NonNullable<DeliveryBlock["deliverySnapshot"]>;
 type Assessment = DeliveryBlock["deliveryAssessments"][number];
 
-interface BuildsReleasesCardProps {
-	delivery: NonNullable<DeliveryBlock["delivery"]>;
+interface DeliveryCardProps {
+	delivery?: DeliveryBlock["delivery"];
 	snapshot?: DeliveryBlock["deliverySnapshot"];
 	assessments: DeliveryBlock["deliveryAssessments"];
 }
@@ -168,17 +168,39 @@ function EnvironmentFlow({
 	);
 }
 
-function Artifact({ artifact }: { artifact: Snapshot["artifacts"][number] }) {
+function Artifact({
+	artifact,
+	snapshot,
+}: {
+	artifact: Snapshot["artifacts"][number];
+	snapshot: Snapshot;
+}) {
+	const digestLabels = {
+		[DeliveryDigestIdentity.Archive]: "Archive checksum",
+		[DeliveryDigestIdentity.Runnable]: "Content digest",
+		[DeliveryDigestIdentity.Unknown]: "Checksum (content type unknown)",
+	} satisfies Record<DeliveryDigestIdentity, string>;
+	const release = snapshot.releases.find((entry) => entry.id === artifact.releaseId);
 	return (
 		<li>
 			<EvidenceLink url={artifact.url}>{artifact.name}</EvidenceLink>
 			<div className={styles.state}>
 				{label(artifact.kind)} · {artifact.expired ? "Expired" : "Listed at collection"}
 			</div>
-			{artifact.digest ? (
-				<code>{artifact.digest}</code>
-			) : (
-				<span className={styles.muted}>Digest unavailable</span>
+			<div>
+				{digestLabels[artifact.digestIdentity]}:{" "}
+				{artifact.digest ? <code>{artifact.digest}</code> : "Unavailable"}
+			</div>
+			{artifact.digestIdentity === DeliveryDigestIdentity.Archive && (
+				<div className={styles.state}>Contained output digest: unavailable</div>
+			)}
+			{!artifact.url && <div className={styles.state}>Location unavailable</div>}
+			{artifact.runId && <div className={styles.state}>Build #{artifact.runId}</div>}
+			{artifact.releaseId && (
+				<div className={styles.state}>
+					Release{" "}
+					<EvidenceLink url={release?.url}>{release?.tag ?? `#${artifact.releaseId}`}</EvidenceLink>
+				</div>
 			)}
 			<div className={styles.state}>Provenance: {label(artifact.provenance)}</div>
 		</li>
@@ -205,20 +227,25 @@ function Environment({
 	const linkedBuild = snapshot.builds.find(
 		(entry) => entry.id === link?.buildRunId && entry.attempt === link.buildAttempt,
 	);
-	const linkedArtifact = snapshot.artifacts.find(
-		(entry) => entry.digest === link?.artifactDigest && !entry.expired,
-	);
+	const linkedArtifact =
+		link &&
+		snapshot.artifacts.find(
+			(entry) =>
+				entry.digestIdentity === DeliveryDigestIdentity.Runnable &&
+				entry.digest === link.artifactDigest &&
+				!entry.expired,
+		);
 	const runtime = newest(
 		snapshot.runtime.filter((entry) => entry.environment === name),
 		(entry) => entry.observedAt,
 	)[0];
-	const runtimeAvailable = assessment?.runtimeState === "AVAILABLE";
+	const runtimeAvailable = runtime && assessment?.runtimeState === "AVAILABLE";
 	const runtimeLabel = !runtimeAvailable
 		? `Not verified${assessment ? ` · ${label(assessment.runtimeState)}` : ""}`
 		: assessment.runningMatchesDeployment === true
-			? "Observed artifacts match successful deployment"
+			? `Observed artifacts match successful deployment #${runtime.deploymentId}`
 			: assessment.runningMatchesDeployment === false
-				? "Observed artifacts differ from successful deployment"
+				? `Observed artifacts differ from successful deployment #${runtime.deploymentId}`
 				: "Observed · deployment match unknown";
 	const rollbackLabel =
 		assessment?.eligibility === "ELIGIBLE"
@@ -227,14 +254,17 @@ function Environment({
 				? "Blocked"
 				: "Unknown";
 	return (
-		<section className={styles.panel} aria-label={`${name} delivery`}>
+		<section className={styles.panel} aria-label={`${name} deployments`}>
 			<h3>{name}</h3>
 			<EnvironmentFlow
 				deployment={current}
 				link={link}
 				build={linkedBuild}
 				artifact={linkedArtifact}
-				runtimeVerified={runtimeAvailable && assessment?.runningMatchesDeployment === true}
+				runtimeVerified={
+					Boolean(runtimeAvailable && runtime.deploymentId === current?.id) &&
+					assessment?.runningMatchesDeployment === true
+				}
 			/>
 			<dl className={styles.facts}>
 				<dt>Latest deployment</dt>
@@ -310,10 +340,7 @@ function Environment({
 							</li>
 						))}
 					</ul>
-					<p className={styles.muted}>
-						Eligibility reflects the configured evidence checks. No rollback is executed by this
-						card.
-					</p>
+					<p className={styles.muted}>Eligibility reflects the configured evidence checks.</p>
 				</details>
 			)}
 			{deployments.length > 0 && (
@@ -349,181 +376,263 @@ function Environment({
 	);
 }
 
-/** Display GitHub observations without treating a recorded deployment as runtime proof. */
-export function BuildsReleasesCard({ delivery, snapshot, assessments }: BuildsReleasesCardProps) {
+function DeliveryCard({
+	title,
+	delivery,
+	snapshot,
+	children,
+}: Pick<DeliveryCardProps, "delivery" | "snapshot"> & {
+	title: "Artifacts" | "Deployments";
+	children: ReactNode;
+}) {
 	const interactive = useContext(CardContentInteractiveContext);
-	const build = snapshot ? newest(snapshot.builds, (entry) => entry.createdAt)[0] : undefined;
-	const releases = snapshot ? newest(snapshot.releases, (entry) => entry.publishedAt ?? "") : [];
-	const repository = `${delivery.repository.owner}/${delivery.repository.name}`;
+	const Icon = title === "Artifacts" ? Package : Rocket;
+	const repository = delivery && `${delivery.repository.owner}/${delivery.repository.name}`;
 	return (
-		<article className={styles.card} aria-label="Builds">
+		<article className={styles.card} aria-label={title}>
 			<header className={styles.header}>
 				<CardTitle>
-					<Package aria-hidden="true" />
-					Builds
+					<Icon aria-hidden="true" />
+					{title}
 				</CardTitle>
 				<div className={styles.headerActions}>
-					<span
-						className={styles.provider}
-						aria-label="Provided by GitHub"
-						title="Provided by GitHub"
-					>
-						<span className={styles.providerLogo} aria-hidden="true" />
-						GitHub
-					</span>
+					{delivery && (
+						<span className={styles.provider} aria-label="Provided by GitHub">
+							<span className={styles.providerLogo} aria-hidden="true" />
+							GitHub
+						</span>
+					)}
 					<CardCloseButton />
 				</div>
 			</header>
 			<div inert={!interactive}>
-				<p className={styles.muted}>
-					<EvidenceLink url={`https://${delivery.repository.host}/${repository}`}>
-						{repository}
-					</EvidenceLink>
-					{snapshot && ` · Collected ${time(snapshot.observedAt)}`}
-				</p>
-				{!snapshot ? (
-					<p role="status">
-						No delivery observations collected yet. Collect delivery observations to load GitHub
-						builds, releases, and deployments.
+				{delivery && (
+					<p className={styles.muted}>
+						<EvidenceLink url={`https://${delivery.repository.host}/${repository}`}>
+							{repository}
+						</EvidenceLink>
+						{snapshot && ` · Collected ${time(snapshot.observedAt)}`}
 					</p>
+				)}
+				{snapshot ? (
+					<div className={styles.sections}>{children}</div>
 				) : (
-					<div className={styles.sections}>
-						<section className={styles.panel} aria-label="Build and release evidence">
-							<h3>Build & publication</h3>
-							<div className={styles.overview} aria-label="Collected delivery totals">
-								<div>
-									<strong>{snapshot.builds.length}</strong>
-									<span>Builds</span>
-								</div>
-								<div>
-									<strong>{releases.length}</strong>
-									<span>Releases</span>
-								</div>
-								<div>
-									<strong>{snapshot.deployments.length}</strong>
-									<span>Deployments</span>
-								</div>
-							</div>
-							<BuildActivity builds={snapshot.builds} />
-							<ReleaseRail releases={releases} />
-							<dl className={styles.facts}>
-								<dt>Latest build</dt>
-								<dd>
-									{build ? (
-										<EvidenceLink url={build.url}>
-											#{build.id} · {label(build.conclusion ?? build.status)} · attempt{" "}
-											{build.attempt}
-										</EvidenceLink>
-									) : (
-										"No build collected"
-									)}
-								</dd>
-								<dt>Workflow commit</dt>
-								<dd>{build ? <code>{build.commitSha}</code> : "Unknown"}</dd>
-								<dt>Published release</dt>
-								<dd>
-									{releases[0] ? (
-										<EvidenceLink url={releases[0].url}>
-											{releases[0].tag}
-											{releases[0].draft
-												? " (draft)"
-												: releases[0].prerelease
-													? " (prerelease)"
-													: ""}
-										</EvidenceLink>
-									) : (
-										"No release collected"
-									)}
-								</dd>
-								<dt>Reproducibility</dt>
-								<dd>Not tested</dd>
-							</dl>
-							<p className={styles.muted}>
-								Publication and workflow success do not establish which artifact is running.
-							</p>
-							{snapshot.builds.length > 0 && (
-								<details>
-									<summary>Build history ({snapshot.builds.length})</summary>
-									<ol className={styles.history}>
-										{newest(snapshot.builds, (entry) => entry.createdAt).map((entry) => (
-											<li key={`${entry.id}:${entry.attempt}`}>
-												<EvidenceLink url={entry.url}>
-													{entry.name} · #{entry.id} · attempt {entry.attempt} ·{" "}
-													{label(entry.conclusion ?? entry.status)}
-												</EvidenceLink>
-												<div className={styles.state}>{time(entry.createdAt)}</div>
-												<ul>
-													{entry.jobs.map((job) => (
-														<li key={job.id}>
-															<EvidenceLink url={job.url}>
-																{job.name}: {label(job.conclusion ?? job.status)}
-															</EvidenceLink>
-														</li>
-													))}
-												</ul>
-											</li>
-										))}
-									</ol>
-								</details>
-							)}
-							{snapshot.artifacts.length > 0 && (
-								<details>
-									<summary>Artifacts ({snapshot.artifacts.length})</summary>
-									<p className={styles.muted}>
-										An Actions archive digest identifies the archive, not each contained binary.
-									</p>
-									<ul className={styles.history}>
-										{snapshot.artifacts.map((artifact) => (
-											<Artifact key={`${artifact.kind}:${artifact.id}`} artifact={artifact} />
-										))}
-									</ul>
-								</details>
-							)}
-							{releases.length > 0 && (
-								<details>
-									<summary>Release history ({releases.length})</summary>
-									<ul className={styles.history}>
-										{releases.map((release) => (
-											<li key={release.id}>
-												<EvidenceLink url={release.url}>{release.name || release.tag}</EvidenceLink>{" "}
-												·{" "}
-												{release.draft ? "Draft" : release.prerelease ? "Prerelease" : "Published"}
-												{release.publishedAt && (
-													<div className={styles.state}>{time(release.publishedAt)}</div>
-												)}
-											</li>
-										))}
-									</ul>
-								</details>
-							)}
-						</section>
-						{delivery.environments.map((environment) => (
-							<Environment
-								key={environment.name}
-								name={environment.name}
-								snapshot={snapshot}
-								assessment={assessments.find((entry) => entry.environment === environment.name)}
-							/>
-						))}
-						<section className={styles.panel} aria-label="Collection status">
-							<h3>Evidence sources</h3>
-							{snapshot.sources.length === 0 ? (
-								<p>No source status reported.</p>
-							) : (
-								<ul className={styles.history}>
-									{snapshot.sources.map((source, index) => (
-										<li key={`${source.category}:${source.environment}:${index}`}>
-											{label(source.category)}
-											{source.environment && ` (${source.environment})`}: {label(source.state)}
-											{source.message && <div className={styles.state}>{source.message}</div>}
-										</li>
-									))}
-								</ul>
-							)}
-						</section>
-					</div>
+					<p role="status">No delivery observations collected yet.</p>
 				)}
 			</div>
 		</article>
+	);
+}
+
+function CollectionStatus({ sources }: { sources: Snapshot["sources"] }) {
+	return (
+		<section className={styles.panel} aria-label="Collection status">
+			<h3>Evidence sources</h3>
+			{sources.length === 0 ? (
+				<p>No source status reported.</p>
+			) : (
+				<ul className={styles.history}>
+					{sources.map((source, index) => (
+						<li key={`${source.category}:${source.environment}:${index}`}>
+							{label(source.category)}
+							{source.environment && ` (${source.environment})`}: {label(source.state)}
+							{source.message && <div className={styles.state}>{source.message}</div>}
+						</li>
+					))}
+				</ul>
+			)}
+		</section>
+	);
+}
+
+function ArtifactEvidence({ snapshot }: { snapshot: Snapshot }) {
+	const build = newest(snapshot.builds, (entry) => entry.createdAt)[0];
+	const releases = newest(snapshot.releases, (entry) => entry.publishedAt ?? "");
+	const linkedOutputs = Array.from(
+		new Map(
+			snapshot.links.map((entry) => [
+				JSON.stringify([entry.buildRunId, entry.buildAttempt, entry.artifactDigest]),
+				entry,
+			]),
+		).values(),
+	).filter(
+		(entry) =>
+			!snapshot.artifacts.some(
+				(artifact) =>
+					artifact.digestIdentity === DeliveryDigestIdentity.Runnable &&
+					artifact.digest === entry.artifactDigest,
+			),
+	);
+	return (
+		<section className={styles.panel} aria-label="Artifact evidence">
+			<h3>Build & publication</h3>
+			<div className={styles.overview} aria-label="Collected delivery totals">
+				<div>
+					<strong>{snapshot.builds.length}</strong>
+					<span>Builds</span>
+				</div>
+				<div>
+					<strong>{releases.length}</strong>
+					<span>Releases</span>
+				</div>
+				<div>
+					<strong>{snapshot.artifacts.length}</strong>
+					<span>Artifacts</span>
+				</div>
+			</div>
+			<BuildActivity builds={snapshot.builds} />
+			<ReleaseRail releases={releases} />
+			<dl className={styles.facts}>
+				<dt>Latest build</dt>
+				<dd>
+					{build ? (
+						<EvidenceLink url={build.url}>
+							#{build.id} · {label(build.conclusion ?? build.status)} · attempt {build.attempt}
+						</EvidenceLink>
+					) : (
+						"No build collected"
+					)}
+				</dd>
+				<dt>Workflow commit</dt>
+				<dd>{build ? <code>{build.commitSha}</code> : "Unknown"}</dd>
+				<dt>Published release</dt>
+				<dd>
+					{releases[0] ? (
+						<EvidenceLink url={releases[0].url}>
+							{releases[0].tag}
+							{releases[0].draft ? " (draft)" : releases[0].prerelease ? " (prerelease)" : ""}
+						</EvidenceLink>
+					) : (
+						"No release collected"
+					)}
+				</dd>
+				<dt>Reproducibility</dt>
+				<dd>Not tested</dd>
+			</dl>
+
+			{snapshot.builds.length > 0 && (
+				<details>
+					<summary>Build history ({snapshot.builds.length})</summary>
+					<ol className={styles.history}>
+						{newest(snapshot.builds, (entry) => entry.createdAt).map((entry) => (
+							<li key={`${entry.id}:${entry.attempt}`}>
+								<EvidenceLink url={entry.url}>
+									{entry.name} · #{entry.id} · attempt {entry.attempt} ·{" "}
+									{label(entry.conclusion ?? entry.status)}
+								</EvidenceLink>
+								<div className={styles.state}>{time(entry.createdAt)}</div>
+								<ul>
+									{entry.jobs.map((job) => (
+										<li key={job.id}>
+											<EvidenceLink url={job.url}>
+												{job.name}: {label(job.conclusion ?? job.status)}
+											</EvidenceLink>
+										</li>
+									))}
+								</ul>
+							</li>
+						))}
+					</ol>
+				</details>
+			)}
+			<h3>Collected outputs</h3>
+			{snapshot.artifacts.length === 0 && linkedOutputs.length === 0 ? (
+				<p role="status">No artifacts collected yet.</p>
+			) : (
+				<ul className={styles.history}>
+					{snapshot.artifacts.map((artifact) => (
+						<Artifact
+							key={`${artifact.kind}:${artifact.id}`}
+							artifact={artifact}
+							snapshot={snapshot}
+						/>
+					))}
+					{linkedOutputs.map((entry) => (
+						<li key={JSON.stringify([entry.buildRunId, entry.buildAttempt, entry.artifactDigest])}>
+							<strong>Linked deployment output</strong>
+							<div>
+								Content digest: <code>{entry.artifactDigest}</code>
+							</div>
+							<div className={styles.state}>
+								Build #{entry.buildRunId} · attempt {entry.buildAttempt}
+								{entry.releaseId && ` · release #${entry.releaseId}`}
+							</div>
+							<div className={styles.state}>Location unavailable</div>
+						</li>
+					))}
+				</ul>
+			)}
+			{releases.length > 0 && (
+				<details>
+					<summary>Release history ({releases.length})</summary>
+					<ul className={styles.history}>
+						{releases.map((release) => (
+							<li key={release.id}>
+								<EvidenceLink url={release.url}>{release.name || release.tag}</EvidenceLink> ·{" "}
+								{release.draft ? "Draft" : release.prerelease ? "Prerelease" : "Published"}
+								{release.publishedAt && (
+									<div className={styles.state}>{time(release.publishedAt)}</div>
+								)}
+							</li>
+						))}
+					</ul>
+				</details>
+			)}
+		</section>
+	);
+}
+
+export function ArtifactsCard({ delivery, snapshot }: Omit<DeliveryCardProps, "assessments">) {
+	return (
+		<DeliveryCard title="Artifacts" delivery={delivery} snapshot={snapshot}>
+			{snapshot && (
+				<>
+					<ArtifactEvidence snapshot={snapshot} />
+					<CollectionStatus
+						sources={snapshot.sources.filter(
+							({ category }) =>
+								category === "BUILDS" ||
+								category === "ARTIFACTS" ||
+								category === "RELEASES" ||
+								category === "PROVENANCE",
+						)}
+					/>
+				</>
+			)}
+		</DeliveryCard>
+	);
+}
+
+export function DeploymentsCard({ delivery, snapshot, assessments }: DeliveryCardProps) {
+	const environments = [
+		...new Set([
+			...(delivery?.environments.map(({ name }) => name) ?? []),
+			...(snapshot?.deployments.map(({ environment }) => environment) ?? []),
+		]),
+	];
+	return (
+		<DeliveryCard title="Deployments" delivery={delivery} snapshot={snapshot}>
+			{snapshot && (
+				<>
+					{environments.length === 0 && <p role="status">No recorded deployment.</p>}
+					{environments.map((name) => (
+						<Environment
+							key={name}
+							name={name}
+							snapshot={snapshot}
+							assessment={assessments.find((entry) => entry.environment === name)}
+						/>
+					))}
+					<CollectionStatus
+						sources={snapshot.sources.filter(
+							({ category }) =>
+								category === "DEPLOYMENTS" ||
+								category === "RUNTIME" ||
+								category === "COMPATIBILITY",
+						)}
+					/>
+				</>
+			)}
+		</DeliveryCard>
 	);
 }

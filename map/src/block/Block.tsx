@@ -1,15 +1,17 @@
-import { useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
 import { cameraStore } from "@/camera";
 import {
-	BuildsReleasesCard,
+	ArtifactsCard,
+	DeploymentsCard,
+	HealthCard,
 	InfoCard,
-	OtherDiagramCard,
-	PerformanceCard,
-	SecurityCard,
-	VerificationCard,
+	SecretsCard,
+	VulnerabilitiesCard,
 } from "@/cards";
+import type { ManifestCard } from "@/cards/cardTypes";
 import { useMapTray } from "@/cards/MapTrayContext";
 import type { GetBlocksQuery } from "@/graphql/generated";
+import { CardType } from "@/graphql/schema.generated";
 import { currentTheme } from "@/theme/theme";
 import { CardSlots } from "./CardSlots";
 import { BLOCK_DIMENSIONS } from "./dimensions";
@@ -87,8 +89,8 @@ export function Block({
 	const blockFocusId = blockData?.name ?? name;
 
 	/** Individual card choices override the shared toolbar selection. */
-	const { getActiveCardIndex, selectCardForBlock, selectBlock } = useMapTray();
-	const activeCardIndex = getActiveCardIndex(blockFocusId);
+	const { getActiveCardType, selectCardForBlock, selectBlock } = useMapTray();
+	const activeCardType = getActiveCardType(blockFocusId);
 	const handleBlockSelect = () => {
 		if (!blockData?.name) {
 			return;
@@ -115,62 +117,49 @@ export function Block({
 			metricTools={metricTools}
 			docs={docs}
 			links={links}
+			diagrams={diagrams}
 		/>
 	);
 
-	const otherDiagramCard = <OtherDiagramCard key="other-diagram-card" diagrams={diagrams} />;
-
-	const allCards = [
-		{ components: [overviewCard] },
-		{ components: diagrams.length > 0 ? [otherDiagramCard] : [] },
-		{
-			components: blockData?.delivery
-				? [
-						<BuildsReleasesCard
-							key="builds-releases-card"
-							delivery={blockData.delivery}
-							snapshot={blockData.deliverySnapshot}
-							assessments={blockData.deliveryAssessments}
-						/>,
-					]
-				: [],
-		},
-		{
-			components: blockData?.verification
-				? [
-						<VerificationCard
-							key="verification-card"
-							verification={blockData.verification}
-							diagramCommitSha={diagramCommitSha}
-							onShowConnection={onShowVerificationConnection}
-						/>,
-					]
-				: [],
-		},
-		{
-			components: blockData?.security
-				? [
-						<SecurityCard
-							key="security-card"
-							security={blockData.security}
-							diagramCommitSha={diagramCommitSha}
-							owner={owners}
-						/>,
-					]
-				: [],
-		},
-		{
-			components: blockData?.performance
-				? [
-						<PerformanceCard
-							key="performance-card"
-							performance={blockData.performance}
-							diagramCommitSha={diagramCommitSha}
-						/>,
-					]
-				: [],
-		},
-	];
+	const renderCard = (card: ManifestCard): ReactNode => {
+		switch (card.__typename) {
+			case "InfoCard":
+				return overviewCard;
+			case "HealthCard":
+				return (
+					<HealthCard
+						health={card}
+						diagramCommitSha={diagramCommitSha}
+						onShowConnection={onShowVerificationConnection}
+					/>
+				);
+			case "VulnerabilitiesCard":
+				return (
+					<VulnerabilitiesCard
+						security={card.security}
+						diagramCommitSha={diagramCommitSha}
+						owner={owners}
+					/>
+				);
+			case "SecretsCard":
+				return <SecretsCard requirements={card.requirements} />;
+			case "ArtifactsCard":
+				return (
+					<ArtifactsCard delivery={blockData?.delivery} snapshot={blockData?.deliverySnapshot} />
+				);
+			case "DeploymentsCard":
+				return (
+					<DeploymentsCard
+						delivery={blockData?.delivery}
+						snapshot={blockData?.deliverySnapshot}
+						assessments={blockData?.deliveryAssessments ?? []}
+					/>
+				);
+		}
+	};
+	const allCards = blockData
+		? blockData.cards.map((card) => ({ type: card.type, content: renderCard(card) }))
+		: [{ type: CardType.Info, content: overviewCard }];
 
 	useEffect(() => {
 		if (!blockFocusId) {
@@ -200,7 +189,6 @@ export function Block({
 			{/* Outer and inner walls */}
 			<Walls color={color} hw={hw} hh={hh} hd={hd} />
 
-			{/* Card slots — OverviewCard is always first */}
 			<CardSlots
 				blockId={blockFocusId}
 				cards={allCards}
@@ -209,9 +197,9 @@ export function Block({
 				blockColor={color}
 				blockHalfWidth={hw}
 				blockHalfDepth={hd}
-				activeCardIndex={activeCardIndex}
-				onCardSelect={(index) => {
-					selectCardForBlock(blockFocusId, index);
+				activeCardType={activeCardType}
+				onCardSelect={(type) => {
+					selectCardForBlock(blockFocusId, type);
 					handleBlockSelect();
 				}}
 			/>

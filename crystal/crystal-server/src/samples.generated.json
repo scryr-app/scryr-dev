@@ -4003,11 +4003,46 @@
     "diagrams": [
       {
         "description": "",
-        "line_number": 81,
+        "line_number": 108,
         "manifests": [
           {
             "analytics": null,
+            "cardTypes": [
+              "info",
+              "health",
+              "vulnerabilities",
+              "secrets",
+              "artifacts",
+              "deployments"
+            ],
             "classification": "public_api",
+            "collections": [
+              {
+                "everySeconds": null,
+                "name": "payments-api",
+                "provider": "github-delivery",
+                "tokenEnv": null
+              },
+              {
+                "everySeconds": null,
+                "name": "payments-checks",
+                "provider": "health",
+                "reportPath": ".cache/checks.json",
+                "tokenEnv": null
+              },
+              {
+                "everySeconds": null,
+                "name": "payments-scan",
+                "provider": "trivy",
+                "tokenEnv": null
+              },
+              {
+                "everySeconds": null,
+                "name": "payments-secrets",
+                "provider": "secret-presence",
+                "tokenEnv": null
+              }
+            ],
             "connections": [],
             "delivery": {
               "builds": {
@@ -4081,6 +4116,15 @@
             "manifestId": "payments-api",
             "name": "Payments API",
             "otherDiagram": null,
+            "secrets": [
+              {
+                "environment": "production",
+                "name": "PAYMENTS_API_KEY"
+              }
+            ],
+            "security": {
+              "reportPath": ".cache/payments-trivy.json"
+            },
             "tags": []
           }
         ],
@@ -4091,7 +4135,7 @@
     ],
     "files": [
       {
-        "content": "\"\"\"GitHub delivery configuration example; this sample does not claim live observations.\n\nReplace example/payments and workflow/artifact selectors with your repository.\nAuthenticate gh outside the manifest, then run the selected delivery task:\nscryr collect payments-api\n\"\"\"\n\nfrom scryr import Diagram, Forge, ForgeTool, Info, Manifest, SemVer\nfrom scryr.delivery import (\n    ActionsBuildSource,\n    ActionsReportSource,\n    DeliveryEnvironment,\n    DeliveryReportSchema,\n    DeliveryTask,\n    DeliveryTasks,\n    DeliveryVerificationTask,\n    GitHubDelivery,\n    GitHubDeploymentSource,\n    GitHubReleaseSource,\n    GitHubRepository,\n    RollbackPolicy,\n)\nfrom scryr.types import Markdown\n\ndelivery_forge = Forge(\n    name=\"GitHub delivery\",\n    description=\"Pinned tools for GitHub delivery collection.\",\n    tools={\"github-cli\": ForgeTool(version=\"2.83.1\")},\n)\n\npayments = Manifest(\n    manifest_id=\"payments-api\",\n    name=\"Payments API\",\n    icon=\"📦\",\n    forges=[\"GitHub delivery\"],\n    info=Info(\n        description=Markdown(\n            \"Example GitHub-backed delivery configuration. Replace the repository and selectors \"\n            \"before collecting. Deployment success is reported by GitHub; running versions and \"\n            \"rollback compatibility require separate workflow evidence.\"\n        ),\n        version=SemVer(\"1.0.0\"),\n    ),\n    delivery=GitHubDelivery(\n        repository=GitHubRepository(owner=\"example\", name=\"payments\"),\n        builds=ActionsBuildSource(\n            workflow=\".github/workflows/build.yml\",\n            artifact_names=[\"payments-linux-amd64\"],\n        ),\n        tasks=DeliveryTasks(\n            collect=DeliveryTask(limit=20, verify_attestations=False),\n            verify=DeliveryVerificationTask(limit=20),\n        ),\n        releases=GitHubReleaseSource(include_drafts=False, include_prereleases=False),\n        environments=[\n            DeliveryEnvironment(\n                name=\"production\",\n                deployments=GitHubDeploymentSource(environment=\"production\", task=\"deploy\"),\n                runtime=ActionsReportSource(\n                    workflow=\".github/workflows/verify-runtime.yml\",\n                    artifact_name=\"scryr-runtime\",\n                    report_schema=DeliveryReportSchema.runtime,\n                    max_age_seconds=900,\n                ),\n                compatibility=ActionsReportSource(\n                    workflow=\".github/workflows/rollback-check.yml\",\n                    artifact_name=\"scryr-compatibility\",\n                    report_schema=DeliveryReportSchema.compatibility,\n                    max_age_seconds=3600,\n                ),\n                rollback=RollbackPolicy(\n                    require_artifact_available=True,\n                    require_verified_provenance=True,\n                    require_compatibility_evidence=True,\n                ),\n            ),\n        ],\n    ),\n)\n\ndelivery_diagram = Diagram(name=\"GitHub delivery\", manifests=[payments])\n",
+        "content": "\"\"\"GitHub delivery configuration example; this sample does not claim live observations.\n\nReplace example/payments and workflow/artifact selectors with your repository.\nAuthenticate gh outside the manifest, then run the selected delivery task:\nscryr collect payments-api\n\"\"\"\n\nfrom scryr import (\n    CardType,\n    Collection,\n    Diagram,\n    Forge,\n    ForgeTool,\n    Info,\n    Manifest,\n    SecretRequirement,\n    SemVer,\n)\nfrom scryr.delivery import (\n    ActionsBuildSource,\n    ActionsReportSource,\n    DeliveryEnvironment,\n    DeliveryReportSchema,\n    DeliveryTask,\n    DeliveryTasks,\n    DeliveryVerificationTask,\n    GitHubDelivery,\n    GitHubDeploymentSource,\n    GitHubReleaseSource,\n    GitHubRepository,\n    RollbackPolicy,\n)\nfrom scryr.security import TrivySecurity\nfrom scryr.types import Markdown\n\ndelivery_forge = Forge(\n    name=\"GitHub delivery\",\n    description=\"Pinned tools for GitHub delivery collection.\",\n    tools={\"github-cli\": ForgeTool(version=\"2.83.1\")},\n)\n\npayments = Manifest(\n    manifest_id=\"payments-api\",\n    name=\"Payments API\",\n    icon=\"📦\",\n    forges=[\"GitHub delivery\"],\n    card_types=[\n        CardType.INFO,\n        CardType.HEALTH,\n        CardType.VULNERABILITIES,\n        CardType.SECRETS,\n        CardType.ARTIFACTS,\n        CardType.DEPLOYMENTS,\n    ],\n    secrets=[SecretRequirement(name=\"PAYMENTS_API_KEY\", environment=\"production\")],\n    security=TrivySecurity(report_path=\".cache/payments-trivy.json\"),\n    collections=[\n        Collection(name=\"payments-api\"),\n        Collection(name=\"payments-checks\", provider=\"health\", report_path=\".cache/checks.json\"),\n        Collection(name=\"payments-scan\", provider=\"trivy\"),\n        Collection(name=\"payments-secrets\", provider=\"secret-presence\"),\n    ],\n    info=Info(\n        description=Markdown(\n            \"Example GitHub-backed delivery configuration. Replace the repository and selectors \"\n            \"before collecting. Deployment success is reported by GitHub; running versions and \"\n            \"rollback compatibility require separate workflow evidence.\"\n        ),\n        version=SemVer(\"1.0.0\"),\n    ),\n    delivery=GitHubDelivery(\n        repository=GitHubRepository(owner=\"example\", name=\"payments\"),\n        builds=ActionsBuildSource(\n            workflow=\".github/workflows/build.yml\",\n            artifact_names=[\"payments-linux-amd64\"],\n        ),\n        tasks=DeliveryTasks(\n            collect=DeliveryTask(limit=20, verify_attestations=False),\n            verify=DeliveryVerificationTask(limit=20),\n        ),\n        releases=GitHubReleaseSource(include_drafts=False, include_prereleases=False),\n        environments=[\n            DeliveryEnvironment(\n                name=\"production\",\n                deployments=GitHubDeploymentSource(environment=\"production\", task=\"deploy\"),\n                runtime=ActionsReportSource(\n                    workflow=\".github/workflows/verify-runtime.yml\",\n                    artifact_name=\"scryr-runtime\",\n                    report_schema=DeliveryReportSchema.runtime,\n                    max_age_seconds=900,\n                ),\n                compatibility=ActionsReportSource(\n                    workflow=\".github/workflows/rollback-check.yml\",\n                    artifact_name=\"scryr-compatibility\",\n                    report_schema=DeliveryReportSchema.compatibility,\n                    max_age_seconds=3600,\n                ),\n                rollback=RollbackPolicy(\n                    require_artifact_available=True,\n                    require_verified_provenance=True,\n                    require_compatibility_evidence=True,\n                ),\n            ),\n        ],\n    ),\n)\n\ndelivery_diagram = Diagram(name=\"GitHub delivery\", manifests=[payments])\n",
         "path": "index.scry"
       }
     ],
@@ -4100,7 +4144,7 @@
         "description": "Pinned tools for GitHub delivery collection.",
         "env": {},
         "file_name": "mise.toml",
-        "line_number": 25,
+        "line_number": 36,
         "name": "GitHub delivery",
         "plugins": {},
         "raw": {},
@@ -4123,7 +4167,42 @@
     "manifests": [
       {
         "analytics": null,
+        "cardTypes": [
+          "info",
+          "health",
+          "vulnerabilities",
+          "secrets",
+          "artifacts",
+          "deployments"
+        ],
         "classification": "public_api",
+        "collections": [
+          {
+            "everySeconds": null,
+            "name": "payments-api",
+            "provider": "github-delivery",
+            "tokenEnv": null
+          },
+          {
+            "everySeconds": null,
+            "name": "payments-checks",
+            "provider": "health",
+            "reportPath": ".cache/checks.json",
+            "tokenEnv": null
+          },
+          {
+            "everySeconds": null,
+            "name": "payments-scan",
+            "provider": "trivy",
+            "tokenEnv": null
+          },
+          {
+            "everySeconds": null,
+            "name": "payments-secrets",
+            "provider": "secret-presence",
+            "tokenEnv": null
+          }
+        ],
         "connections": [],
         "delivery": {
           "builds": {
@@ -4194,10 +4273,19 @@
           "owners": "",
           "version": "1.0.0"
         },
-        "line_number": 31,
+        "line_number": 42,
         "manifestId": "payments-api",
         "name": "Payments API",
         "otherDiagram": null,
+        "secrets": [
+          {
+            "environment": "production",
+            "name": "PAYMENTS_API_KEY"
+          }
+        ],
+        "security": {
+          "reportPath": ".cache/payments-trivy.json"
+        },
         "tags": [],
         "variable_name": "payments"
       }

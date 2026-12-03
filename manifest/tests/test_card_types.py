@@ -1,0 +1,117 @@
+"""Explicit card selection and new evidence source declarations."""
+
+import pytest
+from pydantic import ValidationError
+
+from scryr import CardType, Collection, Diagram, Manifest, SecretRequirement
+
+
+def test_card_types_distinguish_omitted_empty_and_explicit_lists() -> None:
+    """Older manifests infer cards, while an explicit list controls the available cards."""
+    assert "cardTypes" not in Manifest().to_dict()
+    assert Manifest(card_types=[]).to_dict()["cardTypes"] == []
+    selected = list(CardType)
+    payload = Manifest(card_types=selected).to_dict()
+    assert payload["cardTypes"] == [
+        "info",
+        "health",
+        "vulnerabilities",
+        "secrets",
+        "artifacts",
+        "deployments",
+    ]
+    assert Manifest.model_validate(payload).card_types == selected
+
+    with pytest.raises(ValidationError, match="Card types must be unique"):
+        Manifest(card_types=[CardType.INFO, CardType.INFO])
+    with pytest.raises(ValidationError, match="vulnerabilities"):
+        Manifest.model_validate({"cardTypes": ["security"]})
+
+
+def test_health_and_secrets_configuration_round_trips() -> None:
+    """The typed card selectors leave provider and requirement configuration available."""
+    health = Collection(name="verify", provider="health", report_path="reports/checks.json")
+    presence = Collection(name="required-secrets", provider="secret-presence")
+    secret = SecretRequirement(name="SERVICE_KEY", environment="production")
+    manifest = Manifest(
+        manifest_id="api",
+        card_types=[],
+        collections=[health, presence],
+        secrets=[secret],
+    )
+    payload = manifest.to_dict()
+    assert payload["collections"][0]["reportPath"] == "reports/checks.json"
+    assert "reportPath" not in payload["collections"][1]
+    assert payload["secrets"] == [{"name": "SERVICE_KEY", "environment": "production"}]
+    decoded = Manifest.model_validate(payload)
+    assert decoded.card_types == []
+    assert decoded.collections == [health, presence]
+    assert decoded.secrets == [secret]
+
+
+def test_health_collection_rejects_invalid_report_configuration() -> None:
+    """Health reports must stay within the source directory and belong to a stable block."""
+    with pytest.raises(ValidationError, match="requires report_path"):
+        Collection(name="verify", provider="health")
+    with pytest.raises(ValidationError, match="relative file path"):
+        Collection(name="verify", provider="health", report_path="../checks.json")
+    with pytest.raises(ValidationError, match="does not accept report_path"):
+        Collection(name="tests", provider="junit", report_path="checks.json")
+    health = Collection(name="verify", provider="health", report_path="checks.json")
+    with pytest.raises(ValidationError, match="stable manifest_id"):
+        Manifest(collections=[health])
+
+
+def test_secret_requirements_are_names_only_and_environment_scoped() -> None:
+    """A collector can only observe declared names, with one requirement per environment."""
+    secret = SecretRequirement(name="SERVICE_KEY", environment="production")
+    presence = Collection(name="required-secrets", provider="secret-presence")
+    env_name = "SERVICE_KEY"
+
+    with pytest.raises(ValidationError, match="requires secret declarations"):
+        Manifest(manifest_id="api", collections=[presence])
+    with pytest.raises(ValidationError, match="stable manifest_id"):
+        Manifest(secrets=[secret])
+    with pytest.raises(ValidationError, match="at most one secret-presence collection"):
+        Manifest(
+            manifest_id="api",
+            secrets=[secret],
+            collections=[presence, Collection(name="other-secrets", provider="secret-presence")],
+        )
+    with pytest.raises(ValidationError, match="unique within an environment"):
+        Manifest(manifest_id="api", secrets=[secret, secret])
+    with pytest.raises(ValidationError, match="does not accept token_env"):
+        Collection(name="required-secrets", provider="secret-presence", token_env=env_name)
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        SecretRequirement.model_validate(
+            {"name": "SERVICE_KEY", "environment": "production", "value": "unexpected"}
+        )
+    with pytest.raises(ValidationError, match="string_pattern_mismatch"):
+        SecretRequirement(name="invalid key", environment="production")
+    with pytest.raises(ValidationError, match="string_pattern_mismatch"):
+        SecretRequirement(name="SERVICE_KEY", environment="there and back")
+
+    assert (
+        len(
+            Manifest(
+                manifest_id="api",
+                secrets=[secret, SecretRequirement(name=secret.name, environment="staging")],
+            ).secrets
+        )
+        == 2
+    )
+
+
+def test_nested_secret_validation_errors_hide_rejected_values() -> None:
+    """Manifest and diagram diagnostics keep the field path without displaying its input."""
+    rejected = "sensitive-test-input"
+    manifest = {
+        "manifestId": "api",
+        "secrets": [{"name": "API_KEY", "environment": "production", "value": rejected}],
+    }
+    with pytest.raises(ValidationError, match=r"secrets\.0\.value") as manifest_error:
+        Manifest.model_validate(manifest)
+    with pytest.raises(ValidationError, match=r"manifests\.0\.secrets\.0\.value") as diagram_error:
+        Diagram.model_validate({"manifests": [manifest]})
+    assert rejected not in str(manifest_error.value)
+    assert rejected not in str(diagram_error.value)

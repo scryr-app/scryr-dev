@@ -24,48 +24,88 @@ query GetScryrMaps {
 query GetBlocks($scryIdentifier: String, $sample: String) {
 	blocks(scryIdentifier: $scryIdentifier, sample: $sample) {
 		manifestId
-		security {
-			name
-			result {
-				commitSha
-				observedAt
-				reportUrl
-				findings {
-					id
-					target
-					packageName
-					installedVersion
-					fixedVersion
-					severity
+		cards {
+			__typename
+			... on InfoCard {
+				type
+			}
+			... on HealthCard {
+				type
+				missingCollections
+				verification {
+					name
+					connection
+					result {
+						passing
+						failing
+						errors
+						skipped
+						commitSha
+						observedAt
+						reportUrl
+					}
+				}
+				performance {
+					name
+					scenario
+					environment
+					result {
+						commitSha
+						observedAt
+						reportUrl
+						requestsPerSecond
+						p95Ms
+						p95LimitMs
+						errorRate
+						errorRateLimit
+					}
+				}
+				checks {
+					name
+					commitSha
+					observedAt
+					checks {
+						name
+						category
+						status
+					}
 				}
 			}
-		}
-		performance {
-			name
-			scenario
-			environment
-			result {
-				commitSha
-				observedAt
-				reportUrl
-				requestsPerSecond
-				p95Ms
-				p95LimitMs
-				errorRate
-				errorRateLimit
+			... on VulnerabilitiesCard {
+				type
+				security {
+					name
+					result {
+						commitSha
+						observedAt
+						reportUrl
+						target
+						imageDigest
+						findings {
+							id
+							target
+							packageName
+							installedVersion
+							fixedVersion
+							severity
+						}
+					}
+				}
 			}
-		}
-		verification {
-			name
-			connection
-			result {
-				passing
-				failing
-				errors
-				skipped
-				commitSha
-				observedAt
-				reportUrl
+			... on SecretsCard {
+				type
+				requirements {
+					name
+					environment
+					status
+					observedAt
+				}
+			}
+			... on ArtifactsCard {
+				type
+			}
+			... on DeploymentsCard {
+				type
 			}
 		}
 		delivery {
@@ -151,6 +191,7 @@ query GetBlocks($scryIdentifier: String, $sample: String) {
 				id
 				kind
 				name
+				digestIdentity
 				digest
 				runId
 				releaseId

@@ -1,14 +1,11 @@
 import { expect, it } from "vite-plus/test";
 import { getCardLayout } from "./cardLayout";
 
-it("keeps category indexes while spacing cards across empty categories", () => {
-	const slots = getCardLayout([
-		{ components: ["Info"] },
-		{ components: [] },
-		{ components: ["Builds & releases"] },
+it("assigns each declared card one slot in manifest order", () => {
+	const cards = [{ content: "Health" }, { content: "Artifacts" }];
+	expect(getCardLayout(cards)).toEqual([
+		{ content: "Health", zOffset: -0.1 },
+		{ content: "Artifacts", zOffset: 0.1 },
 	]);
-	expect(slots).toHaveLength(3);
-	expect(slots[0].zOffset).toBe(-0.1);
-	expect(slots[2].zOffset).toBe(0.1);
-	expect(slots[1].components).toEqual([]);
+	expect(getCardLayout([])).toEqual([]);
 });

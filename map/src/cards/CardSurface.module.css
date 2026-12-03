@@ -18,6 +18,9 @@
 	outline: 2px solid var(--card-link);
 	outline-offset: -3px;
 }
+.surface a[href] {
+	pointer-events: auto;
+}
 .surface img,
 .surface svg,
 .surface canvas {

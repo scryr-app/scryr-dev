@@ -1,11 +1,10 @@
 import { Text } from "@react-three/drei/core/Text";
-import { Html } from "@react-three/drei/web/Html";
 import { useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useState } from "react";
 import { Block } from "@/block";
 import { CameraController } from "@/camera";
+import { cardTypes, getBlockVerification } from "@/cards/cardTypes";
 import { getFocusCardId, useCardFocus } from "@/cards/CardFocusContext";
-import { Loading } from "@/components/Loading";
 import { type GetBlocksQuery, useGetScryrMapsQuery } from "@/graphql/generated";
 import { useSelectedMap } from "@/graphql/sampleStore";
 import { useBlocksData } from "@/graphql/useBlocksData";
@@ -180,40 +179,15 @@ function MapBlocks({
 			blocks.flatMap((block, index) => {
 				const blockId = block.name ?? "";
 				if (!nodeById.has(blockId)) return [];
-				const diagrams = diagramTagsByBlockName.get(blockId) ?? [];
 				const color = currentTheme.getColorByIndex(index);
-				return [
-					{
-						id: getFocusCardId(blockId, 0),
-						blockId,
-						label: "Info",
-						color,
-					},
-					...(diagrams.length
-						? [
-								{
-									id: getFocusCardId(blockId, 1),
-									blockId,
-									label: "Diagrams",
-									color,
-								},
-							]
-						: []),
-					...(block.delivery
-						? [{ id: getFocusCardId(blockId, 2), blockId, label: "Builds", color }]
-						: []),
-					...(block.verification
-						? [{ id: getFocusCardId(blockId, 3), blockId, label: "Verification", color }]
-						: []),
-					...(block.security
-						? [{ id: getFocusCardId(blockId, 4), blockId, label: "Security", color }]
-						: []),
-					...(block.performance
-						? [{ id: getFocusCardId(blockId, 5), blockId, label: "Performance", color }]
-						: []),
-				];
+				return block.cards.map(({ type }) => ({
+					id: getFocusCardId(blockId, type),
+					blockId,
+					label: cardTypes[type].label,
+					color,
+				}));
 			}),
-		[blocks, nodeById, diagramTagsByBlockName],
+		[blocks, nodeById],
 	);
 	useEffect(() => registerCards(focusCards), [focusCards, registerCards]);
 
@@ -232,7 +206,7 @@ function MapBlocks({
 				);
 				const blockHeight = getBlockHeight(blockName, layout);
 				const blockDiagrams = diagramTagsByBlockName.get(blockName) ?? [];
-				const target = block.verification?.connection;
+				const target = getBlockVerification(block)?.connection;
 				const verificationEdge = target
 					? layout.edges.find(
 							(edge) =>
@@ -271,7 +245,7 @@ function MapBlocks({
 	);
 }
 
-export function MapDisplay() {
+export function MapDisplay({ onLoadingChange }: { onLoadingChange: (loading: boolean) => void }) {
 	const selectedMap = useSelectedMap();
 	const [selection, setSelection] = useState<{ map: typeof selectedMap; connection: Connection }>();
 	const { blocks, error, isLoading } = useBlocksData(
@@ -293,6 +267,9 @@ export function MapDisplay() {
 		if (error || layoutError || (!isLoading && blocks.length === 0)) registerCards([]);
 	}, [error, layoutError, isLoading, blocks.length, registerCards]);
 
+	const loading = !error && !layoutError && (isLoading || !layout || !layoutView);
+	useEffect(() => onLoadingChange(loading), [loading, onLoadingChange]);
+
 	if (error) {
 		console.error("Error fetching blocks:", error);
 		const message = error instanceof Error ? error.message : "Failed to load map data.";
@@ -303,17 +280,11 @@ export function MapDisplay() {
 		return <MapStatusText fontSize={0.5}>{`Layout Error: ${layoutError.message}`}</MapStatusText>;
 	}
 
-	if (isLoading || !layout || !layoutView) {
-		return (
-			<Html center style={{ color: currentTheme.fontColor, whiteSpace: "nowrap" }}>
-				<Loading />
-			</Html>
-		);
-	}
+	if (isLoading || !layout || !layoutView) return null;
 
 	const connection = selection?.map === selectedMap ? selection.connection : undefined;
 	const verification = connection
-		? blocks.find((block) => block.name === connection.source)?.verification
+		? getBlockVerification(blocks.find((block) => block.name === connection.source))
 		: undefined;
 	const result = verification?.result;
 	const highlightedConnection =

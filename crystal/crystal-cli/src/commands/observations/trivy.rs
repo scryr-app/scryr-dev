@@ -1,4 +1,4 @@
-//! Collect vulnerability findings from a manifest-declared Trivy code scan.
+//! Collect vulnerability findings from a manifest-declared Trivy scan.
 
 use super::{local_report, submit_collection};
 use crate::args::CollectArgs;
@@ -17,24 +17,29 @@ struct TrivyReport {
     schema_version: u32,
     /// Kind of artifact analyzed by Trivy.
     artifact_type: String,
+    /// Reported repository, source path, or image reference.
+    artifact_name: Option<String>,
     /// Scan creation time in newer Trivy versions.
     created_at: Option<String>,
-    /// Git metadata, when available.
+    /// Scanner metadata, when available.
     #[serde(default)]
-    metadata: GitMetadata,
+    metadata: ScanMetadata,
     /// Files or other targets covered by the scan.
     #[serde(default)]
     results: Vec<ScanResult>,
 }
 
-/// Git identity fields safe to carry into the recorded observation.
+/// Scanner identity fields considered for the recorded observation.
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "PascalCase")]
-struct GitMetadata {
+struct ScanMetadata {
     /// Commit hash reported by the scanner.
     commit: Option<String>,
     /// Scanned branch, when available.
     branch: Option<String>,
+    /// Registry references with their immutable content digests.
+    #[serde(default)]
+    repo_digests: Option<Vec<String>>,
 }
 
 /// Vulnerabilities reported for a scanned source target.
@@ -78,6 +83,18 @@ fn target_label(target: &str) -> String {
     target
 }
 
+/// Extract a registry reference's SHA-256 digest, ignoring any other artifact IDs.
+fn reference_digest(reference: &str) -> Option<&str> {
+    let (name, digest) = reference.trim().rsplit_once('@')?;
+    let hex = digest.strip_prefix("sha256:")?;
+    (!name.is_empty()
+        && !name.contains('@')
+        && !name.contains("://")
+        && hex.len() == 64
+        && hex.bytes().all(|byte| byte.is_ascii_hexdigit()))
+    .then_some(digest)
+}
+
 /// Identify overlapping reports of the same advisory against one installed package.
 fn finding_key(finding: &SecurityFinding) -> (&str, &str, &str, &str) {
     (
@@ -94,11 +111,52 @@ impl TrivyReport {
         let report: Self = serde_json::from_str(json)
             .map_err(|error| format!("Invalid Trivy JSON report: {error}"))?;
         if report.schema_version != 2
-            || !matches!(report.artifact_type.as_str(), "repository" | "filesystem")
+            || !matches!(
+                report.artifact_type.as_str(),
+                "repository" | "filesystem" | "container_image"
+            )
         {
-            return Err("Expected a version 2 Trivy repository or filesystem report".into());
+            return Err(
+                "Expected a version 2 Trivy repository, filesystem, or container image report"
+                    .into(),
+            );
         }
         Ok(report)
+    }
+
+    /// Keep a display label with no registry credentials or private absolute path.
+    fn target(&self) -> Option<String> {
+        let target = self.artifact_name.as_deref()?;
+        if target.contains('@') && reference_digest(target).is_none() {
+            return Some("External target".into());
+        }
+        let label = target_label(target);
+        (!label.is_empty()
+            && label.len() <= 256
+            && !label.contains(['?', '#'])
+            && !label.chars().any(char::is_control))
+        .then_some(label)
+    }
+
+    /// Use an explicit content reference, or one unambiguous registry digest.
+    fn image_digest(&self) -> Option<String> {
+        if self.artifact_type != "container_image" {
+            return None;
+        }
+        if let Some(digest) = self.artifact_name.as_deref().and_then(reference_digest) {
+            return Some(digest.to_ascii_lowercase());
+        }
+        let mut digests = self
+            .metadata
+            .repo_digests
+            .as_deref()
+            .unwrap_or_default()
+            .iter()
+            .map(|reference| reference_digest(reference));
+        let first = digests.next()??;
+        digests
+            .all(|digest| digest.is_some_and(|digest| digest.eq_ignore_ascii_case(first)))
+            .then(|| first.to_ascii_lowercase())
     }
 
     /// Use scan metadata first and accept an explicitly supplied revision only when consistent.
@@ -214,6 +272,8 @@ pub(crate) async fn run_manifest(
         observed_at,
         report_url,
         data: ReportData::Security {
+            target: scan.target(),
+            image_digest: scan.image_digest(),
             findings: scan.findings()?,
         },
     };
@@ -254,6 +314,46 @@ mod tests {
             target_label("/private/repo/map/package-lock.json"),
             "package-lock.json"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn trivy_image_scans_preserve_unambiguous_registry_digests() -> Result<(), String> {
+        let digest = format!("sha256:{}", "a".repeat(64));
+        let image = TrivyReport::parse(
+            &json!({
+                "SchemaVersion": 2,
+                "ArtifactType": "container_image",
+                "ArtifactName": "registry.example.test/payments:stable",
+                "Metadata": {
+                    "RepoDigests": [format!("registry.example.test/payments@{digest}")],
+                    "ImageID": format!("sha256:{}", "b".repeat(64))
+                }
+            })
+            .to_string(),
+        )?;
+        assert_eq!(
+            image.target().as_deref(),
+            Some("registry.example.test/payments:stable")
+        );
+        assert_eq!(image.image_digest().as_deref(), Some(digest.as_str()));
+        let ambiguous = TrivyReport::parse(
+            &json!({
+                "SchemaVersion": 2,
+                "ArtifactType": "container_image",
+                "ArtifactName": "https://user:password@registry.example.test/payments",
+                "Metadata": {
+                    "RepoDigests": [
+                        format!("registry.example.test/payments@{digest}"),
+                        format!("mirror.example.test/payments@sha256:{}", "b".repeat(64))
+                    ],
+                    "ImageID": format!("sha256:{}", "c".repeat(64))
+                }
+            })
+            .to_string(),
+        )?;
+        assert_eq!(ambiguous.target().as_deref(), Some("External target"));
+        assert_eq!(ambiguous.image_digest(), None);
         Ok(())
     }
 

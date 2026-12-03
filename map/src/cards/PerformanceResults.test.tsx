@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vite-plus/test";
-import { PerformanceCard } from "./PerformanceCard";
+import { PerformanceResults } from "./PerformanceResults";
 
 afterEach(cleanup);
 
@@ -23,7 +23,7 @@ const performance = {
 };
 
 it("shows the failed threshold alongside the measured load and report", () => {
-	render(<PerformanceCard performance={performance} diagramCommitSha={observation.commitSha} />);
+	render(<PerformanceResults performance={performance} diagramCommitSha={observation.commitSha} />);
 	expect(screen.getByRole("status").textContent).toBe("Failed");
 	expect(screen.getByText("Checkout")).toBeDefined();
 	expect(screen.getByText("20 requests/sec")).toBeDefined();
@@ -46,7 +46,7 @@ it.each([
 	[399, 0.01, "Failed"],
 ])("reports %s ms and error rate %s as %s", (p95Ms, errorRate, expected) => {
 	render(
-		<PerformanceCard
+		<PerformanceResults
 			performance={{ ...performance, result: { ...observation, p95Ms, errorRate } }}
 			diagramCommitSha={observation.commitSha.toUpperCase()}
 		/>,
@@ -55,17 +55,19 @@ it.each([
 });
 
 it("distinguishes missing and stale results", () => {
-	const { rerender } = render(<PerformanceCard performance={{ ...performance, result: null }} />);
+	const { rerender } = render(
+		<PerformanceResults performance={{ ...performance, result: null }} />,
+	);
 	expect(screen.getByRole("status").textContent).toBe("No run collected");
 	expect(screen.getByText("scryr collect checkout-performance")).toBeDefined();
 
-	rerender(<PerformanceCard performance={performance} diagramCommitSha={"b".repeat(40)} />);
+	rerender(<PerformanceResults performance={performance} diagramCommitSha={"b".repeat(40)} />);
 	expect(screen.getByRole("status").textContent).toBe("No run for this commit");
 	expect(screen.queryByText("p95 latency")).toBeNull();
 	expect(screen.getByText(observation.commitSha)).toBeDefined();
 	expect(screen.getByRole("link", { name: "Open report" })).toBeDefined();
 
-	rerender(<PerformanceCard performance={performance} />);
+	rerender(<PerformanceResults performance={performance} />);
 	expect(screen.getByRole("status").textContent).toBe("Failed");
 	expect(screen.getByText("Diagram commit unavailable.")).toBeDefined();
 });

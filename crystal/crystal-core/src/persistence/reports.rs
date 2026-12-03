@@ -152,7 +152,7 @@ pub async fn read_delivery_snapshot(
     }))
 }
 
-/// Read the newest `JUnit` observation for a named collection in one organization.
+/// Read the newest `JUnit` observation for a named collection, preferring the diagram revision.
 /// # Errors
 /// Rejects missing organization, malformed identity, and storage failures.
 pub async fn read_verification_report(
@@ -160,19 +160,16 @@ pub async fn read_verification_report(
     org: &str,
     id: &str,
     collection: &str,
+    revision: Option<&str>,
 ) -> Result<Option<Report>, String> {
-    crate::reports::validate_manifest_id(id)?;
-    if org.is_empty() {
-        return Err("active organization required".into());
-    }
-    Ok(query(
-        pool,
-        "SELECT content FROM manifest_reports WHERE clerk_org_id=? AND manifest_id=? AND kind='tests' AND scope=? AND json_extract(content, '$.source')='junit' ORDER BY observed_at DESC, CAST(json_extract(content, '$.attempt') AS INTEGER) DESC, fingerprint DESC LIMIT 1",
-        vec![org.into(), id.into(), collection.into()],
-    )
-    .await?
-    .into_iter()
-    .next())
+    latest_card_report(
+        pool, org, id, collection, revision.unwrap_or_default(),
+        "SELECT content FROM manifest_reports
+         WHERE clerk_org_id=? AND manifest_id=? AND scope=? AND kind='tests'
+           AND json_extract(content, '$.source')='junit'
+         ORDER BY COALESCE(lower(json_extract(content, '$.commitSha')) = lower(?), 0) DESC,
+           observed_at DESC, CAST(json_extract(content, '$.attempt') AS INTEGER) DESC, fingerprint DESC LIMIT 1",
+    ).await
 }
 
 /// Prefer the exact code revision, falling back to the latest scan for context.
@@ -193,6 +190,67 @@ pub async fn read_security_report(
         pool,
         "SELECT content FROM manifest_reports WHERE clerk_org_id=? AND manifest_id=? AND kind='security' AND scope=? AND json_extract(content, '$.source')='trivy' ORDER BY (lower(json_extract(content, '$.commitSha')) = lower(?)) DESC, observed_at DESC, CAST(json_extract(content, '$.attempt') AS INTEGER) DESC, fingerprint DESC LIMIT 1",
         vec![org.into(), id.into(), collection.into(), revision.unwrap_or_default().into()],
+    )
+    .await?
+    .into_iter()
+    .next())
+}
+
+/// Read CI check evidence for a collection, preferring the diagram revision.
+/// # Errors
+/// Rejects missing organizations, malformed identities, and storage failures.
+pub async fn read_health_report(
+    pool: &DatabasePool,
+    org: &str,
+    id: &str,
+    collection: &str,
+    revision: Option<&str>,
+) -> Result<Option<Report>, String> {
+    latest_card_report(
+        pool, org, id, collection, revision.unwrap_or_default(),
+        "SELECT content FROM manifest_reports
+         WHERE clerk_org_id=? AND manifest_id=? AND scope=? AND kind='health'
+         ORDER BY (lower(json_extract(content, '$.commitSha')) = lower(?)) DESC,
+           observed_at DESC, CAST(json_extract(content, '$.attempt') AS INTEGER) DESC, fingerprint DESC LIMIT 1",
+    ).await
+}
+
+/// Read only presence observations from the declared environment and collection.
+/// # Errors
+/// Rejects missing organizations, malformed identities, and storage failures.
+pub async fn read_secret_presence_report(
+    pool: &DatabasePool,
+    org: &str,
+    id: &str,
+    collection: &str,
+    environment: &str,
+) -> Result<Option<Report>, String> {
+    latest_card_report(
+        pool, org, id, collection, environment,
+        "SELECT content FROM manifest_reports
+         WHERE clerk_org_id=? AND manifest_id=? AND scope=? AND kind='secretPresence'
+           AND json_extract(content, '$.data.environment')=?
+         ORDER BY observed_at DESC, CAST(json_extract(content, '$.attempt') AS INTEGER) DESC, fingerprint DESC LIMIT 1",
+    ).await
+}
+
+/// Apply the same tenant and manifest validation for the card evidence queries.
+async fn latest_card_report(
+    pool: &DatabasePool,
+    org: &str,
+    id: &str,
+    collection: &str,
+    selector: &str,
+    sql: &'static str,
+) -> Result<Option<Report>, String> {
+    crate::reports::validate_manifest_id(id)?;
+    if org.is_empty() {
+        return Err("active organization required".into());
+    }
+    Ok(query(
+        pool,
+        sql,
+        vec![org.into(), id.into(), collection.into(), selector.into()],
     )
     .await?
     .into_iter()

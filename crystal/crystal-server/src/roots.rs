@@ -96,6 +96,7 @@ async fn attach_verification_history(
     pool: &persistence::DatabasePool,
     clerk_org_id: &str,
     raw_json: &mut Value,
+    revision: Option<&str>,
 ) -> Result<(), String> {
     let Some(block) = raw_json.as_object_mut() else {
         return Ok(());
@@ -124,9 +125,15 @@ async fn attach_verification_history(
             .get("connection")
             .and_then(Value::as_str)
             .map(str::to_owned),
-        result: persistence::read_verification_report(pool, clerk_org_id, manifest_id, name)
-            .await?
-            .and_then(verification_observation),
+        result: persistence::read_verification_report(
+            pool,
+            clerk_org_id,
+            manifest_id,
+            name,
+            revision,
+        )
+        .await?
+        .and_then(verification_observation),
     };
     block.insert(
         "verificationResult".into(),
@@ -177,13 +184,20 @@ async fn attach_security_history(
 }
 
 fn security_observation(report: Report) -> Option<SecurityObservation> {
-    let ReportData::Security { findings } = report.data else {
+    let ReportData::Security {
+        findings,
+        target,
+        image_digest,
+    } = report.data
+    else {
         return None;
     };
     Some(SecurityObservation {
         commit_sha: report.commit_sha?,
         observed_at: report.observed_at.to_rfc3339(),
         report_url: report.report_url.filter(|value| is_report_link(value)),
+        target,
+        image_digest,
         findings,
     })
 }
@@ -488,7 +502,13 @@ impl QueryRoot {
                 let mut item = item.clone();
                 attach_action_history(pool, &request_context.clerk_org_id, &mut item).await?;
                 attach_delivery_history(pool, &request_context.clerk_org_id, &mut item).await?;
-                attach_verification_history(pool, &request_context.clerk_org_id, &mut item).await?;
+                attach_verification_history(
+                    pool,
+                    &request_context.clerk_org_id,
+                    &mut item,
+                    revision.as_deref(),
+                )
+                .await?;
                 attach_security_history(
                     pool,
                     &request_context.clerk_org_id,
@@ -497,6 +517,13 @@ impl QueryRoot {
                 )
                 .await?;
                 attach_performance_history(
+                    pool,
+                    &request_context.clerk_org_id,
+                    &mut item,
+                    revision.as_deref(),
+                )
+                .await?;
+                crate::card_history::attach_card_history(
                     pool,
                     &request_context.clerk_org_id,
                     &mut item,
@@ -575,12 +602,12 @@ mod tests {
             "verificationResult": {"result":{"passing":99}}
         });
 
-        super::attach_verification_history(&pool, "b", &mut block).await?;
+        super::attach_verification_history(&pool, "b", &mut block, None).await?;
         assert_eq!(
             block["verificationResult"],
             json!({"name":"contracts", "connection":"Billing", "result":null})
         );
-        super::attach_verification_history(&pool, "a", &mut block).await?;
+        super::attach_verification_history(&pool, "a", &mut block, None).await?;
         assert_eq!(
             block["verificationResult"]["result"],
             json!({
@@ -590,7 +617,7 @@ mod tests {
             })
         );
         block["verification"] = serde_json::Value::Null;
-        super::attach_verification_history(&pool, "a", &mut block).await?;
+        super::attach_verification_history(&pool, "a", &mut block, None).await?;
         assert!(block.get("verificationResult").is_none());
         Ok(())
     }
@@ -622,7 +649,11 @@ mod tests {
             branch: None,
             observed_at: "2026-01-01T12:00:00Z".parse()?,
             report_url: None,
-            data: ReportData::Security { findings: vec![] },
+            data: ReportData::Security {
+                findings: vec![],
+                target: None,
+                image_digest: None,
+            },
         };
         persistence::record_report(&pool, &context, "api", report.clone()).await?;
         persistence::record_report(

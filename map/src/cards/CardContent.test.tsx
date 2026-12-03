@@ -4,7 +4,6 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import typescriptLogo from "../icons/typescript.svg?url";
 import { CardCloseContext } from "./CardTitle";
 import { InfoCard } from "./InfoCard";
-import { OtherDiagramCard } from "./OtherDiagramCard";
 
 afterEach(cleanup);
 
@@ -88,10 +87,10 @@ it("does not turn unsafe or malformed resource URLs into links", () => {
 it("renders empty cards and all unique diagram names as ordinary DOM", () => {
 	const view = render(<InfoCard />);
 	expect(screen.getByText("No service details provided.")).toBeTruthy();
-	view.rerender(<OtherDiagramCard />);
-	expect(screen.getByText("No diagrams found.")).toBeTruthy();
-	view.rerender(<OtherDiagramCard diagrams={["Services", "Data", "Services", "  "]} />);
-	expect(screen.getAllByRole("listitem")).toHaveLength(2);
+	view.rerender(<InfoCard diagrams={["Services", "Data", "Services", "  "]} />);
+	expect(
+		within(screen.getByRole("region", { name: "Related diagrams" })).getAllByRole("listitem"),
+	).toHaveLength(2);
 	expect(screen.getByText("Services")).toBeTruthy();
 	expect(screen.getByText("Data")).toBeTruthy();
 });

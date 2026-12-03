@@ -1,16 +1,16 @@
 import { Shield } from "lucide-react";
 import { useContext } from "react";
-import type { GetBlocksQuery } from "@/graphql/generated";
+import type { VulnerabilitiesCardData } from "./cardTypes";
 import { SecuritySeverity } from "@/graphql/schema.generated";
 import contentStyles from "./CardContent.module.css";
 import { CardCloseButton, CardContentInteractiveContext, CardTitle } from "./CardTitle";
 import { EvidenceLink } from "./EvidenceLink";
 import styles from "./SecurityCard.module.css";
 
-type Security = NonNullable<GetBlocksQuery["blocks"][number]["security"]>;
+type Security = NonNullable<VulnerabilitiesCardData["security"]>;
 
-interface SecurityCardProps {
-	security: Security;
+interface VulnerabilitiesCardProps {
+	security?: Security | null;
 	diagramCommitSha?: string | null;
 	owner?: string;
 }
@@ -24,9 +24,13 @@ const severityOrder: readonly string[] = [
 ];
 const fullCommitSha = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i;
 
-export function SecurityCard({ security, diagramCommitSha, owner }: SecurityCardProps) {
+export function VulnerabilitiesCard({
+	security,
+	diagramCommitSha,
+	owner,
+}: VulnerabilitiesCardProps) {
 	const interactive = useContext(CardContentInteractiveContext);
-	const { name, result } = security;
+	const { name, result } = security ?? {};
 	const diagramCommit = diagramCommitSha ?? "";
 	const hasDiagramCommit = fullCommitSha.test(diagramCommit);
 	const differentCommit =
@@ -46,11 +50,11 @@ export function SecurityCard({ security, diagramCommitSha, owner }: SecurityCard
 	}
 
 	return (
-		<article className={contentStyles.card} aria-label="Security">
+		<article className={contentStyles.card} aria-label="Vulnerabilities">
 			<header className={contentStyles.header}>
 				<CardTitle>
 					<Shield aria-hidden="true" />
-					Security
+					Vulnerabilities
 				</CardTitle>
 				<CardCloseButton />
 			</header>
@@ -70,6 +74,20 @@ export function SecurityCard({ security, diagramCommitSha, owner }: SecurityCard
 						)}
 						{result && (
 							<>
+								{result.target && (
+									<>
+										<dt>Target</dt>
+										<dd>{result.target}</dd>
+									</>
+								)}
+								{result.imageDigest && (
+									<>
+										<dt>Image digest</dt>
+										<dd>
+											<code>{result.imageDigest}</code>
+										</dd>
+									</>
+								)}
 								<dt>Scanned commit</dt>
 								<dd>
 									<code>{result.commitSha}</code>
