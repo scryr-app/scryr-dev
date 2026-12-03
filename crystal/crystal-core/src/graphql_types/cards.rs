@@ -61,6 +61,8 @@ pub struct HealthCard {
     pub performance: Option<PerformanceResult>,
     /// Latest evidence for each configured check collection.
     pub checks: Vec<HealthChecksObservation>,
+    /// Names of configured check collections that have never reported.
+    pub missing_collections: Vec<String>,
 }
 
 /// CI observation for one named collection.
@@ -175,7 +177,7 @@ pub(crate) fn validate_card_declarations(
 ) -> Result<(), String> {
     explicit_cards(fields.get("cardTypes"))?;
     let requirements = secret_requirements(fields.get("secrets"))?;
-    if !requirements.is_empty() {
+    if !requirements.is_empty() || has_health_collection(fields.get("collections")) {
         crate::reports::validate_manifest_id(
             fields
                 .get("manifestId")
@@ -191,6 +193,12 @@ fn parse<T: DeserializeOwned>(value: &Value) -> Result<T, String> {
     T::deserialize(value).map_err(|_| "invalid card declaration".into())
 }
 
+fn has_health_collection(collections: Option<&Value>) -> bool {
+    collections
+        .and_then(Value::as_array)
+        .is_some_and(|entries| entries.iter().any(|entry| entry["provider"] == "health"))
+}
+
 /// Return the card types for a block, including cards inferred for older manifests.
 pub(super) fn resolved_cards(value: &Value) -> Result<Vec<CardType>, String> {
     if let Some(cards) = explicit_cards(value.get("cardTypes"))? {
@@ -198,16 +206,13 @@ pub(super) fn resolved_cards(value: &Value) -> Result<Vec<CardType>, String> {
     }
 
     let has_section = |key: &str| value.get(key).is_some_and(|section| !section.is_null());
-    let has_health_collection = value["collections"].as_array().is_some_and(|collections| {
-        collections
-            .iter()
-            .any(|entry| entry["provider"] == "health")
-    });
     let has_delivery = has_section("delivery");
     Ok([
         (true, CardType::Info),
         (
-            has_section("verification") || has_section("performance") || has_health_collection,
+            has_section("verification")
+                || has_section("performance")
+                || has_health_collection(value.get("collections")),
             CardType::Health,
         ),
         (has_section("security"), CardType::Vulnerabilities),

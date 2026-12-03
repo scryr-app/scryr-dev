@@ -158,8 +158,8 @@ export function Block({
 		}
 	};
 	const allCards = blockData
-		? blockData.cards.map((card) => ({ type: card.type, components: [renderCard(card)] }))
-		: [{ type: CardType.Info, components: [overviewCard] }];
+		? blockData.cards.map((card) => ({ type: card.type, content: renderCard(card) }))
+		: [{ type: CardType.Info, content: overviewCard }];
 
 	useEffect(() => {
 		if (!blockFocusId) {

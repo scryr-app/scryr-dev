@@ -335,7 +335,7 @@ test("delivery card separates recorded deployment from runtime and rollback evid
 					id: "archive-1",
 					kind: "ACTIONS_ARTIFACT",
 					name: "orders-cli.zip",
-					archive: true,
+					digestIdentity: "ARCHIVE",
 					digest: `sha256:${"b".repeat(64)}`,
 					runId: "91",
 					releaseId: null,
@@ -489,6 +489,7 @@ test("performance evidence opens from the toolbar and the focus picker", async (
 			{
 				__typename: "HealthCard",
 				type: "HEALTH",
+				missingCollections: [],
 				checks: [],
 				verification: null,
 				performance: {

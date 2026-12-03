@@ -31,6 +31,7 @@ query GetBlocks($scryIdentifier: String, $sample: String) {
 			}
 			... on HealthCard {
 				type
+				missingCollections
 				verification {
 					name
 					connection
@@ -190,7 +191,7 @@ query GetBlocks($scryIdentifier: String, $sample: String) {
 				id
 				kind
 				name
-				archive
+				digestIdentity
 				digest
 				runId
 				releaseId

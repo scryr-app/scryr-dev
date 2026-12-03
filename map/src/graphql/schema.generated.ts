@@ -177,6 +177,8 @@ export type DeliveryArtifact = {
   archive: Scalars['Boolean']['output'];
   /** Digest of this artifact, distinct from contained files. */
   digest?: Maybe<Scalars['String']['output']>;
+  /** Resolved identity of the recorded checksum. */
+  digestIdentity: DeliveryDigestIdentity;
   /** Provider reports artifact expired. */
   expired: Scalars['Boolean']['output'];
   /** Provider artifact/asset identity. */
@@ -370,6 +372,16 @@ export enum DeliveryDeploymentStatus {
   /** Success. */
   Success = 'SUCCESS',
   /** Unknown. */
+  Unknown = 'UNKNOWN'
+}
+
+/** What an inventory checksum identifies for deployment and rollback assessment. */
+export enum DeliveryDigestIdentity {
+  /** The package containing an output. */
+  Archive = 'ARCHIVE',
+  /** The deployable output itself. */
+  Runnable = 'RUNNABLE',
+  /** Available evidence does not establish the type of content. */
   Unknown = 'UNKNOWN'
 }
 
@@ -728,6 +740,8 @@ export type HealthCard = {
   __typename?: 'HealthCard';
   /** Latest evidence for each configured check collection. */
   checks: Array<HealthChecksObservation>;
+  /** Names of configured check collections that have never reported. */
+  missingCollections: Array<Scalars['String']['output']>;
   /** Load-test evidence. */
   performance?: Maybe<PerformanceResult>;
   /** Category shared by the map's selectors. */

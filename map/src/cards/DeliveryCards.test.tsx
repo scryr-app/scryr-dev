@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vite-plus/test";
 import {
 	DeliveryArtifactKind,
+	DeliveryDigestIdentity,
 	DeliveryConclusion,
 	DeliveryProvider,
 	DeliveryDeploymentStatus,
@@ -222,7 +223,7 @@ it("shows archive checksums and keeps them distinct from deployment output diges
 			{
 				id: "42",
 				kind: DeliveryArtifactKind.ActionsArtifact,
-				archive: true,
+				digestIdentity: DeliveryDigestIdentity.Archive,
 				name: "package",
 				digest,
 				runId: "91",
@@ -234,13 +235,25 @@ it("shows archive checksums and keeps them distinct from deployment output diges
 			{
 				id: "43",
 				kind: DeliveryArtifactKind.ReleaseAsset,
-				archive: true,
+				digestIdentity: DeliveryDigestIdentity.Archive,
 				name: "app.tar.gz",
 				digest,
 				runId: null,
 				releaseId: "7",
 				expired: false,
 				url: "https://github.com/example/payments/releases/download/v1.0.0/app.tar.gz",
+				provenance: DeliveryVerification.Unknown,
+			},
+			{
+				id: "44",
+				kind: DeliveryArtifactKind.ReleaseAsset,
+				digestIdentity: DeliveryDigestIdentity.Unknown,
+				name: "app.custom",
+				digest,
+				runId: null,
+				releaseId: "7",
+				expired: false,
+				url: null,
 				provenance: DeliveryVerification.Unknown,
 			},
 		],
@@ -262,6 +275,7 @@ it("shows archive checksums and keeps them distinct from deployment output diges
 	expect(screen.getByText("1/1 passed")).toBeDefined();
 	expect(screen.getAllByText("v1.0.0").length).toBeGreaterThan(0);
 	expect(screen.getAllByText("Archive checksum:")).toHaveLength(2);
+	expect(screen.getByText("Checksum (content type unknown):")).toBeDefined();
 	expect(screen.getAllByText("Contained output digest: unavailable")).toHaveLength(2);
 	expect(screen.queryByLabelText("Delivery evidence flow")).toBeNull();
 	rerender(

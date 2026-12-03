@@ -77,6 +77,9 @@ impl Block {
                     verification: self.card_data("verificationResult")?,
                     performance: self.card_data("performanceResult")?,
                     checks: self.card_data("healthChecks")?.unwrap_or_default(),
+                    missing_collections: self
+                        .card_data("missingHealthCollections")?
+                        .unwrap_or_default(),
                 }),
                 CardType::Vulnerabilities => Card::Vulnerabilities(VulnerabilitiesCard {
                     r#type: kind,

@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from scryr import CardType, Collection, Manifest, SecretRequirement
+from scryr import CardType, Collection, Diagram, Manifest, SecretRequirement
 
 
 def test_card_types_distinguish_omitted_empty_and_explicit_lists() -> None:
@@ -100,3 +100,18 @@ def test_secret_requirements_are_names_only_and_environment_scoped() -> None:
         )
         == 2
     )
+
+
+def test_nested_secret_validation_errors_hide_rejected_values() -> None:
+    """Manifest and diagram diagnostics keep the field path without displaying its input."""
+    rejected = "sensitive-test-input"
+    manifest = {
+        "manifestId": "api",
+        "secrets": [{"name": "API_KEY", "environment": "production", "value": rejected}],
+    }
+    with pytest.raises(ValidationError, match=r"secrets\.0\.value") as manifest_error:
+        Manifest.model_validate(manifest)
+    with pytest.raises(ValidationError, match=r"manifests\.0\.secrets\.0\.value") as diagram_error:
+        Diagram.model_validate({"manifests": [manifest]})
+    assert rejected not in str(manifest_error.value)
+    assert rejected not in str(diagram_error.value)

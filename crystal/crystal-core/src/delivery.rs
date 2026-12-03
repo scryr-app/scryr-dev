@@ -139,6 +139,18 @@ pub enum DeliveryArtifactKind {
     OciImage,
 }
 
+/// What an inventory checksum identifies for deployment and rollback assessment.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum DeliveryDigestIdentity {
+    /// The package containing an output.
+    Archive,
+    /// The deployable output itself.
+    Runnable,
+    /// Available evidence does not establish the type of content.
+    Unknown,
+}
+
 /// Values for `DeliveryVerification`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 pub enum DeliveryVerification {
@@ -440,6 +452,14 @@ pub struct DeliveryArtifact {
     pub name: String,
     /// Digest of this artifact, distinct from contained files.
     pub digest: Option<String>,
+    /// Optional digest classification supplied by the inventory producer.
+    #[serde(
+        rename = "digestIdentity",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[graphql(skip)]
+    pub reported_digest_identity: Option<DeliveryDigestIdentity>,
     /// Producing workflow run when provided.
     pub run_id: Option<String>,
     /// Owning GitHub release when provided.
@@ -453,26 +473,41 @@ pub struct DeliveryArtifact {
 }
 
 impl DeliveryArtifact {
-    /// Archive checksums identify the container, not the files it contains.
-    fn is_archive(&self) -> bool {
+    /// Resolve the checksum's identity from provider semantics and inventory evidence.
+    fn resolved_digest_identity(&self) -> DeliveryDigestIdentity {
         match self.kind {
-            DeliveryArtifactKind::ActionsArtifact => true,
+            DeliveryArtifactKind::ActionsArtifact => DeliveryDigestIdentity::Archive,
+            DeliveryArtifactKind::OciImage => DeliveryDigestIdentity::Runnable,
             DeliveryArtifactKind::ReleaseAsset => {
                 let filename = self.name.to_ascii_lowercase();
-                [".tar", ".tar.gz", ".tgz", ".zip"]
+                let archive_extensions = [
+                    ".tar", ".tar.gz", ".tgz", ".tar.xz", ".txz", ".tar.zst", ".tzst", ".tar.bz2",
+                    ".tbz", ".tbz2", ".zip", ".7z",
+                ];
+                if archive_extensions
                     .iter()
                     .any(|suffix| filename.ends_with(suffix))
+                {
+                    DeliveryDigestIdentity::Archive
+                } else {
+                    self.reported_digest_identity
+                        .unwrap_or(DeliveryDigestIdentity::Unknown)
+                }
             }
-            DeliveryArtifactKind::OciImage => false,
         }
     }
 }
 
 #[ComplexObject]
 impl DeliveryArtifact {
+    /// Resolved identity of the recorded checksum.
+    async fn digest_identity(&self) -> DeliveryDigestIdentity {
+        self.resolved_digest_identity()
+    }
+
     /// Whether the recorded checksum identifies a packaging archive.
     async fn archive(&self) -> bool {
-        self.is_archive()
+        self.resolved_digest_identity() == DeliveryDigestIdentity::Archive
     }
 }
 
@@ -1306,7 +1341,7 @@ fn assess_artifact(
         .artifacts
         .iter()
         .filter(|artifact| {
-            !artifact.is_archive()
+            artifact.resolved_digest_identity() == DeliveryDigestIdentity::Runnable
                 && link.is_some_and(|link| artifact.digest.as_ref() == Some(&link.artifact_digest))
         })
         .collect();
@@ -1476,7 +1511,7 @@ mod tests {
             message: None,
         }];
         result.artifacts = serde_json::from_value(json!([{
-            "id":"asset:1", "kind":"release_asset", "name":"api", "digest":candidate,
+            "id":"asset:1", "kind":"release_asset", "name":"api", "digest":candidate, "digestIdentity":"runnable",
             "runId":"10", "releaseId":"1", "expired":false, "url":"https://github.com/example/api/releases/1",
             "provenance":"verified"
         }]))?;
@@ -1521,23 +1556,41 @@ mod tests {
     }
 
     #[test]
-    fn archive_checksum_does_not_prove_runnable_content_availability()
-    -> Result<(), Box<dyn std::error::Error>> {
+    fn rollback_needs_a_runnable_digest_from_inventory() -> Result<(), Box<dyn std::error::Error>> {
+        use DeliveryDigestIdentity::{Archive, Runnable, Unknown};
         let config = configuration()?;
         let now = Utc::now();
         let mut evidence = snapshot(now)?;
-        evidence.artifacts[0].name = "api.TAR.GZ".into();
-        let assessment = config.assess(Some(&evidence), now);
-        assert_eq!(assessment[0].eligibility, DeliveryEligibility::Unknown);
-        for name in ["Artifact available", "Provenance"] {
-            assert!(
-                assessment[0]
-                    .checks
-                    .iter()
-                    .any(|check| check.name == name
-                        && check.outcome == DeliveryCheckOutcome::Unknown)
-            );
+        for (name, reported, expected) in [
+            ("api.TAR.XZ", None, Archive),
+            ("api.TAR.GZ", Some(Runnable), Archive),
+            ("api.bundle", Some(Archive), Archive),
+            ("api.custom", None, Unknown),
+            ("api", Some(Runnable), Runnable),
+        ] {
+            evidence.artifacts[0].name = name.into();
+            evidence.artifacts[0].reported_digest_identity = reported;
+            assert_eq!(evidence.artifacts[0].resolved_digest_identity(), expected);
+            let assessment = config.assess(Some(&evidence), now);
+            for check_name in ["Artifact available", "Provenance"] {
+                let expected_outcome = if expected == Runnable {
+                    DeliveryCheckOutcome::Passed
+                } else {
+                    DeliveryCheckOutcome::Unknown
+                };
+                assert!(
+                    assessment[0].checks.iter().any(|check| {
+                        check.name == check_name && check.outcome == expected_outcome
+                    }),
+                    "{name}: {check_name}"
+                );
+            }
         }
+        evidence.artifacts[0].kind = DeliveryArtifactKind::ActionsArtifact;
+        assert_eq!(evidence.artifacts[0].resolved_digest_identity(), Archive);
+        evidence.artifacts[0].kind = DeliveryArtifactKind::OciImage;
+        evidence.artifacts[0].reported_digest_identity = None;
+        assert_eq!(evidence.artifacts[0].resolved_digest_identity(), Runnable);
         Ok(())
     }
 

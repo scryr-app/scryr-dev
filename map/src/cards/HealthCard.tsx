@@ -27,7 +27,7 @@ interface HealthCardProps {
 
 export function HealthCard({ health, diagramCommitSha, onShowConnection }: HealthCardProps) {
 	const interactive = useContext(CardContentInteractiveContext);
-	const { checks, verification, performance } = health;
+	const { checks, missingCollections, verification, performance } = health;
 	const commit = diagramCommitSha?.toLowerCase() ?? "";
 	const hasDiagramCommit = fullCommitSha.test(commit);
 
@@ -41,11 +41,14 @@ export function HealthCard({ health, diagramCommitSha, onShowConnection }: Healt
 				<CardCloseButton />
 			</header>
 			<div className={styles.sections} inert={!interactive}>
-				{checks.length === 0 && !verification && !performance && (
-					<p className={styles.empty} role="status">
-						No health evidence collected yet.
-					</p>
-				)}
+				{checks.length === 0 &&
+					missingCollections.length === 0 &&
+					!verification &&
+					!performance && (
+						<p className={styles.empty} role="status">
+							No health evidence collected yet.
+						</p>
+					)}
 				{checks.map((report) => {
 					const stale = hasDiagramCommit && report.commitSha.toLowerCase() !== commit;
 					return (
@@ -68,6 +71,12 @@ export function HealthCard({ health, diagramCommitSha, onShowConnection }: Healt
 						</section>
 					);
 				})}
+				{missingCollections.map((name) => (
+					<section key={name} className={styles.panel} aria-label={name}>
+						<h3>{name}</h3>
+						<p role="status">No report collected.</p>
+					</section>
+				))}
 				{verification && (
 					<TestResults
 						verification={verification}

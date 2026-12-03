@@ -455,6 +455,7 @@ class Manifest(BaseModel):
 
     model_config = ConfigDict(
         extra="forbid",
+        hide_input_in_errors=True,
         populate_by_name=True,
         serialize_by_alias=True,
         validate_default=True,
@@ -957,6 +958,7 @@ class Diagram(BaseModel):
 
     model_config = ConfigDict(
         extra="forbid",
+        hide_input_in_errors=True,
         populate_by_name=True,
         serialize_by_alias=True,
         validate_default=True,

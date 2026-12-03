@@ -1,6 +1,6 @@
 import { Package, Rocket } from "lucide-react";
 import { type ReactNode, useContext } from "react";
-import type { GetBlocksQuery } from "@/graphql/generated";
+import { DeliveryDigestIdentity, type GetBlocksQuery } from "@/graphql/generated";
 import { CardCloseButton, CardContentInteractiveContext, CardTitle } from "./CardTitle";
 import { EvidenceLink } from "./EvidenceLink";
 import styles from "./DeliveryCards.module.css";
@@ -175,7 +175,11 @@ function Artifact({
 	artifact: Snapshot["artifacts"][number];
 	snapshot: Snapshot;
 }) {
-	const { archive } = artifact;
+	const digestLabels = {
+		[DeliveryDigestIdentity.Archive]: "Archive checksum",
+		[DeliveryDigestIdentity.Runnable]: "Content digest",
+		[DeliveryDigestIdentity.Unknown]: "Checksum (content type unknown)",
+	} satisfies Record<DeliveryDigestIdentity, string>;
 	const release = snapshot.releases.find((entry) => entry.id === artifact.releaseId);
 	return (
 		<li>
@@ -184,10 +188,12 @@ function Artifact({
 				{label(artifact.kind)} · {artifact.expired ? "Expired" : "Listed at collection"}
 			</div>
 			<div>
-				{archive ? "Archive checksum" : "Content digest"}:{" "}
+				{digestLabels[artifact.digestIdentity]}:{" "}
 				{artifact.digest ? <code>{artifact.digest}</code> : "Unavailable"}
 			</div>
-			{archive && <div className={styles.state}>Contained output digest: unavailable</div>}
+			{artifact.digestIdentity === DeliveryDigestIdentity.Archive && (
+				<div className={styles.state}>Contained output digest: unavailable</div>
+			)}
 			{!artifact.url && <div className={styles.state}>Location unavailable</div>}
 			{artifact.runId && <div className={styles.state}>Build #{artifact.runId}</div>}
 			{artifact.releaseId && (
@@ -224,7 +230,10 @@ function Environment({
 	const linkedArtifact =
 		link &&
 		snapshot.artifacts.find(
-			(entry) => !entry.archive && entry.digest === link.artifactDigest && !entry.expired,
+			(entry) =>
+				entry.digestIdentity === DeliveryDigestIdentity.Runnable &&
+				entry.digest === link.artifactDigest &&
+				!entry.expired,
 		);
 	const runtime = newest(
 		snapshot.runtime.filter((entry) => entry.environment === name),
@@ -449,7 +458,9 @@ function ArtifactEvidence({ snapshot }: { snapshot: Snapshot }) {
 	).filter(
 		(entry) =>
 			!snapshot.artifacts.some(
-				(artifact) => !artifact.archive && artifact.digest === entry.artifactDigest,
+				(artifact) =>
+					artifact.digestIdentity === DeliveryDigestIdentity.Runnable &&
+					artifact.digest === entry.artifactDigest,
 			),
 	);
 	return (

@@ -266,6 +266,10 @@ type DeliveryArtifact {
 	"""
 	provenance: DeliveryVerification!
 	"""
+	Resolved identity of the recorded checksum.
+	"""
+	digestIdentity: DeliveryDigestIdentity!
+	"""
 	Whether the recorded checksum identifies a packaging archive.
 	"""
 	archive: Boolean!
@@ -591,6 +595,24 @@ enum DeliveryDeploymentStatus {
 	INACTIVE
 	"""
 	Unknown.
+	"""
+	UNKNOWN
+}
+
+"""
+What an inventory checksum identifies for deployment and rollback assessment.
+"""
+enum DeliveryDigestIdentity {
+	"""
+	The package containing an output.
+	"""
+	ARCHIVE
+	"""
+	The deployable output itself.
+	"""
+	RUNNABLE
+	"""
+	Available evidence does not establish the type of content.
 	"""
 	UNKNOWN
 }
@@ -1182,6 +1204,10 @@ type HealthCard {
 	Latest evidence for each configured check collection.
 	"""
 	checks: [HealthChecksObservation!]!
+	"""
+	Names of configured check collections that have never reported.
+	"""
+	missingCollections: [String!]!
 }
 
 """

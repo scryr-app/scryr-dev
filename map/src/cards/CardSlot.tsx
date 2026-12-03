@@ -8,7 +8,7 @@ import { CardSurface } from "./CardSurface";
 import { useCardSlideAnimation } from "./useCardSlideAnimation";
 
 export interface CardSlotConfig {
-	components: ReactNode[];
+	content: ReactNode;
 	zOffset: number;
 }
 
@@ -52,7 +52,6 @@ export function CardSlot({
 
 	const focusRef = useCardFocusAnimation(focusId, cardWidth, cardHeight, config.zOffset);
 	const { focusedIds, isSelecting, focusCard } = useCardFocus();
-	const primaryComponent = config.components[0] ?? null;
 	const cardColor = new THREE.Color(blockColor)
 		.lerp(new THREE.Color(currentTheme.cardHighlightColor), isActive ? 0.42 : 0.24)
 		.getStyle();
@@ -117,7 +116,7 @@ export function CardSlot({
 						color={surfaceColor}
 						titleInteractive={!focusedIds.length && (isActive || isSlotHovered)}
 					>
-						{primaryComponent}
+						{config.content}
 					</CardSurface>
 				</CardFrame>
 			</group>

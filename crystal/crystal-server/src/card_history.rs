@@ -19,15 +19,19 @@ pub(crate) async fn attach_card_history(
         return Ok(());
     };
     block.remove("healthChecks");
+    block.remove("missingHealthCollections");
     block.remove("secretStatuses");
 
-    let health = attach_health_checks(pool, org, block, revision).await?;
+    let (health, missing) = attach_health_checks(pool, org, block, revision).await?;
     let secrets = attach_secret_statuses(pool, org, block).await?;
     if !health.is_empty() {
         block.insert(
             "healthChecks".into(),
             serde_json::to_value(health).map_err(|error| error.to_string())?,
         );
+    }
+    if !missing.is_empty() {
+        block.insert("missingHealthCollections".into(), Value::from(missing));
     }
     if !secrets.is_empty() {
         block.insert(
@@ -56,8 +60,9 @@ async fn attach_health_checks(
     org: &str,
     block: &Map<String, Value>,
     revision: Option<&str>,
-) -> Result<Vec<HealthChecksObservation>, String> {
+) -> Result<(Vec<HealthChecksObservation>, Vec<String>), String> {
     let mut observations = Vec::new();
+    let mut missing = Vec::new();
     for name in collections(block, "health") {
         let id = block
             .get("manifestId")
@@ -73,9 +78,11 @@ async fn attach_health_checks(
                 observed_at: report.observed_at.to_rfc3339(),
                 checks,
             });
+        } else {
+            missing.push(name.to_owned());
         }
     }
-    Ok(observations)
+    Ok((observations, missing))
 }
 
 async fn attach_secret_statuses(
@@ -203,13 +210,19 @@ mod tests {
             "manifestId":"api",
             "cardTypes":["health","secrets","info","vulnerabilities","artifacts","deployments"],
             "collections":[{"name":"checks","provider":"health"},
+                           {"name":"tests","provider":"health"},
                            {"name":"secrets","provider":"secret-presence"}],
             "secrets":[{"name":"TOKEN","environment":"staging"},{"name":"TOKEN","environment":"prod"}],
             "healthChecks":[{"commitSha":"forged"}],
+            "missingHealthCollections":["forged"],
             "secretStatuses":[{"name":"TOKEN","environment":"prod","status":"available"}],
         });
         attach_card_history(&pool, "other-org", &mut block, Some(&revision)).await?;
         assert!(block.get("healthChecks").is_none());
+        assert_eq!(
+            block["missingHealthCollections"],
+            json!(["checks", "tests"])
+        );
         assert_eq!(block["secretStatuses"][0]["status"], "unknown");
         assert_eq!(block["secretStatuses"][1]["status"], "unknown");
 
@@ -218,7 +231,7 @@ mod tests {
         let result = schema
             .execute(
                 "{ block { cards { __typename
-                ... on HealthCard { type checks { name commitSha checks { category status } } }
+                ... on HealthCard { type missingCollections checks { name commitSha checks { category status } } }
                 ... on SecretsCard { type requirements { environment status } }
             } } }",
             )
@@ -227,7 +240,7 @@ mod tests {
         assert_eq!(
             result.data.into_json()?,
             json!({"block":{"cards":[
-                {"__typename":"HealthCard","type":"HEALTH","checks":[
+                {"__typename":"HealthCard","type":"HEALTH","missingCollections":["tests"],"checks":[
                     {"name":"checks","commitSha":revision,
                      "checks":[{"category":"TYPE_CHECK","status":"PASSED"}]}
                 ]},

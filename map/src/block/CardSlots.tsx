@@ -6,8 +6,8 @@ import type { CardType } from "@/graphql/schema.generated";
 
 export interface CardSlotsProps {
 	blockId: string;
-	/** Card configuration with components for each card */
-	cards: Array<{ type: CardType; components: ReactNode[] }>;
+	/** Cards in manifest order */
+	cards: Array<{ type: CardType; content: ReactNode }>;
 	/** Width of individual cards */
 	cardWidth: number;
 	/** Height of individual cards */

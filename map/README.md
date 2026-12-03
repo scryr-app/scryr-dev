@@ -222,8 +222,9 @@ cards. For the Python declarations, see the [Manifest SDK](../manifest/scryr/REA
 - **Secrets** shows required names and observed availability by environment.
   A requirement without an observation displays **Unknown**.
 - **Artifacts** shows build, release, and runnable-output evidence. Actions
-  archive checksums identify archive bytes. Output digests come from the artifact
-  record or explicit delivery linkage, with locations when available.
+  archive checksums identify archive bytes. Release assets with unknown content
+  types show their checksum separately. The map connects a deployment to an
+  inventory entry when its runnable digest matches the delivery link.
 - **Deployments** shows recorded deployment outcomes, runtime evidence, and
   rollback assessments. A successful deployment is reported as such. Running
   image digests and replica readiness come from runtime observations. Stale

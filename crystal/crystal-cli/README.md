@@ -641,7 +641,12 @@ A successful GitHub deployment does not prove what is running. Runtime and
 compatibility reports must be produced by configured workflows that actually
 inspect the environment and test the candidate version. Missing evidence stays
 unknown; expired evidence stays stale. Artifact provenance is not a reproducible
-build claim, and an Actions archive digest is not the digest of a binary inside it.
+build claim. Rollback availability and provenance checks require the digest of a
+runnable output. Actions artifacts and recognized release archives carry archive
+checksums. OCI images carry runnable digests. A GitHub release asset with an
+ambiguous file type has unknown digest identity. In an imported snapshot, an
+inventory producer can set the artifact's `digestIdentity` to `"runnable"` when
+it verifies that the checksum identifies the deployable file itself.
 
 ## Query declared providers
 

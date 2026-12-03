@@ -19,6 +19,7 @@ it("shows a missing health state and identifies stale evidence by collection", (
 		verification: null,
 		performance: null,
 		checks: [],
+		missingCollections: [],
 	};
 	const { rerender } = render(<HealthCard health={health} />);
 	expect(screen.getByRole("status").textContent).toContain("No health evidence");
@@ -29,6 +30,7 @@ it("shows a missing health state and identifies stale evidence by collection", (
 			diagramCommitSha={commit}
 			health={{
 				...health,
+				missingCollections: ["tests"],
 				checks: [
 					{
 						name: "lint",
@@ -54,6 +56,8 @@ it("shows a missing health state and identifies stale evidence by collection", (
 	const stale = within(screen.getByRole("region", { name: "types" }));
 	expect(stale.getByRole("status").textContent).toContain("No checks for this commit");
 	expect(stale.getByRole("listitem").textContent).toContain("ty");
+	const missing = within(screen.getByRole("region", { name: "tests" }));
+	expect(missing.getByRole("status").textContent).toBe("No report collected.");
 });
 
 it("shows required secret availability by environment and distinguishes uncollected evidence", () => {
