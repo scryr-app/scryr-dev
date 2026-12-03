@@ -61,7 +61,7 @@ pub struct HealthCard {
     pub performance: Option<PerformanceResult>,
     /// Latest evidence for each configured check collection.
     pub checks: Vec<HealthChecksObservation>,
-    /// Names of configured check collections that have never reported.
+    /// Configured check collections without evidence for the diagram commit.
     pub missing_collections: Vec<String>,
 }
 
@@ -196,7 +196,12 @@ fn parse<T: DeserializeOwned>(value: &Value) -> Result<T, String> {
 fn has_health_collection(collections: Option<&Value>) -> bool {
     collections
         .and_then(Value::as_array)
-        .is_some_and(|entries| entries.iter().any(|entry| entry["provider"] == "health"))
+        .is_some_and(|entries| {
+            entries.iter().any(|entry| {
+                entry["provider"] == "health"
+                    || (entry["provider"] == "junit" && entry["reportPath"].is_string())
+            })
+        })
 }
 
 /// Return the card types for a block, including cards inferred for older manifests.

@@ -66,7 +66,7 @@ type Block {
 	"""
 	cards: [Card!]!
 	"""
-	Declared `JUnit` collection and the latest observation attached by the server.
+	First declared `JUnit` collection and its observation for the diagram commit.
 	# Errors
 	Rejects malformed verification data.
 	"""
@@ -1205,7 +1205,7 @@ type HealthCard {
 	"""
 	checks: [HealthChecksObservation!]!
 	"""
-	Names of configured check collections that have never reported.
+	Configured check collections without evidence for the diagram commit.
 	"""
 	missingCollections: [String!]!
 }
@@ -1388,7 +1388,7 @@ type PerformanceResult {
 	"""
 	environment: String!
 	"""
-	Current revision result when available, or the newest matching result.
+	Result for the diagram commit, when collected.
 	"""
 	result: PerformanceObservation
 }
@@ -1687,9 +1687,35 @@ type UpsertGeneratedManifestPayload {
 }
 
 """
+A runner-reported test and its outcome within a suite.
+"""
+type VerificationCase {
+	"""
+	Test case title from the runner.
+	"""
+	name: String!
+	"""
+	Group or class containing this test.
+	"""
+	suite: String!
+	"""
+	Normalized outcome: passed, failed, error, or skipped.
+	"""
+	status: String!
+	"""
+	Elapsed seconds when provided by the runner.
+	"""
+	durationSeconds: Float
+}
+
+"""
 Test results and their provenance from a collected `JUnit` report.
 """
 type VerificationObservation {
+	"""
+	Individual cases when the collector provided detailed results.
+	"""
+	cases: [VerificationCase!]!
 	"""
 	Number of passing tests.
 	"""
@@ -1721,7 +1747,7 @@ type VerificationObservation {
 }
 
 """
-One declared test collection and its latest available observation.
+One declared test collection and its observation for the diagram commit.
 """
 type VerificationResult {
 	"""
@@ -1733,7 +1759,7 @@ type VerificationResult {
 	"""
 	connection: String
 	"""
-	Latest observation, if a report was collected.
+	Latest observation for the diagram commit, when collected.
 	"""
 	result: VerificationObservation
 }

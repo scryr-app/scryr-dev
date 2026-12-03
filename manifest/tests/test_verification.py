@@ -66,3 +66,39 @@ def test_junit_report_path_stays_in_the_manifest_directory(path: str) -> None:
     """Reject paths using parents and absolute POSIX or Windows locations."""
     with pytest.raises(ValidationError, match="relative file path"):
         JUnitVerification(report_path=path)
+    with pytest.raises(ValidationError, match="relative file path"):
+        Collection(name="tests", provider="junit", report_path=path)
+
+
+def test_independent_health_suites_round_trip_without_a_shared_source() -> None:
+    """Each suite has its own collector identity, report path and display label."""
+    suites = [
+        Collection(
+            name="units", provider="junit", report_path="junit/unit.xml", label="Unit Tests"
+        ),
+        Collection(
+            name="browser", provider="junit", report_path="junit/e2e.xml", label="Playwright"
+        ),
+    ]
+    manifest = Manifest(manifest_id="store", collections=suites)
+    wire = manifest.to_dict()
+    assert "verification" not in wire
+    assert [(suite["label"], suite["reportPath"]) for suite in wire["collections"]] == [
+        ("Unit Tests", "junit/unit.xml"),
+        ("Playwright", "junit/e2e.xml"),
+    ]
+    assert Manifest.model_validate(wire).collections == suites
+    with pytest.raises(ValidationError, match="stable manifest_id"):
+        Manifest(collections=suites)
+    with pytest.raises(ValidationError, match="report_path or a verification configuration"):
+        Manifest(
+            manifest_id="store", collections=[suites[0], Collection(name="e2e", provider="junit")]
+        )
+    with pytest.raises(ValidationError, match="not both"):
+        Manifest(
+            manifest_id="store",
+            collections=[suites[0]],
+            verification=JUnitVerification(report_path="shared.xml"),
+        )
+    with pytest.raises(ValidationError, match="does not accept label"):
+        Collection(name="checks", provider="health", report_path="health.json", label="Linters")

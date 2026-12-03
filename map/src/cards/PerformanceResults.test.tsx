@@ -64,10 +64,10 @@ it("distinguishes missing and stale results", () => {
 	rerender(<PerformanceResults performance={performance} diagramCommitSha={"b".repeat(40)} />);
 	expect(screen.getByRole("status").textContent).toBe("No run for this commit");
 	expect(screen.queryByText("p95 latency")).toBeNull();
-	expect(screen.getByText(observation.commitSha)).toBeDefined();
-	expect(screen.getByRole("link", { name: "Open report" })).toBeDefined();
+	expect(screen.queryByText(observation.commitSha)).toBeNull();
+	expect(screen.queryByRole("link", { name: "Open report" })).toBeNull();
 
 	rerender(<PerformanceResults performance={performance} />);
-	expect(screen.getByRole("status").textContent).toBe("Failed");
-	expect(screen.getByText("Diagram commit unavailable.")).toBeDefined();
+	expect(screen.getByRole("status").textContent).toBe("No run for this commit");
+	expect(screen.queryByText("Throughput")).toBeNull();
 });

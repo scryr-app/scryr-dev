@@ -13,6 +13,8 @@ const offsetsByCount = [
 
 /** Assign a physical slot to each card in manifest order. */
 export function getCardLayout<T extends { content: ReactNode }>(cards: T[]) {
-	const offsets = offsetsByCount[Math.min(cards.length, offsetsByCount.length - 1)];
+	const offsets =
+		offsetsByCount[cards.length] ??
+		cards.map((_, index) => (0.6 * index) / (cards.length - 1) - 0.3);
 	return cards.map((card, index) => ({ ...card, zOffset: offsets[index] ?? 0 }));
 }

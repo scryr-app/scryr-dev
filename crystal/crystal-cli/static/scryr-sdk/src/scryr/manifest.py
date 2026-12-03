@@ -130,6 +130,14 @@ class Collection(_Section):
         exclude_if=lambda value: value is None,
         description="Path to the health report, relative to the manifest entrypoint",
     )
+    label: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=256,
+        pattern=r"\S",
+        exclude_if=lambda value: value is None,
+        description="Suite label displayed on the Health card for this JUnit collection",
+    )
 
     @field_validator("report_path")
     @classmethod
@@ -144,8 +152,11 @@ class Collection(_Section):
         if self.provider == "health" and self.report_path is None:
             msg = "health collection requires report_path"
             raise ValueError(msg)
-        if self.provider != "health" and self.report_path is not None:
+        if self.provider not in {"health", "junit"} and self.report_path is not None:
             msg = f"{self.provider} collection does not accept report_path"
+            raise ValueError(msg)
+        if self.provider != "junit" and self.label is not None:
+            msg = f"{self.provider} collection does not accept label"
             raise ValueError(msg)
         return self
 
@@ -657,17 +668,26 @@ class Manifest(BaseModel):
             if trivy_collections != 1:
                 msg = "Security configuration requires exactly one Trivy collection"
                 raise ValueError(msg)
-        junit_collections = sum(entry.provider == "junit" for entry in self.collections)
-        if self.verification is None:
-            if junit_collections:
-                msg = "JUnit collection requires a verification configuration"
-                raise ValueError(msg)
+        return self
+
+    @model_validator(mode="after")
+    def _validate_verification(self) -> Manifest:
+        suites = [entry for entry in self.collections if entry.provider == "junit"]
+        if not suites and self.verification is None:
             return self
         if self.manifest_id is None:
             msg = "Verification configuration requires a stable manifest_id"
             raise ValueError(msg)
-        if junit_collections != 1:
+        if self.verification is None:
+            if any(suite.report_path is None for suite in suites):
+                msg = "JUnit collection requires report_path or a verification configuration"
+                raise ValueError(msg)
+            return self
+        if len(suites) != 1:
             msg = "Verification configuration requires exactly one JUnit collection"
+            raise ValueError(msg)
+        if suites[0].report_path is not None:
+            msg = "Declare the JUnit report path on the collection or verification, not both"
             raise ValueError(msg)
         dependency = self.verification.connection
         if dependency is not None and not any(

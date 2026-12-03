@@ -19,13 +19,14 @@ pub(crate) async fn run_manifest(
     entrypoint: &Path,
     manifest: &Value,
     name: &str,
+    report_path: Option<&str>,
 ) -> Result<(), String> {
     let manifest_id = manifest["manifestId"]
         .as_str()
         .ok_or("Missing manifest ID")?;
     validate_manifest_id(manifest_id)?;
-    let path = manifest["verification"]["reportPath"]
-        .as_str()
+    let path = report_path
+        .or_else(|| manifest["verification"]["reportPath"].as_str())
         .ok_or("Missing verification reportPath")?
         .to_owned();
     let directory = entrypoint

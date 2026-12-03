@@ -12,7 +12,7 @@ import { SecretsCard } from "./SecretsCard";
 
 afterEach(cleanup);
 
-it("shows a missing health state and identifies stale evidence by collection", () => {
+it("shows a missing health state and hides stale evidence by collection", () => {
 	const health = {
 		__typename: "HealthCard" as const,
 		type: CardType.Health,
@@ -54,10 +54,10 @@ it("shows a missing health state and identifies stale evidence by collection", (
 	);
 	expect(screen.getByRole("region", { name: "lint" }).textContent).toContain("Passed");
 	const stale = within(screen.getByRole("region", { name: "types" }));
-	expect(stale.getByRole("status").textContent).toContain("No checks for this commit");
-	expect(stale.getByRole("listitem").textContent).toContain("ty");
+	expect(stale.getByRole("status").textContent).toContain("No results for this commit");
+	expect(stale.queryByRole("listitem")).toBeNull();
 	const missing = within(screen.getByRole("region", { name: "tests" }));
-	expect(missing.getByRole("status").textContent).toBe("No report collected.");
+	expect(missing.getByRole("status").textContent).toBe("No results for this commit.");
 });
 
 it("shows required secret availability by environment and distinguishes uncollected evidence", () => {

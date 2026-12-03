@@ -7,7 +7,7 @@ import type { CardType } from "@/graphql/schema.generated";
 export interface CardSlotsProps {
 	blockId: string;
 	/** Cards in manifest order */
-	cards: Array<{ type: CardType; content: ReactNode }>;
+	cards: Array<{ key: string; type: CardType; content: ReactNode }>;
 	/** Width of individual cards */
 	cardWidth: number;
 	/** Height of individual cards */
@@ -19,9 +19,9 @@ export interface CardSlotsProps {
 	/** Half-depth of the parent block for front-face docking */
 	blockHalfDepth: number;
 	/** Type of the currently active (front-face) card. */
-	activeCardType: CardType;
+	activeCardKey: string;
 	/** Called when any card in the block is clicked. */
-	onCardSelect: (type: CardType) => void;
+	onCardSelect: (type: CardType, key: string) => void;
 }
 
 /**
@@ -37,14 +37,17 @@ export function CardSlots({
 	blockColor,
 	blockHalfWidth,
 	blockHalfDepth,
-	activeCardType,
+	activeCardKey,
 	onCardSelect,
 }: CardSlotsProps) {
 	const { isSelecting, focusCard } = useCardFocus();
 	const { previewCardForBlock, clearCardPreview } = useMapTray();
 	const cardLayout = getCardLayout(cards);
-	const [hoveredSlot, setHoveredSlot] = useState<CardType | null>(null);
-	const slotKeys = cardLayout.map(({ type }) => type).join("|");
+	const active =
+		cardLayout.find((card) => card.key === activeCardKey) ??
+		cardLayout.find((card) => card.type === activeCardKey);
+	const [hoveredSlot, setHoveredSlot] = useState<string | null>(null);
+	const slotKeys = JSON.stringify(cardLayout.map(({ key }) => key));
 	useEffect(() => {
 		// A refreshed slot layout replaces hover targets without pointer-out events.
 		if (slotKeys) setHoveredSlot(null);
@@ -54,20 +57,20 @@ export function CardSlots({
 	return (
 		<>
 			{cardLayout.map((cardConfig) => {
-				const { type } = cardConfig;
+				const { type, key } = cardConfig;
 
 				return (
 					<group
-						key={type}
+						key={key}
 						onPointerOver={(event) => {
 							// R3F also delivers hover to farther intersections unless the nearest slot stops it.
 							event.stopPropagation();
-							setHoveredSlot(type);
-							previewCardForBlock(blockId, type);
+							setHoveredSlot(key);
+							previewCardForBlock(blockId, type, key);
 						}}
 						onPointerOut={() => {
-							clearCardPreview(blockId, type);
-							setHoveredSlot((current) => (current === type ? null : current));
+							clearCardPreview(blockId, key);
+							setHoveredSlot((current) => (current === key ? null : current));
 						}}
 					>
 						{/* biome-ignore lint/a11y/noStaticElementInteractions: THREE.Mesh uses R3F pointer events. */}
@@ -75,8 +78,8 @@ export function CardSlots({
 							position={[blockHalfWidth + 0.035, 0, cardConfig.zOffset]}
 							onClick={(event) => {
 								event.stopPropagation();
-								if (isSelecting) focusCard(getFocusCardId(blockId, type));
-								else onCardSelect(type);
+								if (isSelecting) focusCard(getFocusCardId(blockId, key));
+								else onCardSelect(type, key);
 							}}
 						>
 							<boxGeometry args={[0.07, cardHeight, 0.075]} />
@@ -88,16 +91,16 @@ export function CardSlots({
 							/>
 						</mesh>
 						<CardSlot
-							focusId={getFocusCardId(blockId, type)}
+							focusId={getFocusCardId(blockId, key)}
 							config={cardConfig}
 							cardWidth={cardWidth}
 							cardHeight={cardHeight}
 							blockColor={blockColor}
 							blockHalfWidth={blockHalfWidth}
 							blockHalfDepth={blockHalfDepth}
-							isActive={activeCardType === type}
-							isSlotHovered={hoveredSlot === type}
-							onSelect={() => onCardSelect(type)}
+							isActive={active?.key === key}
+							isSlotHovered={hoveredSlot === key}
+							onSelect={() => onCardSelect(type, key)}
 						/>
 					</group>
 				);

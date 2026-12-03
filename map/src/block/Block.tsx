@@ -8,7 +8,7 @@ import {
 	SecretsCard,
 	VulnerabilitiesCard,
 } from "@/cards";
-import type { ManifestCard } from "@/cards/cardTypes";
+import { identifyCards, type ManifestCard } from "@/cards/cardTypes";
 import { useMapTray } from "@/cards/MapTrayContext";
 import type { GetBlocksQuery } from "@/graphql/generated";
 import { CardType } from "@/graphql/schema.generated";
@@ -45,7 +45,8 @@ export interface BlockProps {
 	diagrams?: string[];
 	blockData?: GetBlocksQuery["blocks"][number];
 	diagramCommitSha?: string | null;
-	onShowVerificationConnection?: () => void;
+	verificationConnections?: ReadonlySet<string>;
+	onShowVerificationConnection?: (target: string) => void;
 	onBlockSelect?: () => void;
 }
 
@@ -80,6 +81,7 @@ export function Block({
 	diagrams = [],
 	blockData,
 	diagramCommitSha,
+	verificationConnections,
 	onShowVerificationConnection,
 	onBlockSelect,
 }: BlockProps) {
@@ -89,8 +91,8 @@ export function Block({
 	const blockFocusId = blockData?.name ?? name;
 
 	/** Individual card choices override the shared toolbar selection. */
-	const { getActiveCardType, selectCardForBlock, selectBlock } = useMapTray();
-	const activeCardType = getActiveCardType(blockFocusId);
+	const { getActiveCardKey, selectCardForBlock, selectBlock } = useMapTray();
+	const activeCardKey = getActiveCardKey(blockFocusId);
 	const handleBlockSelect = () => {
 		if (!blockData?.name) {
 			return;
@@ -125,14 +127,20 @@ export function Block({
 		switch (card.__typename) {
 			case "InfoCard":
 				return overviewCard;
-			case "HealthCard":
+			case "HealthCard": {
+				const target = card.verification?.connection;
 				return (
 					<HealthCard
 						health={card}
 						diagramCommitSha={diagramCommitSha}
-						onShowConnection={onShowVerificationConnection}
+						onShowConnection={
+							target && verificationConnections?.has(target) && onShowVerificationConnection
+								? () => onShowVerificationConnection(target)
+								: undefined
+						}
 					/>
 				);
+			}
 			case "VulnerabilitiesCard":
 				return (
 					<VulnerabilitiesCard
@@ -158,8 +166,12 @@ export function Block({
 		}
 	};
 	const allCards = blockData
-		? blockData.cards.map((card) => ({ type: card.type, content: renderCard(card) }))
-		: [{ type: CardType.Info, content: overviewCard }];
+		? identifyCards(blockData.cards).map(({ card, key }) => ({
+				key,
+				type: card.type,
+				content: renderCard(card),
+			}))
+		: [{ key: CardType.Info, type: CardType.Info, content: overviewCard }];
 
 	useEffect(() => {
 		if (!blockFocusId) {
@@ -197,9 +209,9 @@ export function Block({
 				blockColor={color}
 				blockHalfWidth={hw}
 				blockHalfDepth={hd}
-				activeCardType={activeCardType}
-				onCardSelect={(type) => {
-					selectCardForBlock(blockFocusId, type);
+				activeCardKey={activeCardKey}
+				onCardSelect={(type, key) => {
+					selectCardForBlock(blockFocusId, type, key);
 					handleBlockSelect();
 				}}
 			/>

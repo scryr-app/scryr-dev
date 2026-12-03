@@ -19,7 +19,7 @@ pub use health::HealthStatus;
 pub use map::ScryrMap;
 pub use performance::{PerformanceMetrics, PerformanceObservation, PerformanceResult};
 pub use security::{SecurityFinding, SecurityObservation, SecurityResult, SecuritySeverity};
-pub use verification::{VerificationObservation, VerificationResult};
+pub use verification::{VerificationCase, VerificationObservation, VerificationResult};
 
 // Canonical upload types also live in the shared manifest model module.
 pub use crate::manifest::{

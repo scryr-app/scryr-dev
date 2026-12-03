@@ -1,11 +1,41 @@
 //! Versioned operational observations, independent of manifest generation.
 #![allow(clippy::unused_async_trait_impl)] // async-graphql enum derives require async.
-pub use crate::graphql_types::{PerformanceMetrics, SecurityFinding, SecuritySeverity};
+pub use crate::graphql_types::{
+    PerformanceMetrics, SecurityFinding, SecuritySeverity, VerificationCase,
+};
 use async_graphql::{Enum, SimpleObject};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::HashSet;
+
+/// Detailed reports must agree with their aggregate counts.
+fn validate_cases(cases: &[VerificationCase], expected: [u64; 4]) -> Result<(), String> {
+    if cases.is_empty() {
+        return Ok(());
+    }
+    let mut counts = [0; 4];
+    for case in cases {
+        let bucket = match case.status.as_str() {
+            "passed" => 0,
+            "failed" => 1,
+            "error" => 2,
+            "skipped" => 3,
+            _ => return Err("invalid test case status".into()),
+        };
+        if case
+            .duration_seconds
+            .is_some_and(|seconds| !seconds.is_finite() || seconds < 0.0)
+        {
+            return Err("invalid test case duration".into());
+        }
+        counts[bucket] += 1;
+    }
+    if counts != expected {
+        return Err("test case outcomes must match aggregate counts".into());
+    }
+    Ok(())
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -57,6 +87,9 @@ pub enum ReportData {
         errors: u64,
         /// Test cases not executed.
         skipped: u64,
+        /// Case-level evidence from runners that include individual test results.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        cases: Vec<VerificationCase>,
         /// Cumulative testcase duration in seconds.
         duration: f64,
     },
@@ -263,6 +296,7 @@ impl Report {
             }
             ReportData::Tests {
                 duration,
+                cases,
                 passing,
                 failing,
                 errors,
@@ -278,6 +312,7 @@ impl Report {
                 {
                     return Err("invalid test counts or duration".into());
                 }
+                validate_cases(cases, [*passing, *failing, *errors, *skipped])?;
             }
             ReportData::Coverage { covered, total } => {
                 if covered > total {
@@ -466,6 +501,7 @@ impl Report {
                 errors,
                 skipped,
                 duration,
+                ..
             } => {
                 json!({"total":passing+failing+errors+skipped,"passing":passing,"failing":failing,"errors":errors,"skipped":skipped,"executionTime":duration,"lastRun":self.observed_at})
             }
