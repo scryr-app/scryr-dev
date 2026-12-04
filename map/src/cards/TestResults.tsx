@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import contentStyles from "./CardContent.module.css";
 import { type HealthCardData, matchesDiagramCommit } from "./cardTypes";
 import { EvidenceLink } from "./EvidenceLink";
@@ -15,15 +16,101 @@ const outcomes = [
 ] as const;
 
 type Counts = Pick<Observation, (typeof outcomes)[number]["key"]>;
+const MAX_TEST_BLOCKS = 40;
 
-function OutcomeBar({ counts }: { counts: Counts }) {
+function totalTests(counts: Counts) {
+	return outcomes.reduce((sum, { key }) => sum + counts[key], 0);
+}
+
+function currentResult(verification: Verification, diagramCommitSha?: string | null) {
+	return matchesDiagramCommit(verification.result?.commitSha, diagramCommitSha)
+		? verification.result
+		: null;
+}
+
+function OutcomeBar({
+	counts,
+	label,
+	testsPerBlock,
+}: {
+	counts: Counts;
+	label?: string;
+	testsPerBlock?: number;
+}) {
 	return (
-		<span className={styles.distribution} aria-hidden="true">
+		<span
+			className={styles.distribution}
+			style={
+				testsPerBlock
+					? ({ "--test-block-count": totalTests(counts) / testsPerBlock } as CSSProperties)
+					: undefined
+			}
+			role={label ? "img" : undefined}
+			aria-label={label}
+			aria-hidden={!label}
+		>
 			{outcomes.map(
 				({ key, status }) =>
 					counts[key] > 0 && <span key={key} data-status={status} style={{ flex: counts[key] }} />,
 			)}
 		</span>
+	);
+}
+
+export function TestOutcomeChart({
+	verifications,
+	diagramCommitSha,
+}: {
+	verifications: Verification[];
+	diagramCommitSha?: string | null;
+}) {
+	const rows = verifications.map((verification) => ({
+		name: verification.name,
+		result: currentResult(verification, diagramCommitSha),
+	}));
+	const largestReport = rows.reduce(
+		(largest, { result }) => Math.max(largest, result ? totalTests(result) : 0),
+		0,
+	);
+	const testsPerBlock = Math.max(1, Math.ceil(largestReport / MAX_TEST_BLOCKS));
+	return (
+		<figure className={styles.outcomeChart} aria-label="JUnit test outcomes">
+			<figcaption>JUnit test outcomes</figcaption>
+			<ul className={styles.legend} aria-label="Test outcomes legend">
+				{outcomes.map(({ key, label, status }) => (
+					<li key={key}>
+						<i aria-hidden="true" data-status={status} />
+						{label}
+					</li>
+				))}
+				{testsPerBlock > 1 && <li>1 block = {testsPerBlock} tests</li>}
+			</ul>
+			<ul className={styles.bars}>
+				{rows.map(({ name, result }, index) => {
+					const total = result ? totalTests(result) : 0;
+					const label = result
+						? outcomes.map(({ key, label }) => `${result[key]} ${label.toLowerCase()}`).join(", ")
+						: undefined;
+					return (
+						<li key={`${name}:${index}`}>
+							<div className={styles.chartLabel}>
+								<strong>{name}</strong>
+								{result && (
+									<small>
+										{total} {total === 1 ? "test" : "tests"}
+									</small>
+								)}
+							</div>
+							{result ? (
+								<OutcomeBar counts={result} label={label} testsPerBlock={testsPerBlock} />
+							) : (
+								<small>No results for this commit.</small>
+							)}
+						</li>
+					);
+				})}
+			</ul>
+		</figure>
 	);
 }
 
@@ -117,13 +204,11 @@ export function TestResults({
 	onShowConnection?: () => void;
 }) {
 	const { name, connection } = verification;
-	const result = matchesDiagramCommit(verification.result?.commitSha, diagramCommitSha)
-		? verification.result
-		: null;
+	const result = currentResult(verification, diagramCommitSha);
 	const failed = !!result && (result.failing > 0 || result.errors > 0);
 	const failures =
 		result?.cases.filter((test) => test.status === "failed" || test.status === "error") ?? [];
-	const total = result ? outcomes.reduce((sum, { key }) => sum + result[key], 0) : 0;
+	const total = result ? totalTests(result) : 0;
 	return (
 		<section className={contentStyles.panel} aria-label={name}>
 			<h3>{name}</h3>

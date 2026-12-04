@@ -8,7 +8,7 @@ import {
 	SecretsCard,
 	VulnerabilitiesCard,
 } from "@/cards";
-import { identifyCards, type ManifestCard } from "@/cards/cardTypes";
+import { type DisplayCard, identifyCards } from "@/cards/cardTypes";
 import { useMapTray } from "@/cards/MapTrayContext";
 import type { GetBlocksQuery } from "@/graphql/generated";
 import { CardType } from "@/graphql/schema.generated";
@@ -123,24 +123,19 @@ export function Block({
 		/>
 	);
 
-	const renderCard = (card: ManifestCard): ReactNode => {
+	const renderCard = (card: DisplayCard): ReactNode => {
 		switch (card.__typename) {
 			case "InfoCard":
 				return overviewCard;
-			case "HealthCard": {
-				const target = card.verification?.connection;
+			case "HealthCard":
 				return (
 					<HealthCard
-						health={card}
+						health={card.evidence}
 						diagramCommitSha={diagramCommitSha}
-						onShowConnection={
-							target && verificationConnections?.has(target) && onShowVerificationConnection
-								? () => onShowVerificationConnection(target)
-								: undefined
-						}
+						verificationConnections={verificationConnections}
+						onShowConnection={onShowVerificationConnection}
 					/>
 				);
-			}
 			case "VulnerabilitiesCard":
 				return (
 					<VulnerabilitiesCard

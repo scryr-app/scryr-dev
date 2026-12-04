@@ -381,7 +381,7 @@ commands remain supported. All reporters support `--dry-run` and `--json`.
 
 ### Test evidence on Health cards
 
-Each named JUnit collector can supply a Health card on the same block.
+Each named JUnit collector supplies a report to the block's Health card.
 Its `name` selects the collector in the CLI and identifies the stored report.
 Its `label` appears inside the card and its `report_path` is relative to
 `index.scry`. For example:
@@ -413,7 +413,8 @@ scryr collect store-browser --git-commit-sha "$GITHUB_SHA"
 
 For local runs, use the full SHA of the tested revision. In GitHub Actions
 the collector reads `GITHUB_SHA` and the workflow run URL automatically.
-The cards display outcomes and measured case durations for the diagram commit.
+The chart displays test outcomes for the diagram commit. Enlarge the card to
+inspect individual cases and measured durations.
 Use `--dry-run` to preview a collector's output or set `every_seconds` to schedule it
 with `scryr collect --watch`.
 
