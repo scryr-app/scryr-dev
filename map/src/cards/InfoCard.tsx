@@ -116,10 +116,10 @@ export interface InfoCardProps {
 	owners?: string;
 	/** Monitoring, tracing, and log aggregation tools */
 	metricTools?: string[];
-	/** Documentation URLs */
-	docs?: string[];
-	/** External links */
-	links?: BlockLink[];
+	/** Named links to documentation */
+	docs?: BlockLink[];
+	/** Named links to websites */
+	website?: BlockLink[];
 	diagrams?: string[];
 }
 
@@ -134,7 +134,7 @@ export function InfoCard({
 	owners,
 	metricTools = [],
 	docs = [],
-	links = [],
+	website = [],
 	diagrams = [],
 }: InfoCardProps) {
 	const info = classification ? getClassificationMetadata(classification) : undefined;
@@ -143,12 +143,12 @@ export function InfoCard({
 	const operations = metricTools;
 	const diagramNames = [...new Set(diagrams.map((name) => name.trim()).filter(Boolean))];
 	const externalLinks = [
-		...docs.map((url, index) => ({
-			label: docs.length > 1 ? `Docs ${index + 1}` : "Docs",
-			url: safeUrl(url),
+		...docs.map((link) => ({
+			label: link.siteName?.trim() || "Docs",
+			url: safeUrl(link.httpUrl),
 		})),
-		...links.map((link) => ({
-			label: link.siteName?.trim() || "Link",
+		...website.map((link) => ({
+			label: link.siteName?.trim() || "Website",
 			url: safeUrl(link.httpUrl),
 		})),
 	].filter((link): link is { label: string; url: string } => Boolean(link.url));

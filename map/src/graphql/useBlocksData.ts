@@ -76,27 +76,23 @@ function asStringArray(value: unknown): string[] {
 	return value.filter((item): item is string => typeof item === "string");
 }
 
-function normalizeLinks(value: unknown): Block["links"] {
+function normalizeLinks(value: unknown): Block["docs"] {
 	if (!Array.isArray(value)) {
 		return [];
 	}
 
-	return value
-		.filter((link): link is Block["links"][number] => Boolean(link))
-		.map((link) => ({
-			siteName:
-				typeof link.siteName === "string"
-					? link.siteName
-					: typeof (link as RawRecord).site_name === "string"
-						? ((link as RawRecord).site_name as string)
-						: null,
-			httpUrl:
-				typeof link.httpUrl === "string"
-					? link.httpUrl
-					: typeof (link as RawRecord).http_url === "string"
-						? ((link as RawRecord).http_url as string)
-						: null,
-		}));
+	return value.flatMap((value) => {
+		const link = asRecord(value);
+		if (!link) {
+			return [];
+		}
+		return [
+			{
+				siteName: nonEmptyString(link.siteName) ?? nonEmptyString(link.site_name),
+				httpUrl: nonEmptyString(link.httpUrl) ?? nonEmptyString(link.http_url),
+			},
+		];
+	});
 }
 
 export function normalizeBlock(block: Block): Block {
@@ -106,7 +102,8 @@ export function normalizeBlock(block: Block): Block {
 		JSON.stringify(block).replaceAll("…", "...").replaceAll("—", "-"),
 	) as Block;
 	const raw = parseRawJsonString(sanitizedBlock.rawJsonString);
-	const rawLinks = normalizeLinks(getValue(raw, ["info", "links"]) ?? getValue(raw, ["links"]));
+	const rawDocs = getValue(raw, ["info", "docs"]) ?? getValue(raw, ["docs"]);
+	const rawWebsite = getValue(raw, ["info", "website"]) ?? getValue(raw, ["website"]);
 
 	return {
 		...sanitizedBlock,
@@ -125,10 +122,7 @@ export function normalizeBlock(block: Block): Block {
 		deployments: Array.isArray(sanitizedBlock.deployments)
 			? asStringArray(sanitizedBlock.deployments)
 			: firstStringArray(raw, [["info", "deployments"], ["deployments"]]),
-		docs:
-			asStringArray(sanitizedBlock.docs).length > 0
-				? asStringArray(sanitizedBlock.docs)
-				: firstStringArray(raw, [["info", "docs"], ["docs"]]),
+		docs: normalizeLinks(sanitizedBlock.docs?.length ? sanitizedBlock.docs : rawDocs),
 		owners: sanitizedBlock.owners ?? firstString(raw, [["info", "owners"], ["owners"]]),
 		metricTools: Array.isArray(sanitizedBlock.metricTools)
 			? asStringArray(sanitizedBlock.metricTools)
@@ -138,7 +132,7 @@ export function normalizeBlock(block: Block): Block {
 					["metricTools"],
 					["metric_tools"],
 				]),
-		links: sanitizedBlock.links.length > 0 ? normalizeLinks(sanitizedBlock.links) : rawLinks,
+		website: normalizeLinks(sanitizedBlock.website?.length ? sanitizedBlock.website : rawWebsite),
 		tags: asStringArray(sanitizedBlock.tags),
 	};
 }

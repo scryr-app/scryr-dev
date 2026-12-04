@@ -5,6 +5,7 @@ import { Block } from "@/block";
 import { CameraController } from "@/camera";
 import { identifyCards, matchesDiagramCommit } from "@/cards/cardTypes";
 import { getFocusCardId, useCardFocus } from "@/cards/CardFocusContext";
+import { getTestOutcomeScale } from "@/cards/TestResults";
 import { type GetBlocksQuery, useGetScryrMapsQuery } from "@/graphql/generated";
 import { useSelectedMap } from "@/graphql/sampleStore";
 import { useBlocksData } from "@/graphql/useBlocksData";
@@ -159,6 +160,14 @@ function MapBlocks({
 		() => new Map(layout.nodes.map((node) => [node.id, node])),
 		[layout.nodes],
 	);
+	const testOutcomeScale = useMemo(
+		() =>
+			getTestOutcomeScale(
+				blocks.flatMap((block) => (nodeById.has(block.name ?? "") ? block.cards : [])),
+				diagramCommitSha,
+			),
+		[blocks, nodeById, diagramCommitSha],
+	);
 	const diagramTagsByBlockName = useMemo(() => {
 		const tagsByBlockName = new Map<string, string[]>();
 
@@ -228,10 +237,11 @@ function MapBlocks({
 						owners={block.owners || undefined}
 						metricTools={block.metricTools}
 						docs={block.docs}
-						links={block.links}
+						website={block.website}
 						diagrams={blockDiagrams}
 						blockData={block}
 						diagramCommitSha={diagramCommitSha}
+						testOutcomeScale={testOutcomeScale}
 						onBlockSelect={onBlockSelect}
 						verificationConnections={verificationConnections}
 						onShowVerificationConnection={(target) =>

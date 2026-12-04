@@ -101,8 +101,8 @@ export type Block = {
   deployments: Array<Scalars['String']['output']>;
   /** Short description of the component. */
   description?: Maybe<Scalars['String']['output']>;
-  /** Documentation URLs. */
-  docs: Array<Scalars['String']['output']>;
+  /** Documentation links with display name and URL. */
+  docs: Array<Link>;
   /** Web frameworks in use. */
   frameworks: Array<Scalars['String']['output']>;
   /** Recent GitHub workflow runs and their observed status history. */
@@ -113,8 +113,6 @@ export type Block = {
   languages: Array<Scalars['String']['output']>;
   /** 1-based line number of the manifest assignment in the source file. */
   lineNumber?: Maybe<Scalars['Int']['output']>;
-  /** Helpful external links with display name and URL. */
-  links: Array<Link>;
   /** Stable Manifest identity used to attach operational history. */
   manifestId?: Maybe<Scalars['String']['output']>;
   /** Monitoring, tracing, and log aggregation tools. */
@@ -142,13 +140,15 @@ export type Block = {
   /** Arbitrary tags for categorization and filtering. */
   tags: Array<Scalars['String']['output']>;
   /**
-   * First declared `JUnit` collection and its observation for the diagram commit.
+   * First declared `JUnit` collector and its observation for the diagram commit.
    * # Errors
    * Rejects malformed verification data.
    */
   verification?: Maybe<VerificationResult>;
   /** Semver-like version string (e.g. "1.2.3"). */
   version?: Maybe<Scalars['String']['output']>;
+  /** Website links with display name and URL. */
+  website: Array<Link>;
 };
 
 /** One typed card exposed by a block. */
@@ -738,10 +738,10 @@ export type GitHubRepository = {
 /** Verification, CI checks, and load tests. */
 export type HealthCard = {
   __typename?: 'HealthCard';
-  /** Latest evidence for each configured check collection. */
+  /** Latest evidence for each configured check collector. */
   checks: Array<HealthChecksObservation>;
-  /** Configured check collections without evidence for the diagram commit. */
-  missingCollections: Array<Scalars['String']['output']>;
+  /** Configured check collectors without evidence for the diagram commit. */
+  missingCollectors: Array<Scalars['String']['output']>;
   /** Load-test evidence. */
   performance?: Maybe<PerformanceResult>;
   /** Category shared by the map's selectors. */
@@ -781,14 +781,14 @@ export enum HealthCheckStatus {
   Skipped = 'SKIPPED'
 }
 
-/** CI observation for one named collection. */
+/** CI observation for one named collector. */
 export type HealthChecksObservation = {
   __typename?: 'HealthChecksObservation';
   /** Outcomes from the check runner. */
   checks: Array<HealthCheck>;
   /** Code revision checked. */
   commitSha: Scalars['String']['output'];
-  /** Name of the collection. */
+  /** Name of the collector. */
   name: Scalars['String']['output'];
   /** Source observation timestamp. */
   observedAt: Scalars['String']['output'];
@@ -842,16 +842,16 @@ export type PerformanceObservation = {
   requestsPerSecond: Scalars['Float']['output'];
 };
 
-/** A declared load-test collection and its available evidence. */
+/** A declared load-test collector and its available evidence. */
 export type PerformanceResult = {
   __typename?: 'PerformanceResult';
   /** Environment targeted by the test. */
   environment: Scalars['String']['output'];
-  /** Manifest collection name. */
+  /** Manifest collector name. */
   name: Scalars['String']['output'];
   /** Result for the diagram commit, when collected. */
   result?: Maybe<PerformanceObservation>;
-  /** Customer workflow tested by this collection. */
+  /** Customer workflow exercised by the load test. */
   scenario: Scalars['String']['output'];
 };
 
@@ -1005,10 +1005,10 @@ export type SecurityObservation = {
   target?: Maybe<Scalars['String']['output']>;
 };
 
-/** A declared security collection and its available evidence. */
+/** A declared security collector and its available evidence. */
 export type SecurityResult = {
   __typename?: 'SecurityResult';
-  /** Manifest collection name. */
+  /** Manifest collector name. */
   name: Scalars['String']['output'];
   /** Current revision report when available, or the newest available report. */
   result?: Maybe<SecurityObservation>;
@@ -1062,6 +1062,8 @@ export type VerificationCase = {
   durationSeconds?: Maybe<Scalars['Float']['output']>;
   /** Test case title from the runner. */
   name: Scalars['String']['output'];
+  /** Short runner output excerpt, when included in the `JUnit` report. */
+  output?: Maybe<Scalars['String']['output']>;
   /** Normalized outcome: passed, failed, error, or skipped. */
   status: Scalars['String']['output'];
   /** Group or class containing this test. */
@@ -1089,12 +1091,12 @@ export type VerificationObservation = {
   skipped: Scalars['Int']['output'];
 };
 
-/** One declared test collection and its observation for the diagram commit. */
+/** One declared test collector and its observation for the diagram commit. */
 export type VerificationResult = {
   __typename?: 'VerificationResult';
   /** Outgoing connection that the suite verifies, when explicitly configured. */
   connection?: Maybe<Scalars['String']['output']>;
-  /** Named collection for the suite. */
+  /** Named collector for the suite. */
   name: Scalars['String']['output'];
   /** Latest observation for the diagram commit, when collected. */
   result?: Maybe<VerificationObservation>;

@@ -7,57 +7,118 @@ import {
 	HealthCheckStatus,
 	SecretStatus,
 } from "@/graphql/schema.generated";
+import { CardContentFocusedContext } from "./CardTitle";
 import { HealthCard } from "./HealthCard";
 import { SecretsCard } from "./SecretsCard";
 
 afterEach(cleanup);
 
-it("shows a missing health state and hides stale evidence by collection", () => {
-	const health = {
-		__typename: "HealthCard" as const,
-		type: CardType.Health,
-		verification: null,
-		performance: null,
-		checks: [],
-		missingCollections: [],
-	};
-	const { rerender } = render(<HealthCard health={health} />);
+const emptyHealth = {
+	__typename: "HealthCard" as const,
+	type: CardType.Health,
+	verification: null,
+	performance: null,
+	checks: [],
+	missingCollectors: [],
+};
+
+it("shows a missing health state and hides stale evidence by collector", () => {
+	const { rerender } = render(
+		<CardContentFocusedContext.Provider value>
+			<HealthCard health={[emptyHealth]} />
+		</CardContentFocusedContext.Provider>,
+	);
 	expect(screen.getByRole("status").textContent).toContain("No health evidence");
 
 	const commit = "a".repeat(40);
-	rerender(
+	const card = (
 		<HealthCard
 			diagramCommitSha={commit}
-			health={{
-				...health,
-				missingCollections: ["tests"],
-				checks: [
-					{
-						name: "lint",
-						commitSha: commit,
-						observedAt: "2026-12-01T09:00:00Z",
-						checks: [
-							{ name: "ruff", category: HealthCategory.Lint, status: HealthCheckStatus.Passed },
-						],
-					},
-					{
-						name: "types",
-						commitSha: "b".repeat(40),
-						observedAt: "2026-12-01T08:00:00Z",
-						checks: [
-							{ name: "ty", category: HealthCategory.TypeCheck, status: HealthCheckStatus.Failed },
-						],
-					},
-				],
-			}}
-		/>,
+			health={[
+				{
+					...emptyHealth,
+					missingCollectors: ["tests"],
+					checks: [
+						{
+							name: "lint",
+							commitSha: commit,
+							observedAt: "2026-12-01T09:00:00Z",
+							checks: [
+								{ name: "ruff", category: HealthCategory.Lint, status: HealthCheckStatus.Passed },
+							],
+						},
+						{
+							name: "types",
+							commitSha: "b".repeat(40),
+							observedAt: "2026-12-01T08:00:00Z",
+							checks: [
+								{
+									name: "ty",
+									category: HealthCategory.TypeCheck,
+									status: HealthCheckStatus.Failed,
+								},
+							],
+						},
+					],
+				},
+			]}
+		/>
 	);
+	rerender(
+		<CardContentFocusedContext.Provider value={false}>{card}</CardContentFocusedContext.Provider>,
+	);
+	expect(screen.queryByRole("region", { name: "lint" })).toBeNull();
+
+	rerender(<CardContentFocusedContext.Provider value>{card}</CardContentFocusedContext.Provider>);
 	expect(screen.getByRole("region", { name: "lint" }).textContent).toContain("Passed");
 	const stale = within(screen.getByRole("region", { name: "types" }));
 	expect(stale.getByRole("status").textContent).toContain("No results for this commit");
 	expect(stale.queryByRole("listitem")).toBeNull();
 	const missing = within(screen.getByRole("region", { name: "tests" }));
 	expect(missing.getByRole("status").textContent).toBe("No results for this commit.");
+});
+
+it("charts current JUnit reports and marks missing or stale reports", () => {
+	const commit = "a".repeat(40);
+	const result = {
+		commitSha: commit,
+		observedAt: "2026-12-01T09:00:00Z",
+		reportUrl: null,
+		passing: 3,
+		failing: 1,
+		errors: 0,
+		skipped: 0,
+		cases: [],
+	};
+	render(
+		<HealthCard
+			diagramCommitSha={commit}
+			health={[
+				{
+					...emptyHealth,
+					verification: { name: "Unit tests", connection: null, result },
+				},
+				{
+					...emptyHealth,
+					verification: {
+						name: "Integration tests",
+						connection: null,
+						result: { ...result, commitSha: "b".repeat(40) },
+					},
+				},
+				{
+					...emptyHealth,
+					verification: { name: "Browser journeys", connection: null, result: null },
+				},
+			]}
+		/>,
+	);
+	const chart = within(screen.getByRole("figure", { name: "JUnit Test Summaries" }));
+	for (const name of ["Unit tests", "Integration tests", "Browser journeys"]) {
+		expect(chart.getByText(`${name} JUnit`)).toBeDefined();
+	}
+	expect(chart.getAllByLabelText("3 passed, 1 failed, 0 errors, 0 skipped")).toHaveLength(1);
+	expect(chart.getAllByText("No results for this commit.")).toHaveLength(2);
 });
 
 it("shows required secret availability by environment and distinguishes uncollected evidence", () => {
@@ -86,3 +147,23 @@ it("shows required secret availability by environment and distinguishes uncollec
 	expect(entries[1].textContent).toContain("production · Unknown");
 	expect(entries[1].textContent).toContain("No observation collected");
 });
+
+it.each([false, true])(
+	"hides the single-reporter summary with focused=%s while retaining its results",
+	(focused) => {
+		render(
+			<CardContentFocusedContext.Provider value={focused}>
+				<HealthCard
+					health={[
+						{
+							...emptyHealth,
+							verification: { name: "Unit tests", connection: null, result: null },
+						},
+					]}
+				/>
+			</CardContentFocusedContext.Provider>,
+		);
+		expect(screen.queryByRole("figure", { name: "JUnit Test Summaries" })).toBeNull();
+		expect(screen.getByRole("heading", { name: "Unit tests JUnit" })).toBeDefined();
+	},
+);

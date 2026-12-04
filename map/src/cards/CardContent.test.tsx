@@ -20,8 +20,11 @@ it("renders complete metadata and every resource without shortening the content"
 			deployments={["ec2", "terraform"]}
 			owners="Platform engineering"
 			metricTools={["prometheus", "jaeger", "loki", "prometheus"]}
-			docs={["https://example.com/guide", "https://example.com/api"]}
-			links={[
+			docs={[
+				{ siteName: "User guide", httpUrl: "https://example.com/guide" },
+				{ siteName: "API reference", httpUrl: "https://example.com/api" },
+			]}
+			website={[
 				{ siteName: "Source", httpUrl: "https://example.com/source" },
 				{ siteName: "Status", httpUrl: "https://example.com/status" },
 			]}
@@ -43,10 +46,15 @@ it("renders complete metadata and every resource without shortening the content"
 	expect(
 		within(screen.getByRole("region", { name: "Metric tools" })).getAllByRole("listitem"),
 	).toHaveLength(3);
-	const links = within(screen.getByRole("navigation", { name: "Service resources" })).getAllByRole(
-		"link",
-	);
+	const resources = within(screen.getByRole("navigation", { name: "Service resources" }));
+	const links = resources.getAllByRole("link");
 	expect(links).toHaveLength(4);
+	expect(resources.getByRole("link", { name: "User guide" }).getAttribute("href")).toBe(
+		"https://example.com/guide",
+	);
+	expect(resources.getByRole("link", { name: "Status" }).getAttribute("href")).toBe(
+		"https://example.com/status",
+	);
 	for (const link of links) {
 		expect(link.getAttribute("target")).toBe("_blank");
 		expect(link.getAttribute("rel")).toBe("noopener noreferrer");
@@ -67,8 +75,13 @@ it("uses browser SVG assets and renders unknown classifications without dropping
 it("does not turn unsafe or malformed resource URLs into links", () => {
 	render(
 		<InfoCard
-			docs={["javascript:alert(1)", "data:text/html,bad", "not a URL", "https://example.com/docs"]}
-			links={[
+			docs={[
+				{ siteName: "Script", httpUrl: "javascript:alert(1)" },
+				{ siteName: "Data", httpUrl: "data:text/html,bad" },
+				{ siteName: "Malformed", httpUrl: "not a URL" },
+				{ siteName: "Docs", httpUrl: "https://example.com/docs" },
+			]}
+			website={[
 				{ siteName: "Unsafe", httpUrl: "javascript:alert(1)" },
 				{ siteName: "Local", httpUrl: "http://localhost:8000/health" },
 			]}

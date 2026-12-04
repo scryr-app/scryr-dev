@@ -81,11 +81,11 @@ def test_types_respect_pydantic_constructor_coercion_and_strict_fields(tmp_path,
     """Check SDK constructors with ty's built-in Pydantic v2 support."""
     entry = tmp_path / "index.scry"
     service = tmp_path / "service.scry"
-    entry.write_text("from service import collection, directive\n")
+    entry.write_text("from service import collector, directive\n")
     valid_source = (
-        "from scryr import Collection, ForgeEnvDirective\n"
+        "from scryr import Collector, ForgeEnvDirective\n"
         '\ndirective = ForgeEnvDirective(redact="true")\n'
-        'collection = Collection(name="delivery", every_seconds=5)\n'
+        'collector = Collector(name="delivery", every_seconds=5)\n'
     )
     service.write_text(valid_source)
     assert run(entry, "--typecheck") == 0

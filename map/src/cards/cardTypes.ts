@@ -17,18 +17,31 @@ export type HealthCardData = Extract<ManifestCard, { __typename: "HealthCard" }>
 export type VulnerabilitiesCardData = Extract<ManifestCard, { __typename: "VulnerabilitiesCard" }>;
 export type SecretsCardData = Extract<ManifestCard, { __typename: "SecretsCard" }>;
 
-/** Keep suite focus and slot selections attached to their labels across manifest reordering. */
+export type DisplayCard =
+	| Exclude<ManifestCard, HealthCardData>
+	| { __typename: "HealthCard"; type: CardType.Health; evidence: HealthCardData[] };
+
+/** Keep the slot and focus picker in sync when several reports feed one Health card. */
 export function identifyCards(cards: ManifestCard[]) {
+	const evidence = cards.filter((card) => card.__typename === "HealthCard");
 	const occurrences = new Map<string, number>();
-	return cards.map((card) => {
+	const identified: { card: DisplayCard; key: string; label: string }[] = [];
+	for (const card of cards) {
 		const label = cardTypes[card.type].label;
-		const subtitle = card.__typename === "HealthCard" && card.verification?.name;
-		const base = subtitle ? JSON.stringify([card.type, subtitle]) : card.type;
-		const ordinal = occurrences.get(base) ?? 0;
-		occurrences.set(base, ordinal + 1);
-		const key = ordinal ? `${base}:${ordinal + 1}` : base;
-		return { card, key, label: subtitle ? `${label} · ${subtitle}` : label };
-	});
+		const ordinal = occurrences.get(card.type) ?? 0;
+		if (card.__typename === "HealthCard" && ordinal) continue;
+		occurrences.set(card.type, ordinal + 1);
+		const key = ordinal ? `${card.type}:${ordinal + 1}` : card.type;
+		identified.push({
+			card:
+				card.__typename === "HealthCard"
+					? { __typename: "HealthCard", type: CardType.Health, evidence }
+					: card,
+			key,
+			label,
+		});
+	}
+	return identified;
 }
 
 export function isFullCommitSha(commit: string | null | undefined): commit is string {

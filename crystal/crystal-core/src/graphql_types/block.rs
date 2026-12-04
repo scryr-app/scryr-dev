@@ -5,7 +5,7 @@ use super::cards::{
     ArtifactsCard, Card, CardType, DeploymentsCard, HealthCard, InfoCard, SecretsCard,
     VulnerabilitiesCard, resolved_cards,
 };
-use super::json_access::{section_string_array_or_top, section_string_or_top};
+use super::json_access::{section_string_or_top, section_value};
 use async_graphql::{Object, SimpleObject};
 use serde_json::Value;
 
@@ -82,7 +82,7 @@ impl Block {
                             verification: Some(suite),
                             performance: None,
                             checks: Vec::new(),
-                            missing_collections: Vec::new(),
+                            missing_collectors: Vec::new(),
                         }));
                     }
                     let health = HealthCard {
@@ -94,14 +94,14 @@ impl Block {
                         },
                         performance: self.card_data("performanceResult")?,
                         checks: self.card_data("healthChecks")?.unwrap_or_default(),
-                        missing_collections: self
-                            .card_data("missingHealthCollections")?
+                        missing_collectors: self
+                            .card_data("missingHealthCollectors")?
                             .unwrap_or_default(),
                     };
                     if has_suite_cards
                         && health.performance.is_none()
                         && health.checks.is_empty()
-                        && health.missing_collections.is_empty()
+                        && health.missing_collectors.is_empty()
                     {
                         continue;
                     }
@@ -123,7 +123,7 @@ impl Block {
         Ok(cards)
     }
 
-    /// First declared `JUnit` collection and its observation for the diagram commit.
+    /// First declared `JUnit` collector and its observation for the diagram commit.
     /// # Errors
     /// Rejects malformed verification data.
     pub async fn verification(&self) -> async_graphql::Result<Option<super::VerificationResult>> {
@@ -304,45 +304,14 @@ impl Block {
         block_metric_tools(&self.raw_json)
     }
 
-    /// Documentation URLs.
-    pub async fn docs(&self) -> Vec<String> {
-        section_string_array_or_top(&self.raw_json, "info", "docs", &["docs"])
+    /// Documentation links with display name and URL.
+    pub async fn docs(&self) -> Vec<Link> {
+        block_info_links(&self.raw_json, "docs")
     }
 
-    /// Helpful external links with display name and URL.
-    pub async fn links(&self) -> Vec<Link> {
-        self.raw_json
-            .get("info")
-            .and_then(|section| section.get("links"))
-            .or_else(|| self.raw_json.get("links"))
-            .and_then(Value::as_array)
-            .map(|arr| {
-                arr.iter()
-                    .filter_map(|item| {
-                        item.as_object().map_or_else(
-                            || {
-                                item.as_str().map(|url| Link {
-                                    site_name: None,
-                                    http_url: Some(url.to_string()),
-                                })
-                            },
-                            |obj| {
-                                Some(Link {
-                                    site_name: obj
-                                        .get("site_name")
-                                        .and_then(Value::as_str)
-                                        .map(std::string::ToString::to_string),
-                                    http_url: obj
-                                        .get("http_url")
-                                        .and_then(Value::as_str)
-                                        .map(std::string::ToString::to_string),
-                                })
-                            },
-                        )
-                    })
-                    .collect()
-            })
-            .unwrap_or_default()
+    /// Website links with display name and URL.
+    pub async fn website(&self) -> Vec<Link> {
+        block_info_links(&self.raw_json, "website")
     }
 
     /// Returns the raw JSON as a string for debugging.
@@ -364,6 +333,25 @@ impl Block {
     pub async fn connections(&self) -> Vec<String> {
         block_connections(&self.raw_json)
     }
+}
+
+fn block_info_links(raw_json: &Value, key: &str) -> Vec<Link> {
+    section_value(raw_json, "info", key)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_object)
+        .map(|link| Link {
+            site_name: link
+                .get("site_name")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+            http_url: link
+                .get("http_url")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+        })
+        .collect()
 }
 
 // Accept old persisted manifests at the read boundary. New list fields take
@@ -497,7 +485,9 @@ mod tests {
                 raw_json: json!({"info": {
                     "languages": ["python", "rust"],
                     "deployments": ["ec2", "terraform"],
-                    "metricTools": ["datadog", "jaeger"], "owners": "Platform and Data"
+                    "metricTools": ["datadog", "jaeger"], "owners": "Platform and Data",
+                    "docs": [{"site_name": "User guide", "http_url": "https://docs.example.com"}],
+                    "website": [{"site_name": "Project", "http_url": "https://example.com"}]
                 }}),
             }
         }
@@ -508,7 +498,7 @@ mod tests {
     -> Result<(), serde_json::Error> {
         let schema = Schema::build(InfoQuery, EmptyMutation, EmptySubscription).finish();
         let response = schema
-            .execute("{ block { languages deployments metricTools owners } }")
+            .execute("{ block { languages deployments metricTools owners docs { siteName httpUrl } website { siteName httpUrl } } }")
             .await;
         assert_eq!(response.errors, Vec::new());
         assert_eq!(
@@ -516,11 +506,14 @@ mod tests {
             json!({"block": {
                 "languages": ["python", "rust"],
                 "deployments": ["ec2", "terraform"],
-                "metricTools": ["datadog", "jaeger"], "owners": "Platform and Data"
+                "metricTools": ["datadog", "jaeger"], "owners": "Platform and Data",
+                "docs": [{"siteName": "User guide", "httpUrl": "https://docs.example.com"}],
+                "website": [{"siteName": "Project", "httpUrl": "https://example.com"}]
             }})
         );
         for field in [
             "language",
+            "links { siteName }",
             "deployment",
             "deploymentProvider",
             "authType",

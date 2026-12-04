@@ -19,7 +19,7 @@ pub(crate) async fn attach_card_history(
         return Ok(());
     };
     block.remove("healthChecks");
-    block.remove("missingHealthCollections");
+    block.remove("missingHealthCollectors");
     block.remove("secretStatuses");
 
     let (health, missing) = attach_health_checks(pool, org, block, revision).await?;
@@ -31,7 +31,7 @@ pub(crate) async fn attach_card_history(
         );
     }
     if !missing.is_empty() {
-        block.insert("missingHealthCollections".into(), Value::from(missing));
+        block.insert("missingHealthCollectors".into(), Value::from(missing));
     }
     if !secrets.is_empty() {
         block.insert(
@@ -42,12 +42,12 @@ pub(crate) async fn attach_card_history(
     Ok(())
 }
 
-fn collections<'a>(
+fn collector_names<'a>(
     block: &'a Map<String, Value>,
     provider: &'a str,
 ) -> impl Iterator<Item = &'a str> {
     block
-        .get("collections")
+        .get("collectors")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
@@ -63,7 +63,7 @@ async fn attach_health_checks(
 ) -> Result<(Vec<HealthChecksObservation>, Vec<String>), String> {
     let mut observations = Vec::new();
     let mut missing = Vec::new();
-    for name in collections(block, "health") {
+    for name in collector_names(block, "health") {
         let id = block
             .get("manifestId")
             .and_then(Value::as_str)
@@ -92,7 +92,7 @@ async fn attach_secret_statuses(
 ) -> Result<Vec<SecretRequirementStatus>, String> {
     let requirements = secret_requirements(block.get("secrets"))?;
     let mut snapshots = HashMap::new();
-    if let Some(collection) = collections(block, "secret-presence").next()
+    if let Some(collector_name) = collector_names(block, "secret-presence").next()
         && !requirements.is_empty()
     {
         let id = block
@@ -105,7 +105,7 @@ async fn attach_secret_statuses(
                     pool,
                     org,
                     id,
-                    collection,
+                    collector_name,
                     &entry.environment,
                 )
                 .await?;
@@ -209,20 +209,17 @@ mod tests {
         let mut block = json!({
             "manifestId":"api",
             "cardTypes":["health","secrets","info","vulnerabilities","artifacts","deployments"],
-            "collections":[{"name":"checks","provider":"health"},
+            "collectors":[{"name":"checks","provider":"health"},
                            {"name":"tests","provider":"health"},
                            {"name":"secrets","provider":"secret-presence"}],
             "secrets":[{"name":"TOKEN","environment":"staging"},{"name":"TOKEN","environment":"prod"}],
             "healthChecks":[{"commitSha":"forged"}],
-            "missingHealthCollections":["forged"],
+            "missingHealthCollectors":["forged"],
             "secretStatuses":[{"name":"TOKEN","environment":"prod","status":"available"}],
         });
         attach_card_history(&pool, "other-org", &mut block, Some(&revision)).await?;
         assert!(block.get("healthChecks").is_none());
-        assert_eq!(
-            block["missingHealthCollections"],
-            json!(["checks", "tests"])
-        );
+        assert_eq!(block["missingHealthCollectors"], json!(["checks", "tests"]));
         assert_eq!(block["secretStatuses"][0]["status"], "unknown");
         assert_eq!(block["secretStatuses"][1]["status"], "unknown");
 
@@ -231,7 +228,7 @@ mod tests {
         let result = schema
             .execute(
                 "{ block { cards { __typename
-                ... on HealthCard { type missingCollections checks { name commitSha checks { category status } } }
+                ... on HealthCard { type missingCollectors checks { name commitSha checks { category status } } }
                 ... on SecretsCard { type requirements { environment status } }
             } } }",
             )
@@ -240,7 +237,7 @@ mod tests {
         assert_eq!(
             result.data.into_json()?,
             json!({"block":{"cards":[
-                {"__typename":"HealthCard","type":"HEALTH","missingCollections":["tests"],"checks":[
+                {"__typename":"HealthCard","type":"HEALTH","missingCollectors":["tests"],"checks":[
                     {"name":"checks","commitSha":revision,
                      "checks":[{"category":"TYPE_CHECK","status":"PASSED"}]}
                 ]},

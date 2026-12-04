@@ -89,7 +89,7 @@ kafka_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        links=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
     ),
 )
 valkey_block = Manifest(
@@ -159,7 +159,7 @@ valkey_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        links=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
     ),
 )
 postgres_block = Manifest(
@@ -229,7 +229,7 @@ postgres_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        links=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
     ),
 )
 flagd_block = Manifest(
@@ -299,7 +299,7 @@ flagd_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        links=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
     ),
 )
 accounting_block = Manifest(
@@ -369,7 +369,7 @@ accounting_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        links=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
     ),
 )
 ad_block = Manifest(
@@ -441,7 +441,7 @@ ad_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        links=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
     ),
 )
 cart_block = Manifest(
@@ -511,7 +511,7 @@ cart_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        links=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
     ),
 )
 checkout_block = Manifest(
@@ -589,7 +589,7 @@ checkout_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        links=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
     ),
 )
 currency_block = Manifest(
@@ -659,7 +659,7 @@ currency_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        links=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
     ),
 )
 email_block = Manifest(
@@ -730,7 +730,7 @@ email_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        links=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
     ),
 )
 flagd_ui_block = Manifest(
@@ -800,7 +800,7 @@ flagd_ui_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        links=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
         frameworks=[WebFramework.phoenix],
     ),
 )
@@ -871,7 +871,7 @@ fraud_detection_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        links=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
     ),
 )
 image_provider_block = Manifest(
@@ -941,7 +941,7 @@ image_provider_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        links=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
     ),
 )
 payment_block = Manifest(
@@ -1012,7 +1012,7 @@ payment_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        links=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
     ),
 )
 product_catalog_block = Manifest(
@@ -1082,7 +1082,7 @@ product_catalog_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        links=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
     ),
 )
 product_reviews_block = Manifest(
@@ -1154,7 +1154,7 @@ product_reviews_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        links=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
     ),
 )
 quote_block = Manifest(
@@ -1225,7 +1225,7 @@ quote_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        links=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
     ),
 )
 recommendation_block = Manifest(
@@ -1296,7 +1296,7 @@ recommendation_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        links=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
     ),
 )
 shipping_block = Manifest(
@@ -1366,7 +1366,7 @@ shipping_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        links=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
     ),
 )
 frontend_block = Manifest(
@@ -1446,7 +1446,7 @@ frontend_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        links=[
+        website=[
             Link(
                 site_name="Demo Screenshots",
                 http_url=Url("https://opentelemetry.io/docs/demo/screenshots/"),
@@ -1525,7 +1525,7 @@ frontend_proxy_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        links=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
     ),
 )
 load_generator_block = Manifest(
@@ -1595,7 +1595,7 @@ load_generator_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        links=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
     ),
 )
 react_native_app_block = Manifest(
@@ -1665,7 +1665,7 @@ react_native_app_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        links=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
     ),
 )
 

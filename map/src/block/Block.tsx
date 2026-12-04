@@ -8,8 +8,9 @@ import {
 	SecretsCard,
 	VulnerabilitiesCard,
 } from "@/cards";
-import { identifyCards, type ManifestCard } from "@/cards/cardTypes";
+import { type DisplayCard, identifyCards } from "@/cards/cardTypes";
 import { useMapTray } from "@/cards/MapTrayContext";
+import type { TestOutcomeScale } from "@/cards/TestResults";
 import type { GetBlocksQuery } from "@/graphql/generated";
 import { CardType } from "@/graphql/schema.generated";
 import { currentTheme } from "@/theme/theme";
@@ -40,11 +41,12 @@ export interface BlockProps {
 	deployments?: string[];
 	owners?: string;
 	metricTools?: string[];
-	docs?: string[];
-	links?: BlockLink[];
+	docs?: BlockLink[];
+	website?: BlockLink[];
 	diagrams?: string[];
 	blockData?: GetBlocksQuery["blocks"][number];
 	diagramCommitSha?: string | null;
+	testOutcomeScale?: TestOutcomeScale;
 	verificationConnections?: ReadonlySet<string>;
 	onShowVerificationConnection?: (target: string) => void;
 	onBlockSelect?: () => void;
@@ -77,10 +79,11 @@ export function Block({
 	owners,
 	metricTools = [],
 	docs = [],
-	links = [],
+	website = [],
 	diagrams = [],
 	blockData,
 	diagramCommitSha,
+	testOutcomeScale,
 	verificationConnections,
 	onShowVerificationConnection,
 	onBlockSelect,
@@ -118,29 +121,25 @@ export function Block({
 			owners={owners}
 			metricTools={metricTools}
 			docs={docs}
-			links={links}
+			website={website}
 			diagrams={diagrams}
 		/>
 	);
 
-	const renderCard = (card: ManifestCard): ReactNode => {
+	const renderCard = (card: DisplayCard): ReactNode => {
 		switch (card.__typename) {
 			case "InfoCard":
 				return overviewCard;
-			case "HealthCard": {
-				const target = card.verification?.connection;
+			case "HealthCard":
 				return (
 					<HealthCard
-						health={card}
+						health={card.evidence}
 						diagramCommitSha={diagramCommitSha}
-						onShowConnection={
-							target && verificationConnections?.has(target) && onShowVerificationConnection
-								? () => onShowVerificationConnection(target)
-								: undefined
-						}
+						testOutcomeScale={testOutcomeScale}
+						verificationConnections={verificationConnections}
+						onShowConnection={onShowVerificationConnection}
 					/>
 				);
-			}
 			case "VulnerabilitiesCard":
 				return (
 					<VulnerabilitiesCard

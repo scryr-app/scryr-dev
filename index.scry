@@ -1,45 +1,31 @@
 """Scryr's CLI, server, and map, with delivery, test, and security evidence sources."""
 
-from scryr import CardType, Collection, Diagram, Forge, ForgeTool, Info, Manifest
-from scryr.delivery import (
+from scryr import (
     ActionsBuildSource,
+    CardType,
+    Classification,
+    Collector,
     DeliveryEnvironment,
-    DeliveryTask,
-    DeliveryTasks,
-    DeliveryVerificationTask,
+    Diagram,
+    Forge,
+    ForgeTool,
     GitHubDelivery,
     GitHubDeploymentSource,
-    GitHubReleaseSource,
     GitHubRepository,
+    Info,
+    JUnitVerification,
+    Manifest,
+    Markdown,
+    ProgrammingLanguage,
+    TrivySecurity,
+    WebFramework,
 )
-from scryr.security import TrivySecurity
-from scryr.types import Classification, Markdown, ProgrammingLanguage, WebFramework
-from scryr.verification import JUnitVerification
 
 scryr_forge = Forge(
     name="Scryr delivery",
     description="GitHub CLI used to collect repository delivery observations.",
     tools={"github-cli": ForgeTool(version="2.83.1")},
 )
-
-_delivery = GitHubDelivery(
-    repository=GitHubRepository(owner="scryr-app", name="scryr-dev"),
-    builds=ActionsBuildSource(workflow=".github/workflows/ci.yml"),
-    releases=GitHubReleaseSource(include_drafts=False, include_prereleases=False),
-    environments=[
-        DeliveryEnvironment(
-            name="production",
-            deployments=GitHubDeploymentSource(environment="production", task="deploy"),
-        )
-    ],
-    tasks=DeliveryTasks(
-        collect=DeliveryTask(limit=20, verify_attestations=False),
-        verify=DeliveryVerificationTask(limit=20),
-    ),
-)
-
-_verification = JUnitVerification(report_path=".cache/verification/manifest.xml")
-_security = TrivySecurity(report_path=".cache/security/trivy.json")
 
 scryr_cli = Manifest(
     manifest_id="scryr/cli",
@@ -65,16 +51,27 @@ scryr_cli = Manifest(
         languages=[ProgrammingLanguage.rust],
         owners="Scryr",
     ),
-    delivery=_delivery,
-    verification=_verification,
-    security=_security,
-    collections=[
-        Collection(name="github-delivery", every_seconds=900),
-        Collection(
-            name="scryr-checks", provider="health", report_path=".cache/verification/health.json"
+    delivery=GitHubDelivery(
+        repository=GitHubRepository(owner="scryr-app", name="scryr-dev"),
+        builds=ActionsBuildSource(workflow=".github/workflows/ci.yml"),
+        environments=[
+            DeliveryEnvironment(
+                name="production",
+                deployments=GitHubDeploymentSource(environment="production"),
+            )
+        ],
+    ),
+    verification=JUnitVerification(report_path=".cache/verification/manifest.xml"),
+    security=TrivySecurity(report_path=".cache/security/trivy.json"),
+    collectors=[
+        Collector(name="github-delivery", every_seconds=900),
+        Collector(
+            name="scryr-checks",
+            provider="health",
+            report_path=".cache/verification/health.json",
         ),
-        Collection(name="scryr-tests", provider="junit"),
-        Collection(name="scryr-security", provider="trivy"),
+        Collector(name="scryr-tests", provider="junit"),
+        Collector(name="scryr-security", provider="trivy"),
     ],
 )
 
@@ -85,7 +82,9 @@ scryr_server = Manifest(
     card_types=[CardType.INFO],
     connections=[scryr_cli],
     info=Info(
-        description=Markdown("GraphQL API, authentication, and persistence for Scryr diagrams."),
+        description=Markdown(
+            "GraphQL API, authentication, and persistence for Scryr diagrams.",
+        ),
         languages=[ProgrammingLanguage.rust],
         frameworks=[WebFramework.actix],
         owners="Scryr",
@@ -99,7 +98,9 @@ scryr_map = Manifest(
     card_types=[CardType.INFO],
     connections=[scryr_server],
     info=Info(
-        description=Markdown("Interactive architecture map embedded in the CLI release."),
+        description=Markdown(
+            "Interactive architecture map embedded in the CLI release.",
+        ),
         languages=[ProgrammingLanguage.typescript],
         owners="Scryr",
     ),

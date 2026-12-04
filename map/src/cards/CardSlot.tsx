@@ -25,6 +25,7 @@ export interface CardSlotProps {
 	isActive: boolean;
 	/** Whether the pointer is over the slot or its exposed card. */
 	isSlotHovered: boolean;
+	scrollWhenDocked?: boolean;
 	/** Called when this card should also select its parent block. */
 	onSelect?: () => void;
 }
@@ -39,9 +40,10 @@ export function CardSlot({
 	blockHalfDepth,
 	isActive,
 	isSlotHovered,
+	scrollWhenDocked,
 	onSelect,
 }: CardSlotProps) {
-	const { cardRef, initialPosition } = useCardSlideAnimation({
+	const { cardRef, initialPosition, isDocked } = useCardSlideAnimation({
 		blockHalfWidth,
 		blockHalfDepth,
 		cardWidth,
@@ -116,6 +118,7 @@ export function CardSlot({
 						color={surfaceColor}
 						titleInteractive={!focusedIds.length && !isSelecting && (isActive || isSlotHovered)}
 						hovered={isSlotHovered}
+						scrollWhenDocked={scrollWhenDocked && isDocked && isActive}
 					>
 						{config.content}
 					</CardSurface>

@@ -3,6 +3,7 @@ import { Maximize2, X } from "lucide-react";
 import styles from "./CardContent.module.css";
 
 export const CardContentInteractiveContext = createContext(true);
+export const CardContentFocusedContext = createContext(false);
 
 export const CardTitleContext = createContext<(() => void) | null>(null);
 

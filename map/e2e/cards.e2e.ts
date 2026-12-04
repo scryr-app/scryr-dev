@@ -22,9 +22,9 @@ const blocks = ["Orders API", "Payments API"].map((name, index) => ({
 	owners: "Platform engineering",
 	metricTools: ["prometheus", "jaeger", "loki"],
 	connections: index === 0 ? ["Payments API"] : [],
-	docs: ["https://example.com/docs"],
+	docs: [{ siteName: "API guide", httpUrl: "https://example.com/docs" }],
 	tags: ["Commerce", "Platform"],
-	links: [{ siteName: "Status", httpUrl: "https://example.com/status" }],
+	website: [{ siteName: "Status", httpUrl: "https://example.com/status" }],
 	rawJsonString: "{}",
 }));
 
@@ -195,11 +195,11 @@ test("all cards use DOM, reflow in focus, compare, scroll, and return without re
 		await preview.evaluate((element) => element.scrollHeight <= element.clientHeight + 1),
 	).toBe(true);
 	const resources = orders.getByRole("navigation", { name: "Service resources" });
-	await expect(resources.getByRole("link", { name: "Docs" })).toHaveAttribute(
+	await expect(resources.getByRole("link", { name: "API guide" })).toHaveAttribute(
 		"href",
 		"https://example.com/docs",
 	);
-	await expect(resources.getByRole("link", { name: "Docs" })).toHaveAttribute(
+	await expect(resources.getByRole("link", { name: "API guide" })).toHaveAttribute(
 		"rel",
 		"noopener noreferrer",
 	);
@@ -396,7 +396,7 @@ test("delivery card separates recorded deployment from runtime and rollback evid
 	const bounds = await docs.boundingBox();
 	if (!bounds) throw new Error("Docked card link has no projected bounds");
 	await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-	await expect(front.getByRole("link", { name: "Docs" })).toBeVisible();
+	await expect(front.getByRole("link", { name: "API guide" })).toBeVisible();
 	await expect(front).toHaveAttribute("data-card-focused", "false");
 	for (const type of ["ARTIFACTS", "DEPLOYMENTS"]) {
 		await expect(surface(page, "Orders API", type)).toHaveAttribute("inert", "");
@@ -501,25 +501,59 @@ test("security findings open through the map toolbar", async ({ page }) => {
 	await expect(card.getByText("1.0.1", { exact: true })).toBeVisible();
 });
 
-test("Health cards open independently from the toolbar and focus picker", async ({ page }) => {
-	const performanceBlock = {
+test("Health groups JUnit reports and reveals evidence details in focus", async ({ page }) => {
+	const commit = "a".repeat(40);
+	const junitCard = (name: string, total: number, hasFailure = false) => ({
+		__typename: "HealthCard",
+		type: "HEALTH",
+		missingCollectors: [],
+		checks: [],
+		performance: null,
+		verification: {
+			name,
+			connection: null,
+			result: {
+				commitSha: commit,
+				observedAt: "2026-11-04T12:00:00Z",
+				reportUrl: "https://example.com/runs/41",
+				passing: total - Number(hasFailure),
+				failing: Number(hasFailure),
+				errors: 0,
+				skipped: 0,
+				cases: Array.from({ length: total }, (_, index) =>
+					hasFailure && index === 0
+						? {
+								name: "Place order",
+								suite: "Checkout",
+								status: "failed",
+								durationSeconds: 1.2,
+							}
+						: {
+								name: `Calculate total ${index + 1}`,
+								suite: "Cart",
+								status: "passed",
+								durationSeconds: 0.02,
+							},
+				),
+			},
+		},
+	});
+	const junitReports = [
+		junitCard("Unit tests", 40),
+		...Array.from({ length: 12 }, (_, index) => junitCard(`Integration ${index + 1}`, 1)),
+		junitCard("Browser journeys", 10, true),
+	];
+	const healthBlock = {
 		...blocks[0],
 		tags: [],
 		connections: [],
 		cards: [
 			infoCard,
-			...["Unit tests", "Browser journeys"].map((name) => ({
-				__typename: "HealthCard",
-				type: "HEALTH",
-				missingCollections: [],
-				checks: [],
-				performance: null,
-				verification: { name, connection: null, result: null },
-			})),
+			...junitReports,
 			{
 				__typename: "HealthCard",
 				type: "HEALTH",
-				missingCollections: [],
+				missingCollectors: [],
 				checks: [],
 				verification: null,
 				performance: {
@@ -527,7 +561,7 @@ test("Health cards open independently from the toolbar and focus picker", async 
 					scenario: "Place an order",
 					environment: "staging",
 					result: {
-						commitSha: "a".repeat(40),
+						commitSha: commit,
 						observedAt: "2026-11-04T12:00:00Z",
 						reportUrl: "https://example.com/runs/42",
 						requestsPerSecond: 20,
@@ -540,10 +574,15 @@ test("Health cards open independently from the toolbar and focus picker", async 
 			},
 		],
 	};
+	const paymentsBlock = {
+		...blocks[1],
+		tags: [],
+		cards: [infoCard, junitCard("Payment tests", 120), junitCard("Payment integration", 5)],
+	};
 	await page.route("**/graphql", async (route) => {
 		const query = route.request().postDataJSON().query as string;
 		const data = query.includes("GetBlocks")
-			? { blocks: [performanceBlock] }
+			? { blocks: [healthBlock, paymentsBlock] }
 			: query.includes("GetScryrMaps")
 				? {
 						scryrMaps: [
@@ -554,13 +593,24 @@ test("Health cards open independently from the toolbar and focus picker", async 
 								folderPath: ".",
 								fileName: "index.scry",
 								scryIdentifier: "orders",
-								gitCommitSha: "a".repeat(40),
+								gitCommitSha: commit,
 							},
 						],
 					}
 				: query.includes("HealthCheck")
 					? { health: { status: "ok", databaseOk: true } }
-					: { manifestDocument: null };
+					: {
+							manifestDocument: {
+								identifier: "orders",
+								key: "orders",
+								folderPath: ".",
+								entrypoint: "index.scry",
+								files: [{ path: "index.scry", content: "" }],
+								revision: "one",
+								writable: false,
+								local: false,
+							},
+						};
 		await route.fulfill({ json: { data } });
 	});
 	await page.goto(base);
@@ -569,31 +619,68 @@ test("Health cards open independently from the toolbar and focus picker", async 
 
 	const card = surface(page, "Orders API", "HEALTH");
 	await page.getByRole("button", { name: "Health", exact: true }).click();
-	await focus(page, card);
+	await settled(card);
+	await expect(card).toHaveAttribute("data-card-focused", "false");
 	await expect(card.getByRole("article", { name: "Health" })).toBeVisible();
-	await expect(card.getByRole("status")).toHaveText("Failed");
-	await expect(card.getByText("20 requests/sec")).toBeVisible();
-	await expect(card.getByRole("link", { name: "Open report" })).toHaveAttribute(
+	const chart = card.getByRole("figure", { name: "JUnit Test Summaries" });
+	const paymentsChart = surface(page, "Payments API", "HEALTH").getByRole("figure", {
+		name: "JUnit Test Summaries",
+	});
+	await expect(chart.getByText(/1 block =/)).toHaveCount(0);
+	await expect(paymentsChart.getByText(/1 block =/)).toHaveCount(0);
+	const unitBar = chart.getByRole("img", { name: "40 passed, 0 failed, 0 errors, 0 skipped" });
+	const browserBar = chart.getByRole("img", { name: "9 passed, 1 failed, 0 errors, 0 skipped" });
+	const paymentBar = paymentsChart.getByRole("img", {
+		name: "120 passed, 0 failed, 0 errors, 0 skipped",
+	});
+	await expect(unitBar).toBeInViewport();
+	await expect(browserBar).not.toBeInViewport();
+	const getBarWidth = (bar: Locator) =>
+		bar.evaluate((element) => Number.parseFloat(getComputedStyle(element).width));
+	expect((await getBarWidth(unitBar)) / (await getBarWidth(browserBar))).toBeCloseTo(4, 1);
+	expect((await getBarWidth(paymentBar)) / (await getBarWidth(unitBar))).toBeCloseTo(3, 1);
+	await expect(unitBar).toHaveCSS("mask-image", /repeating-linear-gradient/);
+	await unitBar.hover();
+	await expect(chart.getByRole("tooltip")).toHaveText(/^40$/);
+
+	const box = await card.boundingBox();
+	if (!box) throw new Error("Health card has no projected bounds");
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+	await page.mouse.wheel(0, 1600);
+	await expect.poll(() => card.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+	await expect(browserBar).toBeInViewport();
+	await expect(card).toHaveAttribute("data-card-focused", "false");
+	await expect(
+		card.getByRole("button", { name: "Copy Checkout", exact: true }).first(),
+	).toBeHidden();
+	await expect(card.getByText("20 requests/sec")).toBeHidden();
+
+	await focus(page, card);
+	await expect(card.getByRole("heading", { name: "Unit tests JUnit", exact: true })).toBeVisible();
+	const browser = card.getByRole("region", { name: "Browser journeys JUnit" });
+	await expect(
+		browser.getByRole("button", { name: "Copy Checkout", exact: true }).first(),
+	).toBeVisible();
+	await expect(browser.getByRole("link", { name: "Open run" })).toHaveAttribute(
 		"href",
-		"https://example.com/runs/42",
+		"https://example.com/runs/41",
 	);
+	const performance = card.getByRole("region", { name: "Performance" });
+	await expect(performance.getByRole("status")).toHaveText("Failed");
+	await expect(performance.getByText("20 requests/sec")).toBeVisible();
 
 	await page.getByRole("button", { name: "Back to diagram", exact: true }).click();
+	await expect(card).toHaveAttribute("data-card-focused", "false");
+	await expect(browser).toBeHidden();
+	await expect(performance).toBeHidden();
 	await page.getByRole("button", { name: "Info", exact: true }).click();
 	await focus(page, surface(page, "Orders API"));
 	await page.getByRole("button", { name: "Add card", exact: true }).click();
-	for (const name of ["Unit tests", "Browser journeys", "Health"]) {
-		const label = name === "Health" ? name : `Health · ${name}`;
-		await page.getByRole("button", { name: `Orders API — ${label}`, exact: true }).click();
-	}
+	await expect(page.getByRole("button", { name: "Orders API — Health" })).toHaveCount(1);
+	await page.getByRole("button", { name: "Orders API — Health", exact: true }).click();
 	await page.getByRole("button", { name: "Close card picker" }).click();
 	await expect(card).toHaveAttribute("data-card-focused", "true");
-	for (const name of ["Unit tests", "Browser journeys"]) {
-		const suite = surface(page, "Orders API", JSON.stringify(["HEALTH", name]));
-		await expect(suite).toHaveAttribute("data-card-focused", "true");
-		await expect(suite.locator("h2")).toHaveText("Health");
-		await expect(suite.getByRole("heading", { name, exact: true })).toBeVisible();
-	}
+	await expect(browser).toBeVisible();
 });
 
 test("shows required secret availability and honors a block with no cards", async ({ page }) => {

@@ -152,14 +152,14 @@ pub async fn read_delivery_snapshot(
     }))
 }
 
-/// Read the newest `JUnit` observation for this collection and diagram commit.
+/// Read the newest `JUnit` observation for this collector and diagram commit.
 /// # Errors
 /// Rejects missing organization, malformed identity, and storage failures.
 pub async fn read_verification_report(
     pool: &DatabasePool,
     org: &str,
     id: &str,
-    collection: &str,
+    collector_name: &str,
     revision: Option<&str>,
 ) -> Result<Option<Report>, String> {
     let Some(revision) = revision.filter(|sha| crate::reports::is_full_commit_sha(sha)) else {
@@ -167,7 +167,7 @@ pub async fn read_verification_report(
     };
 
     latest_card_report(
-        pool, org, id, collection, revision,
+        pool, org, id, collector_name, revision,
         "SELECT content FROM manifest_reports
          WHERE clerk_org_id=? AND manifest_id=? AND scope=? AND kind='tests'
            AND json_extract(content, '$.source')='junit'
@@ -183,7 +183,7 @@ pub async fn read_security_report(
     pool: &DatabasePool,
     org: &str,
     id: &str,
-    collection: &str,
+    collector_name: &str,
     revision: Option<&str>,
 ) -> Result<Option<Report>, String> {
     crate::reports::validate_manifest_id(id)?;
@@ -193,21 +193,21 @@ pub async fn read_security_report(
     Ok(query(
         pool,
         "SELECT content FROM manifest_reports WHERE clerk_org_id=? AND manifest_id=? AND kind='security' AND scope=? AND json_extract(content, '$.source')='trivy' ORDER BY (lower(json_extract(content, '$.commitSha')) = lower(?)) DESC, observed_at DESC, CAST(json_extract(content, '$.attempt') AS INTEGER) DESC, fingerprint DESC LIMIT 1",
-        vec![org.into(), id.into(), collection.into(), revision.unwrap_or_default().into()],
+        vec![org.into(), id.into(), collector_name.into(), revision.unwrap_or_default().into()],
     )
     .await?
     .into_iter()
     .next())
 }
 
-/// Read CI check evidence for this collection and diagram commit.
+/// Read CI check evidence for this collector and diagram commit.
 /// # Errors
 /// Rejects missing organizations, malformed identities, and storage failures.
 pub async fn read_health_report(
     pool: &DatabasePool,
     org: &str,
     id: &str,
-    collection: &str,
+    collector_name: &str,
     revision: Option<&str>,
 ) -> Result<Option<Report>, String> {
     let Some(revision) = revision.filter(|sha| crate::reports::is_full_commit_sha(sha)) else {
@@ -215,7 +215,7 @@ pub async fn read_health_report(
     };
 
     latest_card_report(
-        pool, org, id, collection, revision,
+        pool, org, id, collector_name, revision,
         "SELECT content FROM manifest_reports
          WHERE clerk_org_id=? AND manifest_id=? AND scope=? AND kind='health'
            AND lower(json_extract(content, '$.commitSha')) = lower(?)
@@ -223,18 +223,18 @@ pub async fn read_health_report(
     ).await
 }
 
-/// Read only presence observations from the declared environment and collection.
+/// Read only presence observations from the declared environment and collector.
 /// # Errors
 /// Rejects missing organizations, malformed identities, and storage failures.
 pub async fn read_secret_presence_report(
     pool: &DatabasePool,
     org: &str,
     id: &str,
-    collection: &str,
+    collector_name: &str,
     environment: &str,
 ) -> Result<Option<Report>, String> {
     latest_card_report(
-        pool, org, id, collection, environment,
+        pool, org, id, collector_name, environment,
         "SELECT content FROM manifest_reports
          WHERE clerk_org_id=? AND manifest_id=? AND scope=? AND kind='secretPresence'
            AND json_extract(content, '$.data.environment')=?
@@ -247,7 +247,7 @@ async fn latest_card_report(
     pool: &DatabasePool,
     org: &str,
     id: &str,
-    collection: &str,
+    collector_name: &str,
     selector: &str,
     sql: &'static str,
 ) -> Result<Option<Report>, String> {
@@ -258,21 +258,26 @@ async fn latest_card_report(
     Ok(query(
         pool,
         sql,
-        vec![org.into(), id.into(), collection.into(), selector.into()],
+        vec![
+            org.into(),
+            id.into(),
+            collector_name.into(),
+            selector.into(),
+        ],
     )
     .await?
     .into_iter()
     .next())
 }
 
-/// Read the latest k6 evidence for this collection, scenario, environment, and commit.
+/// Read the latest k6 evidence for this collector, scenario, environment, and commit.
 /// # Errors
 /// Rejects missing organization, malformed identity, and storage failures.
 pub async fn read_performance_report(
     pool: &DatabasePool,
     org: &str,
     id: &str,
-    collection: &str,
+    collector_name: &str,
     scenario: &str,
     environment: &str,
     revision: Option<&str>,
@@ -294,7 +299,7 @@ pub async fn read_performance_report(
            AND json_extract(content, '$.data.environment')=?
            AND lower(json_extract(content, '$.commitSha')) = lower(?)
          ORDER BY observed_at DESC, CAST(json_extract(content, '$.attempt') AS INTEGER) DESC, fingerprint DESC LIMIT 1",
-        vec![org.into(), id.into(), collection.into(), scenario.into(), environment.into(), revision.into()],
+        vec![org.into(), id.into(), collector_name.into(), scenario.into(), environment.into(), revision.into()],
     )
     .await?
     .into_iter()

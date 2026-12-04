@@ -36,16 +36,16 @@ configuration. Use an empty list to hide all cards for the block. Collectors
 continue to use their declared settings when their cards are hidden.
 
 ```python
-from scryr import CardType, Collection, Manifest, SecretRequirement
+from scryr import CardType, Collector, Manifest, SecretRequirement
 
 api = Manifest(
     name="Customer API",
     manifest_id="customer-api",
     card_types=[CardType.INFO, CardType.HEALTH, CardType.SECRETS],
     secrets=[SecretRequirement(name="DATABASE_PASSWORD", environment="staging")],
-    collections=[
-        Collection(name="api-checks", provider="health", report_path="reports/checks.json"),
-        Collection(name="api-secrets", provider="secret-presence"),
+    collectors=[
+        Collector(name="api-checks", provider="health", report_path="reports/checks.json"),
+        Collector(name="api-secrets", provider="secret-presence"),
     ],
 )
 ```
@@ -64,32 +64,32 @@ are `lint`, `type-check`, and `test`. Statuses are `passed`, `failed`, and
 with `--git-commit-sha`.
 
 Run `scryr collect api-secrets --environment staging` in the environment where
-the required variables are expected. A single collection serves the declared
+the required variables are expected. A single collector serves the declared
 environments. Each run checks the selected environment and records names,
 environment, availability, and observation time. Declare references as names
 in `index.scry` and supply values through the runner's secret configuration.
 
-### Separate Health cards for test suites
+### Multiple JUnit reports on a Health card
 
-Define one JUnit collection per report in `index.scry`. Each collection produces
-a card titled **Health**. Its `label` identifies the suite inside the card and
-defaults to the collection name. Use your project's test runner to write JUnit
-XML to each declared path, relative to `index.scry`.
+Define one JUnit collector per report in `index.scry`. The block's **Health**
+card charts the reports together. Each collector's `label` identifies its
+report in the chart and defaults to the collector name. Use your project's test
+runner to write JUnit XML to each declared path, relative to `index.scry`.
 
 ```python
-from scryr import Collection, Manifest
+from scryr import Collector, Manifest
 
 store = Manifest(
     name="Storefront",
     manifest_id="storefront",
-    collections=[
-        Collection(
+    collectors=[
+        Collector(
             name="store-unit",
             provider="junit",
             label="Unit Tests",
             report_path="reports/unit.xml",
         ),
-        Collection(
+        Collector(
             name="store-browser",
             provider="junit",
             label="Playwright",
@@ -109,11 +109,12 @@ scryr collect store-unit --git-commit-sha "$revision"
 scryr collect store-browser --git-commit-sha "$revision"
 ```
 
-The cards show results for the diagram's commit. To adapt this example, change
-the manifest ID, collection names, labels, and report paths. Existing manifests
-with a single `verification=JUnitVerification(...)` and one JUnit collection
+The card shows results for the diagram's commit. Enlarge it to inspect
+individual tests and durations. To adapt this example, change
+the manifest ID, collector names, labels, and report paths. Existing manifests
+with a single `verification=JUnitVerification(...)` and one JUnit collector
 continue to work. When adding a second suite, move the original report path
-into its collection and remove the top-level `verification` declaration.
+into its collector and remove the top-level `verification` declaration.
 
 ## Info fields
 
@@ -122,7 +123,7 @@ choices and infrastructure-as-code tools; `metric_tools` combines monitoring,
 tracing, and log aggregation without duplicate tools. `owners` is a single string.
 
 ```python
-from scryr import Info
+from scryr import Info, Link
 from scryr.types import DeploymentTarget, Markdown, MetricTool, ProgrammingLanguage, WebFramework
 
 info = Info(
@@ -132,6 +133,8 @@ info = Info(
     deployments=[DeploymentTarget.ec2, DeploymentTarget.terraform],
     metric_tools=[MetricTool.prometheus, MetricTool.jaeger, MetricTool.loki],
     owners="Platform engineering",
+    docs=[Link(site_name="API guide", http_url="https://docs.example.com/api")],
+    website=[Link(site_name="Customer portal", http_url="https://example.com")],
 )
 ```
 
@@ -145,22 +148,23 @@ JSON uses `metricTools`; the other new names match the Python names.
 
 ## GitHub Builds & releases
 
-Declare a named local collection on the same manifest as its delivery source:
+Declare a named local collector on the same manifest as its delivery source:
 
 ```python
-from scryr import Collection, Manifest
+from scryr import Collector, Manifest
 
 payments = Manifest(
     name="Payments API",
     manifest_id="payments-api",
     delivery=payments_delivery,  # GitHubDelivery with your workflow and environments
-    collections=[
-        Collection(name="payments-builds", every_seconds=900, token_env="PAYMENTS_GH_TOKEN"),
+    collectors=[
+        Collector(name="payments-builds", every_seconds=900, token_env="PAYMENTS_GH_TOKEN"),
     ],
 )
 ```
 
-Run `scryr collect payments-builds` for one snapshot, or `scryr collect --watch`
+The collector provider defaults to `github-delivery`. Run
+`scryr collect payments-builds` for one snapshot, or `scryr collect --watch`
 for local interval collection. Omit `token_env` to use normal GitHub CLI
 authentication. Omit `every_seconds` to collect only on demand.
 
@@ -221,14 +225,14 @@ in `index.scry`.
 Rollback eligibility is derived from configured requirements and matching
 evidence; it is not a guarantee that rollback is safe. Provenance remains unknown
 unless verified, and reproducibility is not inferred from successful builds.
-Collection does not deploy, execute rollback, or run commands found in reports.
+Collectors read evidence from their configured sources.
 
 ## Performance card
 
 Declare a local k6 summary on the block that owns the tested workflow:
 
 ```python
-from scryr import Collection, K6Performance, Manifest
+from scryr import Collector, K6Performance, Manifest
 
 checkout = Manifest(
     name="Checkout API",
@@ -238,12 +242,12 @@ checkout = Manifest(
         scenario="Checkout",
         environment="staging",
     ),
-    collections=[Collection(name="checkout-performance", provider="k6")],
+    collectors=[Collector(name="checkout-performance", provider="k6")],
 )
 ```
 
 The report path is relative to the manifest entrypoint. The scenario and
 environment describe the test represented by that file. A Performance
-configuration requires a stable manifest ID and exactly one named k6 collection.
+configuration requires a stable manifest ID and exactly one named k6 collector.
 See the [CLI reference](../../crystal/crystal-cli/README.md#performance-evidence-k6)
 for report creation and collection.

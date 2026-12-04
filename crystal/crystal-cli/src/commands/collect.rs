@@ -1,4 +1,4 @@
-//! Local one-shot and interval collection for manifest-declared integrations.
+//! Run manifest-declared collectors on demand or at intervals.
 use super::observations::{delivery, health, junit, k6, secret_presence, trivy};
 use crate::args::CollectArgs;
 use serde::Deserialize;
@@ -6,7 +6,7 @@ use serde_json::Value;
 use std::{collections::HashSet, num::NonZeroU32, time::Duration};
 use tokio::time::Instant;
 
-/// Supported collectors in the manifest's collection list.
+/// Provider implementations for collectors.
 #[derive(Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 enum Provider {
@@ -27,28 +27,28 @@ enum Provider {
 /// Local runner settings emitted by the Python SDK.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Collection {
+struct Collector {
     /// Project-wide CLI selector.
     name: String,
-    /// Collector implemented by the local runner.
+    /// Evidence source implemented by the local runner.
     provider: Provider,
     /// Delay after each attempt, or manual-only when absent.
     every_seconds: Option<NonZeroU32>,
     /// Name of the local credential variable.
     token_env: Option<String>,
-    /// Manifest-relative file for a health or `JUnit` collection.
+    /// Manifest-relative file for a health or `JUnit` collector.
     report_path: Option<String>,
-    /// Display name for a `JUnit` Health card. The collection name remains its report scope.
+    /// Display name for a `JUnit` Health card. The collector name remains its report scope.
     label: Option<String>,
 }
 
-/// A validated integration bound to its source manifest and next run time.
+/// A validated collector bound to its source manifest and next run time.
 struct Job<'a> {
     /// Owning manifest supplies the provider configuration and stable identity.
     manifest: &'a Value,
     /// Schedule and credential selection for this job.
-    collection: Collection,
-    /// Earliest next collection time on the monotonic clock.
+    collector: Collector,
+    /// Earliest next run on the monotonic clock.
     due: Instant,
 }
 
@@ -65,19 +65,19 @@ fn discover<'a>(
         .as_array()
         .ok_or("Missing manifest declarations")?
     {
-        let mut collections: Vec<Collection> = serde_json::from_value(
+        let mut collectors: Vec<Collector> = serde_json::from_value(
             manifest
-                .get("collections")
+                .get("collectors")
                 .cloned()
                 .unwrap_or_else(|| serde_json::json!([])),
         )
-        .map_err(|e| format!("Invalid collection settings: {e}"))?;
+        .map_err(|e| format!("Invalid collector settings: {e}"))?;
         if !manifest["delivery"].is_null()
-            && !collections
+            && !collectors
                 .iter()
-                .any(|collection| collection.provider == Provider::GithubDelivery)
+                .any(|collector| collector.provider == Provider::GithubDelivery)
         {
-            collections.push(Collection {
+            collectors.push(Collector {
                 name: manifest["manifestId"]
                     .as_str()
                     .ok_or("Delivery requires manifest_id")?
@@ -89,13 +89,13 @@ fn discover<'a>(
                 label: None,
             });
         }
-        for collection in collections {
-            if !names.insert(collection.name.clone()) {
-                return Err(format!("Duplicate integration name: {}", collection.name));
+        for collector in collectors {
+            if !names.insert(collector.name.clone()) {
+                return Err(format!("Duplicate collector name: {}", collector.name));
             }
-            let section = match collection.provider {
+            let section = match collector.provider {
                 Provider::GithubDelivery => Some("delivery"),
-                Provider::Junit if collection.report_path.is_none() => Some("verification"),
+                Provider::Junit if collector.report_path.is_none() => Some("verification"),
                 Provider::Trivy => Some("security"),
                 Provider::K6 => Some("performance"),
                 Provider::SecretPresence => Some("secrets"),
@@ -106,35 +106,35 @@ fn discover<'a>(
             {
                 return Err(format!(
                     "{} requires a {section} declaration",
-                    collection.name
+                    collector.name
                 ));
             }
-            if collection.provider != Provider::GithubDelivery && collection.token_env.is_some() {
+            if collector.provider != Provider::GithubDelivery && collector.token_env.is_some() {
                 return Err(format!(
-                    "{}: only GitHub delivery collections use tokenEnv",
-                    collection.name
+                    "{}: only GitHub delivery collectors use tokenEnv",
+                    collector.name
                 ));
             }
-            if collection.provider != Provider::Junit && collection.label.is_some() {
+            if collector.provider != Provider::Junit && collector.label.is_some() {
                 return Err(format!(
-                    "{}: label is only supported for JUnit collections",
-                    collection.name
+                    "{}: label is only supported for JUnit collectors",
+                    collector.name
                 ));
             }
-            if collection.provider != Provider::Junit
-                && (collection.provider == Provider::Health) != collection.report_path.is_some()
+            if collector.provider != Provider::Junit
+                && (collector.provider == Provider::Health) != collector.report_path.is_some()
             {
                 return Err(format!(
-                    "{}: reportPath is required for health collections and only supported for health and JUnit collections",
-                    collection.name
+                    "{}: reportPath is required for health collectors and only supported for health and JUnit collectors",
+                    collector.name
                 ));
             }
-            if selector.is_none_or(|name| name == collection.name)
-                && (!watch || collection.every_seconds.is_some())
+            if selector.is_none_or(|name| name == collector.name)
+                && (!watch || collector.every_seconds.is_some())
             {
                 jobs.push(Job {
                     manifest,
-                    collection,
+                    collector,
                     due,
                 });
             }
@@ -142,51 +142,51 @@ fn discover<'a>(
     }
     if selector.is_some_and(|name| !names.contains(name)) {
         return Err(format!(
-            "Unknown integration: {}",
+            "Unknown collector: {}",
             selector.unwrap_or_default()
         ));
     }
     if jobs.is_empty() {
         return Err(if watch {
-            "No selected integration has a schedule"
+            "No selected collector has a schedule"
         } else {
-            "No integrations configured"
+            "No collectors configured"
         }
         .into());
     }
     Ok(jobs)
 }
 
-/// Load the local entrypoint once, then run each due integration sequentially.
+/// Load the local entrypoint once, then run each due collector sequentially.
 pub(super) async fn run(args: CollectArgs) -> Result<(), String> {
     let project = super::workflow::Project::new(args.common.clone())?;
     let envelope: Value = serde_json::from_str(&project.json()?).map_err(|e| e.to_string())?;
     let mut jobs = discover(&envelope["manifests"], args.name.as_deref(), args.watch)?;
     let checks_secret_presence = jobs
         .iter()
-        .any(|job| job.collection.provider == Provider::SecretPresence);
+        .any(|job| job.collector.provider == Provider::SecretPresence);
     if checks_secret_presence && args.environment.is_none() {
-        return Err("Secret presence collection requires --environment".into());
+        return Err("Secret presence collector requires --environment".into());
     }
     if !checks_secret_presence && args.environment.is_some() {
-        return Err("--environment requires a secret presence collection".into());
+        return Err("--environment requires a secret presence collector".into());
     }
     if args.report_url.is_some()
         && !jobs
             .iter()
-            .any(|job| job.collection.provider == Provider::K6)
+            .any(|job| job.collector.provider == Provider::K6)
     {
-        return Err("--report-url requires a named k6 collection".into());
+        return Err("--report-url requires a named k6 collector".into());
     }
     if args.delivery.file.is_some() && jobs.len() != 1 {
-        return Err("Select one integration by name when importing a snapshot with --file".into());
+        return Err("Select one collector by name when importing a snapshot with --file".into());
     }
     if args.delivery.has_overrides()
         && !jobs
             .iter()
-            .any(|job| job.collection.provider == Provider::GithubDelivery)
+            .any(|job| job.collector.provider == Provider::GithubDelivery)
     {
-        return Err("Delivery options require a GitHub delivery integration".into());
+        return Err("Delivery options require a GitHub delivery collector".into());
     }
     loop {
         let mut failures = Vec::new();
@@ -194,9 +194,9 @@ pub(super) async fn run(args: CollectArgs) -> Result<(), String> {
             if job.due > Instant::now() {
                 continue;
             }
-            let result = match job.collection.provider {
+            let result = match job.collector.provider {
                 Provider::GithubDelivery => {
-                    delivery::run_manifest(&args, job.manifest, job.collection.token_env.as_deref())
+                    delivery::run_manifest(&args, job.manifest, job.collector.token_env.as_deref())
                         .await
                 }
                 Provider::Junit => {
@@ -204,41 +204,41 @@ pub(super) async fn run(args: CollectArgs) -> Result<(), String> {
                         &args,
                         &project.file,
                         job.manifest,
-                        &job.collection.name,
-                        job.collection.report_path.as_deref(),
+                        &job.collector.name,
+                        job.collector.report_path.as_deref(),
                     )
                     .await
                 }
                 Provider::Trivy => {
-                    trivy::run_manifest(&args, &project.file, job.manifest, &job.collection.name)
+                    trivy::run_manifest(&args, &project.file, job.manifest, &job.collector.name)
                         .await
                 }
                 Provider::K6 => {
-                    k6::run_manifest(&args, &project.file, job.manifest, &job.collection.name).await
+                    k6::run_manifest(&args, &project.file, job.manifest, &job.collector.name).await
                 }
                 Provider::Health => {
                     health::run_manifest(
                         &args,
                         &project.file,
                         job.manifest,
-                        &job.collection.name,
-                        job.collection.report_path.as_deref(),
+                        &job.collector.name,
+                        job.collector.report_path.as_deref(),
                     )
                     .await
                 }
                 Provider::SecretPresence => {
-                    secret_presence::run_manifest(&args, job.manifest, &job.collection.name).await
+                    secret_presence::run_manifest(&args, job.manifest, &job.collector.name).await
                 }
             };
             if let Err(error) = result {
-                let message = format!("{}: {error}", job.collection.name);
+                let message = format!("{}: {error}", job.collector.name);
                 if args.watch {
                     eprintln!("{message}");
                 } else {
                     failures.push(message);
                 }
             }
-            if let Some(interval) = job.collection.every_seconds {
+            if let Some(interval) = job.collector.every_seconds {
                 job.due = Instant::now() + Duration::from_secs(u64::from(interval.get()));
             }
         }
@@ -261,17 +261,17 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn discovery_filters_manual_and_scheduled_integrations() -> Result<(), String> {
+    fn discovery_filters_manual_and_scheduled_collectors() -> Result<(), String> {
         let manifests = json!([
             {"manifestId":"legacy", "delivery":{}},
-            {"manifestId":"api", "delivery":{}, "collections":[
+            {"manifestId":"api", "delivery":{}, "collectors":[
                 {"name":"builds","provider":"github-delivery","everySeconds":60,"tokenEnv":"API_GH"}
             ]}
         ]);
         assert_eq!(discover(&manifests, None, false)?.len(), 2);
         let scheduled = discover(&manifests, None, true)?;
         assert_eq!(scheduled.len(), 1);
-        assert_eq!(scheduled[0].collection.token_env.as_deref(), Some("API_GH"));
+        assert_eq!(scheduled[0].collector.token_env.as_deref(), Some("API_GH"));
         assert!(discover(&manifests, Some("legacy"), true).is_err());
         assert_eq!(discover(&manifests, Some("legacy"), false)?.len(), 1);
         assert!(discover(&manifests, Some("missing"), false).is_err());
@@ -281,16 +281,16 @@ mod tests {
     }
 
     #[test]
-    fn junit_collections_can_select_independent_reports_on_one_block() -> Result<(), String> {
-        let manifests = json!([{"manifestId": "storefront", "collections": [
+    fn junit_collectors_can_select_independent_reports_on_one_block() -> Result<(), String> {
+        let manifests = json!([{"manifestId": "storefront", "collectors": [
             {"name":"unit","provider":"junit","label":"Unit Tests","reportPath":"unit.xml"},
             {"name":"browser","provider":"junit","label":"Playwright","reportPath":"browser.xml"}
         ]}]);
         let jobs = discover(&manifests, None, false)?;
         assert_eq!(jobs.len(), 2);
-        assert_eq!(jobs[0].collection.report_path.as_deref(), Some("unit.xml"));
+        assert_eq!(jobs[0].collector.report_path.as_deref(), Some("unit.xml"));
         assert_eq!(
-            jobs[1].collection.report_path.as_deref(),
+            jobs[1].collector.report_path.as_deref(),
             Some("browser.xml")
         );
         Ok(())
@@ -303,7 +303,7 @@ mod tests {
             "security": {"reportPath": "trivy.json"},
             "performance": {"reportPath": "k6.json", "scenario": "Checkout", "environment": "staging"},
             "secrets": [{"name":"API_TOKEN","environment":"staging"}],
-            "collections": [
+            "collectors": [
                 {"name":"api-tests", "provider":"junit", "everySeconds":60},
                 {"name":"api-security", "provider":"trivy"},
                 {"name":"api-performance", "provider":"k6"},

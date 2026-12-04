@@ -218,10 +218,7 @@ mod tests {
                 "secrets",
                 json!([{"name":"TOKEN","environment":"prod","value":"test-value"}]),
             ),
-            (
-                "collections",
-                json!([{"name":"checks","provider":"health"}]),
-            ),
+            ("collectors", json!([{"name":"checks","provider":"health"}])),
         ] {
             envelope["manifests"] = original.clone();
             envelope["manifests"][0][key] = invalid;

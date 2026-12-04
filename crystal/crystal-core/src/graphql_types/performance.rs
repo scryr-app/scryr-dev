@@ -38,13 +38,13 @@ impl PerformanceMetrics {
     }
 }
 
-/// A declared load-test collection and its available evidence.
+/// A declared load-test collector and its available evidence.
 #[derive(Deserialize, Serialize, SimpleObject)]
 #[serde(rename_all = "camelCase")]
 pub struct PerformanceResult {
-    /// Manifest collection name.
+    /// Manifest collector name.
     pub name: String,
-    /// Customer workflow tested by this collection.
+    /// Customer workflow exercised by the load test.
     pub scenario: String,
     /// Environment targeted by the test.
     pub environment: String,

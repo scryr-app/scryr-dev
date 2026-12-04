@@ -1,0 +1,32 @@
+.button {
+	display: inline-flex;
+	vertical-align: middle;
+	margin-inline-start: 6px;
+	padding: 2px;
+	border: 0;
+	border-radius: 3px;
+	background: transparent;
+	color: inherit;
+	cursor: pointer;
+	opacity: 0;
+}
+.button svg {
+	width: 12px;
+	height: 12px;
+}
+.button:focus-visible {
+	opacity: 1;
+}
+.button:hover {
+	background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.button:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+@media (hover: none) {
+	.button {
+		opacity: 1;
+	}
+}

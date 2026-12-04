@@ -79,7 +79,7 @@ linux_host_block = Manifest(
             MetricTool.grafana,
             MetricTool.elastic_apm,
         ],
-        docs=["https://ubuntu.com/server/docs"],
+        docs=[Link(site_name="Ubuntu Server", http_url="https://ubuntu.com/server/docs")],
     ),
 )
 
@@ -147,8 +147,8 @@ apache_web_block = Manifest(
             MetricTool.grafana,
             MetricTool.elastic_apm,
         ],
-        docs=["https://httpd.apache.org/docs/2.4/"],
-        links=[Link(site_name="Example Site", http_url=Url("https://lamp.example.com"))],
+        docs=[Link(site_name="Apache HTTP Server", http_url="https://httpd.apache.org/docs/2.4/")],
+        website=[Link(site_name="Example Site", http_url=Url("https://lamp.example.com"))],
     ),
 )
 
@@ -218,7 +218,10 @@ php_app_block = Manifest(
             MetricTool.grafana,
             MetricTool.elastic_apm,
         ],
-        docs=["https://www.php.net/manual/en/", "https://laravel.com/docs"],
+        docs=[
+            Link(site_name="PHP manual", http_url="https://www.php.net/manual/en/"),
+            Link(site_name="Laravel", http_url="https://laravel.com/docs"),
+        ],
     ),
 )
 
@@ -287,7 +290,7 @@ mysql_database_block = Manifest(
             MetricTool.grafana,
             MetricTool.elastic_apm,
         ],
-        docs=["https://dev.mysql.com/doc/"],
+        docs=[Link(site_name="MySQL", http_url="https://dev.mysql.com/doc/")],
     ),
 )
 

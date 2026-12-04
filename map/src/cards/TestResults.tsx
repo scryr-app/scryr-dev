@@ -1,5 +1,8 @@
+import { type CSSProperties, useState } from "react";
+import { CopyButton } from "@/components/CopyButton";
+import { Path } from "@/components/Path";
 import contentStyles from "./CardContent.module.css";
-import { type HealthCardData, matchesDiagramCommit } from "./cardTypes";
+import { type HealthCardData, type ManifestCard, matchesDiagramCommit } from "./cardTypes";
 import { EvidenceLink } from "./EvidenceLink";
 import styles from "./VerificationCard.module.css";
 
@@ -15,52 +18,202 @@ const outcomes = [
 ] as const;
 
 type Counts = Pick<Observation, (typeof outcomes)[number]["key"]>;
+const TESTS_PER_BLOCK = [10, 100, 1_000, 10_000] as const;
+const DEFAULT_AXIS_BLOCKS = 10;
 
-function OutcomeBar({ counts }: { counts: Counts }) {
+export interface TestOutcomeScale {
+	testsPerBlock: (typeof TESTS_PER_BLOCK)[number];
+	axisBlocks: number;
+}
+
+function totalTests(counts: Counts) {
+	return outcomes.reduce((sum, { key }) => sum + counts[key], 0);
+}
+
+function currentResult(verification: Verification, diagramCommitSha?: string | null) {
+	return matchesDiagramCommit(verification.result?.commitSha, diagramCommitSha)
+		? verification.result
+		: null;
+}
+
+export function getTestOutcomeScale(
+	cards: readonly ManifestCard[],
+	diagramCommitSha?: string | null,
+): TestOutcomeScale {
+	let largestReport = 0;
+	for (const card of cards) {
+		if (card.__typename !== "HealthCard" || !card.verification) continue;
+		const result = currentResult(card.verification, diagramCommitSha);
+		if (result) largestReport = Math.max(largestReport, totalTests(result));
+	}
+	const testsPerBlock =
+		TESTS_PER_BLOCK.find((interval) => largestReport <= interval * DEFAULT_AXIS_BLOCKS) ?? 10_000;
+	return {
+		testsPerBlock,
+		axisBlocks: Math.max(DEFAULT_AXIS_BLOCKS, Math.ceil(largestReport / testsPerBlock)),
+	};
+}
+
+function OutcomeBar({
+	counts,
+	label,
+	testsPerBlock,
+}: {
+	counts: Counts;
+	label?: string;
+	testsPerBlock?: number;
+}) {
+	const [hover, setHover] = useState<{ block: number; x: number; y: number } | null>(null);
+	const total = totalTests(counts);
+	const runningCount =
+		hover !== null && testsPerBlock ? Math.min((hover.block + 1) * testsPerBlock, total) : null;
 	return (
-		<span className={styles.distribution} aria-hidden="true">
-			{outcomes.map(
-				({ key, status }) =>
-					counts[key] > 0 && <span key={key} data-status={status} style={{ flex: counts[key] }} />,
+		<span className={styles.barContainer}>
+			<span
+				className={`${styles.distribution} ${testsPerBlock ? styles.segmented : ""}`}
+				style={
+					testsPerBlock
+						? ({ "--test-block-count": total / testsPerBlock } as CSSProperties)
+						: undefined
+				}
+				role={label ? "img" : undefined}
+				aria-label={label}
+				aria-hidden={!label}
+				onPointerMove={
+					testsPerBlock
+						? (event) => {
+								const width = event.currentTarget.clientWidth;
+								if (width === 0 || total === 0) return;
+								const blocks = total / testsPerBlock;
+								const block = Math.floor((Math.max(0, event.nativeEvent.offsetX) * blocks) / width);
+								setHover({
+									block: Math.min(Math.ceil(blocks) - 1, block),
+									x: event.nativeEvent.offsetX,
+									y: event.nativeEvent.offsetY,
+								});
+							}
+						: undefined
+				}
+				onPointerLeave={testsPerBlock ? () => setHover(null) : undefined}
+			>
+				{outcomes.map(
+					({ key, status }) =>
+						counts[key] > 0 && (
+							<span key={key} data-status={status} style={{ flex: counts[key] }} />
+						),
+				)}
+			</span>
+			{runningCount !== null && hover && (
+				<span
+					className={styles.blockCount}
+					role="tooltip"
+					style={{ left: hover.x, top: hover.y + 16 }}
+				>
+					{runningCount.toLocaleString("en-US")}
+				</span>
 			)}
 		</span>
 	);
 }
 
-function duration(seconds: number) {
-	return seconds < 1 ? `${Math.round(seconds * 1000)} ms` : `${Number(seconds.toFixed(2))} s`;
-}
-
-function CaseDurations({ cases }: { cases: TestCase[] }) {
-	const timed = cases
-		.filter((test): test is TestCase & { durationSeconds: number } => test.durationSeconds != null)
-		.sort((a, b) => b.durationSeconds - a.durationSeconds)
-		.slice(0, 5);
-	if (!timed.length) return null;
-	const max = timed[0].durationSeconds;
+export function TestOutcomeChart({
+	verifications,
+	diagramCommitSha,
+	scale,
+}: {
+	verifications: Verification[];
+	diagramCommitSha?: string | null;
+	scale: TestOutcomeScale;
+}) {
+	const { testsPerBlock, axisBlocks } = scale;
 	return (
-		<figure className={styles.chart}>
-			<figcaption>Slowest tests</figcaption>
-			<ol className={styles.bars}>
-				{timed.map((test, index) => (
-					<li key={index}>
-						<div className={styles.chartLabel}>
-							<span>{test.name}</span>
-							<strong>{duration(test.durationSeconds)}</strong>
-						</div>
-						<div className={styles.track} aria-hidden="true">
-							<span
-								data-status={test.status}
-								style={{ width: `${max > 0 ? (100 * test.durationSeconds) / max : 0}%` }}
-							/>
-						</div>
-						<small>
-							{test.suite} · {test.status}
-						</small>
+		<figure
+			className={styles.outcomeChart}
+			aria-label="JUnit Test Summaries"
+			style={{ "--test-axis-blocks": axisBlocks } as CSSProperties}
+		>
+			<figcaption>JUnit Test Summaries</figcaption>
+			<ul className={styles.legend} aria-label="Test outcomes legend">
+				{outcomes.map(({ key, label, status }) => (
+					<li key={key}>
+						<i aria-hidden="true" data-status={status} />
+						{label}
 					</li>
 				))}
-			</ol>
+			</ul>
+			<ul className={styles.bars}>
+				{verifications.map((verification, index) => {
+					const { name } = verification;
+					const result = currentResult(verification, diagramCommitSha);
+					const total = result ? totalTests(result) : 0;
+					const label = result
+						? outcomes.map(({ key, label }) => `${result[key]} ${label.toLowerCase()}`).join(", ")
+						: undefined;
+					return (
+						<li key={`${name}:${index}`}>
+							<div className={styles.chartLabel}>
+								<strong>{name} JUnit</strong>
+								{result && (
+									<small>
+										{total} {total === 1 ? "test" : "tests"}
+									</small>
+								)}
+							</div>
+							{result ? (
+								<OutcomeBar counts={result} label={label} testsPerBlock={testsPerBlock} />
+							) : (
+								<small>No results for this commit.</small>
+							)}
+						</li>
+					);
+				})}
+			</ul>
 		</figure>
+	);
+}
+
+function TestCaseResult({ test, showSuite = false }: { test: TestCase; showSuite?: boolean }) {
+	return (
+		<details className={styles.testCase}>
+			<summary>
+				{showSuite && test.suite && (
+					<>
+						<Path path={test.suite} /> ·{" "}
+					</>
+				)}
+				<Path path={test.name} />
+				<strong>{test.status}</strong>
+			</summary>
+			<div className={styles.caseResult}>
+				{test.durationSeconds != null && (
+					<p className={styles.caseDuration}>
+						<strong>Duration:</strong> <span>{Number(test.durationSeconds.toFixed(3))} s</span>
+					</p>
+				)}
+				<div className={styles.caseOutput}>
+					<strong>
+						{test.status === "skipped" ? "Skip reason" : "Result output"}
+						{test.output && (
+							<CopyButton
+								value={test.output}
+								label={test.status === "skipped" ? "skip reason" : "result output"}
+							/>
+						)}
+					</strong>
+					{test.output ? (
+						<pre aria-label={test.status === "skipped" ? "Skip reason" : "Test result excerpt"}>
+							{test.output}
+						</pre>
+					) : (
+						<p>
+							{test.status === "skipped"
+								? "No skip reason was recorded for this test."
+								: "No result output was recorded for this test."}
+						</p>
+					)}
+				</div>
+			</div>
+		</details>
 	);
 }
 
@@ -83,20 +236,23 @@ function SuiteResults({ cases }: { cases: TestCase[] }) {
 				return (
 					<details key={suite}>
 						<summary>
-							{suite || "Test suite"}
+							{suite ? <Path path={suite} /> : "Test suite"}
 							<small className={styles.suiteCounts}>
 								{outcomes
 									.filter(({ key }) => counts[key] > 0)
 									.map(({ key, label }) => `${counts[key]} ${label.toLowerCase()}`)
 									.join(" · ")}
 							</small>
-							<OutcomeBar counts={counts} />
+							<OutcomeBar
+								counts={counts}
+								testsPerBlock={10}
+								label={`${suite || "Test suite"}: ${tests.length} tests, 10 tests per block`}
+							/>
 						</summary>
 						<ul>
 							{tests.map((test, index) => (
 								<li key={index}>
-									<span>{test.name}</span>
-									<strong>{test.status}</strong>
+									<TestCaseResult test={test} />
 								</li>
 							))}
 						</ul>
@@ -109,24 +265,30 @@ function SuiteResults({ cases }: { cases: TestCase[] }) {
 
 export function TestResults({
 	verification,
+	scale,
 	diagramCommitSha,
 	onShowConnection,
 }: {
 	verification: Verification;
+	scale?: TestOutcomeScale;
 	diagramCommitSha?: string | null;
 	onShowConnection?: () => void;
 }) {
 	const { name, connection } = verification;
-	const result = matchesDiagramCommit(verification.result?.commitSha, diagramCommitSha)
-		? verification.result
-		: null;
+	const result = currentResult(verification, diagramCommitSha);
 	const failed = !!result && (result.failing > 0 || result.errors > 0);
 	const failures =
 		result?.cases.filter((test) => test.status === "failed" || test.status === "error") ?? [];
-	const total = result ? outcomes.reduce((sum, { key }) => sum + result[key], 0) : 0;
+	const total = result ? totalTests(result) : 0;
+	const testsPerBlock =
+		scale?.testsPerBlock ??
+		TESTS_PER_BLOCK.find((interval) => total <= interval * DEFAULT_AXIS_BLOCKS) ??
+		10_000;
+	const axisBlocks =
+		scale?.axisBlocks ?? Math.max(DEFAULT_AXIS_BLOCKS, Math.ceil(total / testsPerBlock));
 	return (
-		<section className={contentStyles.panel} aria-label={name}>
-			<h3>{name}</h3>
+		<section className={contentStyles.panel} aria-label={`${name} JUnit`}>
+			<h3>{name} JUnit</h3>
 			{result ? (
 				<>
 					<div className={styles.summary}>
@@ -135,7 +297,16 @@ export function TestResults({
 						</span>
 						<output>{failed ? "Failed" : result.passing ? "Passed" : "No tests executed"}</output>
 					</div>
-					<OutcomeBar counts={result} />
+					<div
+						className={styles.reportChart}
+						style={{ "--test-axis-blocks": axisBlocks } as CSSProperties}
+					>
+						<OutcomeBar
+							counts={result}
+							testsPerBlock={testsPerBlock}
+							label={`${total} tests, ${testsPerBlock} tests per block`}
+						/>
+					</div>
 					<ul className={styles.legend}>
 						{outcomes.map(({ key, label, status }) => (
 							<li key={key}>
@@ -150,13 +321,12 @@ export function TestResults({
 							<ul>
 								{failures.map((test, index) => (
 									<li key={index}>
-										{test.suite} · {test.name}
+										<TestCaseResult test={test} showSuite />
 									</li>
 								))}
 							</ul>
 						</div>
 					)}
-					<CaseDurations cases={result.cases} />
 					<SuiteResults cases={result.cases} />
 					<div className={styles.actions}>
 						{result.reportUrl && <EvidenceLink url={result.reportUrl}>Open run</EvidenceLink>}

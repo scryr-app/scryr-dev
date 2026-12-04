@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { getFocusCardId, useCardFocus } from "@/cards/CardFocusContext";
 import { CardSlot, getCardLayout } from "@/cards";
 import { useMapTray } from "@/cards/MapTrayContext";
-import type { CardType } from "@/graphql/schema.generated";
+import { CardType } from "@/graphql/schema.generated";
 
 export interface CardSlotsProps {
 	blockId: string;
@@ -100,6 +100,7 @@ export function CardSlots({
 							blockHalfDepth={blockHalfDepth}
 							isActive={active?.key === key}
 							isSlotHovered={hoveredSlot === key}
+							scrollWhenDocked={type === CardType.Health}
 							onSelect={() => onCardSelect(type, key)}
 						/>
 					</group>

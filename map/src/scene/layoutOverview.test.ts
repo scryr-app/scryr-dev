@@ -27,7 +27,7 @@ function block(name: string, connections: string[] = [], tags: string[] = []): B
 		languages: [],
 		deployments: [],
 		metricTools: [],
-		links: [],
+		website: [],
 		rawJsonString: "{}",
 		deliveryAssessments: [],
 		cards: [],

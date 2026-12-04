@@ -66,7 +66,7 @@ type Block {
 	"""
 	cards: [Card!]!
 	"""
-	First declared `JUnit` collection and its observation for the diagram commit.
+	First declared `JUnit` collector and its observation for the diagram commit.
 	# Errors
 	Rejects malformed verification data.
 	"""
@@ -162,13 +162,13 @@ type Block {
 	"""
 	metricTools: [String!]!
 	"""
-	Documentation URLs.
+	Documentation links with display name and URL.
 	"""
-	docs: [String!]!
+	docs: [Link!]!
 	"""
-	Helpful external links with display name and URL.
+	Website links with display name and URL.
 	"""
-	links: [Link!]!
+	website: [Link!]!
 	"""
 	Returns the raw JSON as a string for debugging.
 	"""
@@ -1201,13 +1201,13 @@ type HealthCard {
 	"""
 	performance: PerformanceResult
 	"""
-	Latest evidence for each configured check collection.
+	Latest evidence for each configured check collector.
 	"""
 	checks: [HealthChecksObservation!]!
 	"""
-	Configured check collections without evidence for the diagram commit.
+	Configured check collectors without evidence for the diagram commit.
 	"""
-	missingCollections: [String!]!
+	missingCollectors: [String!]!
 }
 
 """
@@ -1265,11 +1265,11 @@ enum HealthCheckStatus {
 }
 
 """
-CI observation for one named collection.
+CI observation for one named collector.
 """
 type HealthChecksObservation {
 	"""
-	Name of the collection.
+	Name of the collector.
 	"""
 	name: String!
 	"""
@@ -1372,15 +1372,15 @@ type PerformanceObservation {
 }
 
 """
-A declared load-test collection and its available evidence.
+A declared load-test collector and its available evidence.
 """
 type PerformanceResult {
 	"""
-	Manifest collection name.
+	Manifest collector name.
 	"""
 	name: String!
 	"""
-	Customer workflow tested by this collection.
+	Customer workflow exercised by the load test.
 	"""
 	scenario: String!
 	"""
@@ -1587,11 +1587,11 @@ type SecurityObservation {
 }
 
 """
-A declared security collection and its available evidence.
+A declared security collector and its available evidence.
 """
 type SecurityResult {
 	"""
-	Manifest collection name.
+	Manifest collector name.
 	"""
 	name: String!
 	"""
@@ -1706,6 +1706,10 @@ type VerificationCase {
 	Elapsed seconds when provided by the runner.
 	"""
 	durationSeconds: Float
+	"""
+	Short runner output excerpt, when included in the `JUnit` report.
+	"""
+	output: String
 }
 
 """
@@ -1747,11 +1751,11 @@ type VerificationObservation {
 }
 
 """
-One declared test collection and its observation for the diagram commit.
+One declared test collector and its observation for the diagram commit.
 """
 type VerificationResult {
 	"""
-	Named collection for the suite.
+	Named collector for the suite.
 	"""
 	name: String!
 	"""
