@@ -5,6 +5,25 @@ description: Use when writing, refactoring, or reviewing Python in scryr-dev, in
 
 # Write Python for Scryr
 
+A `.scry` file is a Python source file with Scryr's standard manifest extension.
+Design the public SDK around the `index.scry` that someone using Scryr will
+write, read, and maintain.
+
+## Manifest runtime and checks
+
+- Target the latest Python series supported by both the SDK and the CLI.
+  The manifest workspace currently requires Python 3.14.x and the CLI asks uv
+  for 3.14. Check both version declarations before using newer syntax.
+- The CLI keeps its uv-managed interpreter and per-manifest execution state
+  under the hidden `.scryr/` directory by default. For manifests that opt into
+  project dependencies with `scryr.toml`, uv syncs a dedicated hidden
+  `.venv` inside that state directory. The embedded SDK path uses a uv script
+  environment with a per-manifest cache.
+- Require SDK code and checked-in manifest examples to pass the repository's
+  ty type checks, Ruff lint rules, and Ruff formatting checks. Run
+  `mise run verify:manifest` from the checkout root. Keep public APIs fully
+  annotated and fix diagnostics at their source.
+
 ## Design from the manifest author's perspective
 
 - Always use Pydantic v2 typing wherever possible. Reuse the SDK's validated
