@@ -225,6 +225,11 @@ version = "1.8.0"
 backend = "npm:vite-plus"
 specifiers = ["1.8.0"]
 
+[[tools."npm:wrangler"]]
+version = "4.92.0"
+backend = "npm:wrangler"
+specifiers = ["4.92.0"]
+
 [[tools.python]]
 version = "3.14.6"
 backend = "core:python"

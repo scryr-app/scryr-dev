@@ -68,8 +68,7 @@ fix task-related failures; disclose remaining failures and blockers accurately.
   text about actual feature behavior and code. Preserve required existing legal
   sign-offs and do not rewrite unrelated history or metadata.
 - Push the task branch without force. Check for an existing PR for that head/base
-  before creating one; update it on resumption. Prefer an available GitHub
-  connector; use `gh` when its capabilities are needed. If authentication or a
+  before creating one; update it on resumption. Use the project-pinned `gh` CLI first. If authentication or a
   push fails, retain the local work and prepared PR text and report the blocker.
 - Use a concise feature-focused title. Begin the body with the user-visible
   result, then briefly explain the code changes. For internal changes, state the

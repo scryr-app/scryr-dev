@@ -23,6 +23,8 @@ your session starts at the root.
 - Current development tasks use ports 8000 and 3000; run only one default stack
   at a time. Do not share SQLite files or cloud state between test runs.
 
+Follow the [project CLI guidance](.agents/cli.md) when choosing tools, including for GitHub workflows.
+
 ## Validation and handoff
 
 - Use existing mise tasks; implementations belong in `mise.toml`.
