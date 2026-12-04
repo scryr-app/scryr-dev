@@ -9,9 +9,6 @@ All task implementations live in [mise.toml](mise.toml). There are no aliases or
 external task scripts. Run commands from the repository root. `mise tasks ls`
 lists public commands; `internal:*` helpers are hidden from that list.
 
-Use the [Contributor Playbook](CONTRIBUTOR_PLAYBOOK.md) for issue triage, roadmap updates,
-branch naming, testing changes in the running Map, and the pre-PR checklist.
-
 ## Contribute
 
 ### Local setup
