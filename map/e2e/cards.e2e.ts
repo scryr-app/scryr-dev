@@ -503,10 +503,45 @@ test("security findings open through the map toolbar", async ({ page }) => {
 
 test("Health groups JUnit reports and reveals evidence details in focus", async ({ page }) => {
 	const commit = "a".repeat(40);
+	const junitCard = (name: string, total: number, hasFailure = false) => ({
+		__typename: "HealthCard",
+		type: "HEALTH",
+		missingCollectors: [],
+		checks: [],
+		performance: null,
+		verification: {
+			name,
+			connection: null,
+			result: {
+				commitSha: commit,
+				observedAt: "2026-11-04T12:00:00Z",
+				reportUrl: "https://example.com/runs/41",
+				passing: total - Number(hasFailure),
+				failing: Number(hasFailure),
+				errors: 0,
+				skipped: 0,
+				cases: Array.from({ length: total }, (_, index) =>
+					hasFailure && index === 0
+						? {
+								name: "Place order",
+								suite: "Checkout",
+								status: "failed",
+								durationSeconds: 1.2,
+							}
+						: {
+								name: `Calculate total ${index + 1}`,
+								suite: "Cart",
+								status: "passed",
+								durationSeconds: 0.02,
+							},
+				),
+			},
+		},
+	});
 	const junitReports = [
-		{ name: "Unit tests", total: 4 },
-		...Array.from({ length: 12 }, (_, index) => ({ name: `Integration ${index + 1}`, total: 1 })),
-		{ name: "Browser journeys", total: 1 },
+		junitCard("Unit tests", 40),
+		...Array.from({ length: 12 }, (_, index) => junitCard(`Integration ${index + 1}`, 1)),
+		junitCard("Browser journeys", 10, true),
 	];
 	const healthBlock = {
 		...blocks[0],
@@ -514,42 +549,7 @@ test("Health groups JUnit reports and reveals evidence details in focus", async 
 		connections: [],
 		cards: [
 			infoCard,
-			...junitReports.map(({ name, total }) => ({
-				__typename: "HealthCard",
-				type: "HEALTH",
-				missingCollectors: [],
-				checks: [],
-				performance: null,
-				verification: {
-					name,
-					connection: null,
-					result: {
-						commitSha: commit,
-						observedAt: "2026-11-04T12:00:00Z",
-						reportUrl: "https://example.com/runs/41",
-						passing: name === "Browser journeys" ? 0 : total,
-						failing: name === "Browser journeys" ? 1 : 0,
-						errors: 0,
-						skipped: 0,
-						cases:
-							name === "Browser journeys"
-								? [
-										{
-											name: "Place order",
-											suite: "Checkout",
-											status: "failed",
-											durationSeconds: 1.2,
-										},
-									]
-								: Array.from({ length: total }, (_, index) => ({
-										name: `Calculate total ${index + 1}`,
-										suite: "Cart",
-										status: "passed",
-										durationSeconds: 0.02,
-									})),
-					},
-				},
-			})),
+			...junitReports,
 			{
 				__typename: "HealthCard",
 				type: "HEALTH",
@@ -574,10 +574,15 @@ test("Health groups JUnit reports and reveals evidence details in focus", async 
 			},
 		],
 	};
+	const paymentsBlock = {
+		...blocks[1],
+		tags: [],
+		cards: [infoCard, junitCard("Payment tests", 120)],
+	};
 	await page.route("**/graphql", async (route) => {
 		const query = route.request().postDataJSON().query as string;
 		const data = query.includes("GetBlocks")
-			? { blocks: [healthBlock] }
+			? { blocks: [healthBlock, paymentsBlock] }
 			: query.includes("GetScryrMaps")
 				? {
 						scryrMaps: [
@@ -609,7 +614,7 @@ test("Health groups JUnit reports and reveals evidence details in focus", async 
 		await route.fulfill({ json: { data } });
 	});
 	await page.goto(base);
-	await expect(page.locator("[data-card-id]")).toHaveCount(2, { timeout: 60_000 });
+	await expect(page.locator("[data-card-id]")).toHaveCount(4, { timeout: 60_000 });
 	await page.getByRole("button", { name: "Hide terminal file" }).click();
 
 	const card = surface(page, "Orders API", "HEALTH");
@@ -618,14 +623,25 @@ test("Health groups JUnit reports and reveals evidence details in focus", async 
 	await expect(card).toHaveAttribute("data-card-focused", "false");
 	await expect(card.getByRole("article", { name: "Health" })).toBeVisible();
 	const chart = card.getByRole("figure", { name: "JUnit test outcomes" });
-	const unitBar = chart.getByRole("img", { name: "4 passed, 0 failed, 0 errors, 0 skipped" });
-	const browserBar = chart.getByRole("img", { name: "0 passed, 1 failed, 0 errors, 0 skipped" });
+	const paymentsChart = surface(page, "Payments API", "HEALTH").getByRole("figure", {
+		name: "JUnit test outcomes",
+	});
+	await expect(chart.getByText("1 block = 100 tests", { exact: true })).toBeVisible();
+	await expect(paymentsChart.getByText("1 block = 100 tests", { exact: true })).toBeVisible();
+	const unitBar = chart.getByRole("img", { name: "40 passed, 0 failed, 0 errors, 0 skipped" });
+	const browserBar = chart.getByRole("img", { name: "9 passed, 1 failed, 0 errors, 0 skipped" });
+	const paymentBar = paymentsChart.getByRole("img", {
+		name: "120 passed, 0 failed, 0 errors, 0 skipped",
+	});
 	await expect(unitBar).toBeInViewport();
 	await expect(browserBar).not.toBeInViewport();
 	const getBarWidth = (bar: Locator) =>
 		bar.evaluate((element) => Number.parseFloat(getComputedStyle(element).width));
 	expect((await getBarWidth(unitBar)) / (await getBarWidth(browserBar))).toBeCloseTo(4, 1);
+	expect((await getBarWidth(paymentBar)) / (await getBarWidth(unitBar))).toBeCloseTo(3, 1);
 	await expect(unitBar).toHaveCSS("mask-image", /repeating-linear-gradient/);
+	await unitBar.hover();
+	await expect(chart.getByRole("tooltip")).toHaveText(/^40$/);
 
 	const box = await card.boundingBox();
 	if (!box) throw new Error("Health card has no projected bounds");

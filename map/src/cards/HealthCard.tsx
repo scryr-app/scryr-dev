@@ -10,7 +10,12 @@ import {
 } from "./CardTitle";
 import { isFullCommitSha, matchesDiagramCommit, type HealthCardData } from "./cardTypes";
 import { PerformanceResults } from "./PerformanceResults";
-import { TestOutcomeChart, TestResults } from "./TestResults";
+import {
+	getTestOutcomeScale,
+	type TestOutcomeScale,
+	TestOutcomeChart,
+	TestResults,
+} from "./TestResults";
 
 const categoryLabels = {
 	[HealthCategory.Lint]: "Lint",
@@ -26,6 +31,7 @@ const statusLabels = {
 interface HealthCardProps {
 	health: readonly HealthCardData[];
 	diagramCommitSha?: string | null;
+	testOutcomeScale?: TestOutcomeScale;
 	verificationConnections?: ReadonlySet<string>;
 	onShowConnection?: (target: string) => void;
 }
@@ -33,6 +39,7 @@ interface HealthCardProps {
 export function HealthCard({
 	health,
 	diagramCommitSha,
+	testOutcomeScale,
 	verificationConnections,
 	onShowConnection,
 }: HealthCardProps) {
@@ -69,7 +76,11 @@ export function HealthCard({
 				<CardCloseButton />
 			</header>
 			{verifications.length > 0 ? (
-				<TestOutcomeChart verifications={verifications} diagramCommitSha={diagramCommitSha} />
+				<TestOutcomeChart
+					verifications={verifications}
+					diagramCommitSha={diagramCommitSha}
+					scale={testOutcomeScale ?? getTestOutcomeScale(health, diagramCommitSha)}
+				/>
 			) : (
 				<p className={styles.empty} hidden={focused}>
 					{hasDetails ? "Enlarge to view health evidence." : "No JUnit reports to chart."}

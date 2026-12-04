@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import { TestResults } from "./TestResults";
+import { CardType } from "@/graphql/schema.generated";
+import { getTestOutcomeScale, TestResults } from "./TestResults";
 
 afterEach(cleanup);
 
@@ -20,6 +21,47 @@ const observation = {
 		{ name: "Submit order", suite: "Checkout", durationSeconds: 1.15, status: "failed" },
 	],
 };
+
+it.each([
+	[100, 10, 10],
+	[101, 100, 10],
+	[1_001, 1_000, 10],
+	[10_001, 10_000, 10],
+	[120_001, 10_000, 13],
+])(
+	"scales the shared axis for a largest current report of %s tests",
+	(total, testsPerBlock, axisBlocks) => {
+		const report = {
+			__typename: "HealthCard" as const,
+			type: CardType.Health,
+			checks: [],
+			missingCollectors: [],
+			performance: null,
+		};
+		expect(
+			getTestOutcomeScale(
+				[
+					{ ...report, verification: { ...verification, result: observation } },
+					{
+						...report,
+						verification: {
+							...verification,
+							result: { ...observation, passing: total - 1 },
+						},
+					},
+					{
+						...report,
+						verification: {
+							...verification,
+							result: { ...observation, passing: 1_000_000, commitSha: "b".repeat(40) },
+						},
+					},
+				],
+				commitSha,
+			),
+		).toEqual({ testsPerBlock, axisBlocks });
+	},
+);
 
 it.each([null, "b".repeat(40), commitSha.slice(0, 7)])(
 	"hides the report when the selected SHA is %s",

@@ -1,6 +1,6 @@
-import type { CSSProperties } from "react";
+import { type CSSProperties, useState } from "react";
 import contentStyles from "./CardContent.module.css";
-import { type HealthCardData, matchesDiagramCommit } from "./cardTypes";
+import { type HealthCardData, type ManifestCard, matchesDiagramCommit } from "./cardTypes";
 import { EvidenceLink } from "./EvidenceLink";
 import styles from "./VerificationCard.module.css";
 
@@ -16,7 +16,13 @@ const outcomes = [
 ] as const;
 
 type Counts = Pick<Observation, (typeof outcomes)[number]["key"]>;
-const MAX_TEST_BLOCKS = 40;
+const TESTS_PER_BLOCK = [10, 100, 1_000, 10_000] as const;
+const DEFAULT_AXIS_BLOCKS = 10;
+
+export interface TestOutcomeScale {
+	testsPerBlock: (typeof TESTS_PER_BLOCK)[number];
+	axisBlocks: number;
+}
 
 function totalTests(counts: Counts) {
 	return outcomes.reduce((sum, { key }) => sum + counts[key], 0);
@@ -28,6 +34,24 @@ function currentResult(verification: Verification, diagramCommitSha?: string | n
 		: null;
 }
 
+export function getTestOutcomeScale(
+	cards: readonly ManifestCard[],
+	diagramCommitSha?: string | null,
+): TestOutcomeScale {
+	let largestReport = 0;
+	for (const card of cards) {
+		if (card.__typename !== "HealthCard" || !card.verification) continue;
+		const result = currentResult(card.verification, diagramCommitSha);
+		if (result) largestReport = Math.max(largestReport, totalTests(result));
+	}
+	const testsPerBlock =
+		TESTS_PER_BLOCK.find((interval) => largestReport <= interval * DEFAULT_AXIS_BLOCKS) ?? 10_000;
+	return {
+		testsPerBlock,
+		axisBlocks: Math.max(DEFAULT_AXIS_BLOCKS, Math.ceil(largestReport / testsPerBlock)),
+	};
+}
+
 function OutcomeBar({
 	counts,
 	label,
@@ -37,44 +61,69 @@ function OutcomeBar({
 	label?: string;
 	testsPerBlock?: number;
 }) {
+	const [hoveredBlock, setHoveredBlock] = useState<number | null>(null);
+	const total = totalTests(counts);
+	const runningCount =
+		hoveredBlock !== null && testsPerBlock
+			? Math.min((hoveredBlock + 1) * testsPerBlock, total)
+			: null;
 	return (
-		<span
-			className={styles.distribution}
-			style={
-				testsPerBlock
-					? ({ "--test-block-count": totalTests(counts) / testsPerBlock } as CSSProperties)
-					: undefined
-			}
-			role={label ? "img" : undefined}
-			aria-label={label}
-			aria-hidden={!label}
-		>
-			{outcomes.map(
-				({ key, status }) =>
-					counts[key] > 0 && <span key={key} data-status={status} style={{ flex: counts[key] }} />,
+		<>
+			<span
+				className={styles.distribution}
+				style={
+					testsPerBlock
+						? ({ "--test-block-count": total / testsPerBlock } as CSSProperties)
+						: undefined
+				}
+				role={label ? "img" : undefined}
+				aria-label={label}
+				aria-hidden={!label}
+				onPointerMove={
+					testsPerBlock
+						? (event) => {
+								const width = event.currentTarget.clientWidth;
+								if (width === 0 || total === 0) return;
+								const blocks = total / testsPerBlock;
+								const block = Math.floor((Math.max(0, event.nativeEvent.offsetX) * blocks) / width);
+								setHoveredBlock(Math.min(Math.ceil(blocks) - 1, block));
+							}
+						: undefined
+				}
+				onPointerLeave={testsPerBlock ? () => setHoveredBlock(null) : undefined}
+			>
+				{outcomes.map(
+					({ key, status }) =>
+						counts[key] > 0 && (
+							<span key={key} data-status={status} style={{ flex: counts[key] }} />
+						),
+				)}
+			</span>
+			{runningCount !== null && (
+				<span className={styles.blockCount} role="tooltip">
+					{runningCount.toLocaleString("en-US")}
+				</span>
 			)}
-		</span>
+		</>
 	);
 }
 
 export function TestOutcomeChart({
 	verifications,
 	diagramCommitSha,
+	scale,
 }: {
 	verifications: Verification[];
 	diagramCommitSha?: string | null;
+	scale: TestOutcomeScale;
 }) {
-	const rows = verifications.map((verification) => ({
-		name: verification.name,
-		result: currentResult(verification, diagramCommitSha),
-	}));
-	const largestReport = rows.reduce(
-		(largest, { result }) => Math.max(largest, result ? totalTests(result) : 0),
-		0,
-	);
-	const testsPerBlock = Math.max(1, Math.ceil(largestReport / MAX_TEST_BLOCKS));
+	const { testsPerBlock, axisBlocks } = scale;
 	return (
-		<figure className={styles.outcomeChart} aria-label="JUnit test outcomes">
+		<figure
+			className={styles.outcomeChart}
+			aria-label="JUnit test outcomes"
+			style={{ "--test-axis-blocks": axisBlocks } as CSSProperties}
+		>
 			<figcaption>JUnit test outcomes</figcaption>
 			<ul className={styles.legend} aria-label="Test outcomes legend">
 				{outcomes.map(({ key, label, status }) => (
@@ -83,10 +132,12 @@ export function TestOutcomeChart({
 						{label}
 					</li>
 				))}
-				{testsPerBlock > 1 && <li>1 block = {testsPerBlock} tests</li>}
+				<li>1 block = {testsPerBlock.toLocaleString("en-US")} tests</li>
 			</ul>
 			<ul className={styles.bars}>
-				{rows.map(({ name, result }, index) => {
+				{verifications.map((verification, index) => {
+					const { name } = verification;
+					const result = currentResult(verification, diagramCommitSha);
 					const total = result ? totalTests(result) : 0;
 					const label = result
 						? outcomes.map(({ key, label }) => `${result[key]} ${label.toLowerCase()}`).join(", ")

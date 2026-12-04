@@ -71,8 +71,12 @@
 	margin-top: 4px;
 }
 .outcomeChart .bars {
+	container-type: inline-size;
 	margin: 8px 0 0;
 	gap: 9px;
+}
+.outcomeChart .bars li {
+	position: relative;
 }
 .outcomeChart .chartLabel strong {
 	min-width: 0;
@@ -83,8 +87,8 @@
 	font-variant-numeric: tabular-nums;
 }
 .outcomeChart .distribution {
-	--test-block-width: clamp(4px, 1.8cqw, 9px);
-	--test-block-fill: calc(var(--test-block-width) - 2px);
+	--test-block-width: calc(100cqw / var(--test-axis-blocks));
+	--test-block-fill: calc(var(--test-block-width) - min(2px, var(--test-block-width) / 5));
 	width: calc(var(--test-block-count) * var(--test-block-width));
 	height: 12px;
 	margin: 4px 0 0;
@@ -96,6 +100,23 @@
 		black 0 var(--test-block-fill),
 		transparent var(--test-block-fill) var(--test-block-width)
 	);
+}
+.outcomeChart .distribution > span {
+	pointer-events: none;
+}
+.blockCount {
+	position: absolute;
+	z-index: 1;
+	inset-block-end: 14px;
+	inset-inline-start: 0;
+	max-width: 100%;
+	box-sizing: border-box;
+	padding: 2px 6px;
+	border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+	border-radius: 4px;
+	background: color-mix(in srgb, var(--card-text) 12%, var(--card-background));
+	font-size: 0.85em;
+	pointer-events: none;
 }
 .chart figcaption,
 .failures > strong {
