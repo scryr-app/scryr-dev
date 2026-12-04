@@ -22,9 +22,9 @@ const blocks = ["Orders API", "Payments API"].map((name, index) => ({
 	owners: "Platform engineering",
 	metricTools: ["prometheus", "jaeger", "loki"],
 	connections: index === 0 ? ["Payments API"] : [],
-	docs: ["https://example.com/docs"],
+	docs: [{ siteName: "API guide", httpUrl: "https://example.com/docs" }],
 	tags: ["Commerce", "Platform"],
-	links: [{ siteName: "Status", httpUrl: "https://example.com/status" }],
+	website: [{ siteName: "Status", httpUrl: "https://example.com/status" }],
 	rawJsonString: "{}",
 }));
 
@@ -195,11 +195,11 @@ test("all cards use DOM, reflow in focus, compare, scroll, and return without re
 		await preview.evaluate((element) => element.scrollHeight <= element.clientHeight + 1),
 	).toBe(true);
 	const resources = orders.getByRole("navigation", { name: "Service resources" });
-	await expect(resources.getByRole("link", { name: "Docs" })).toHaveAttribute(
+	await expect(resources.getByRole("link", { name: "API guide" })).toHaveAttribute(
 		"href",
 		"https://example.com/docs",
 	);
-	await expect(resources.getByRole("link", { name: "Docs" })).toHaveAttribute(
+	await expect(resources.getByRole("link", { name: "API guide" })).toHaveAttribute(
 		"rel",
 		"noopener noreferrer",
 	);
@@ -396,7 +396,7 @@ test("delivery card separates recorded deployment from runtime and rollback evid
 	const bounds = await docs.boundingBox();
 	if (!bounds) throw new Error("Docked card link has no projected bounds");
 	await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-	await expect(front.getByRole("link", { name: "Docs" })).toBeVisible();
+	await expect(front.getByRole("link", { name: "API guide" })).toBeVisible();
 	await expect(front).toHaveAttribute("data-card-focused", "false");
 	for (const type of ["ARTIFACTS", "DEPLOYMENTS"]) {
 		await expect(surface(page, "Orders API", type)).toHaveAttribute("inert", "");
@@ -511,7 +511,7 @@ test("Health cards open independently from the toolbar and focus picker", async 
 			...["Unit tests", "Browser journeys"].map((name) => ({
 				__typename: "HealthCard",
 				type: "HEALTH",
-				missingCollections: [],
+				missingCollectors: [],
 				checks: [],
 				performance: null,
 				verification: { name, connection: null, result: null },
@@ -519,7 +519,7 @@ test("Health cards open independently from the toolbar and focus picker", async 
 			{
 				__typename: "HealthCard",
 				type: "HEALTH",
-				missingCollections: [],
+				missingCollectors: [],
 				checks: [],
 				verification: null,
 				performance: {

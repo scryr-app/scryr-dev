@@ -95,11 +95,11 @@ affected packages, and available fixes. Rerun the report task to refresh the sca
 
 ### Collect Performance results
 
-Declare a k6 collection on a block and import the JSON summary from a load test
+Declare a k6 collector on a block and import the JSON summary from a load test
 with `scryr collect checkout-performance`. The **Performance** section of
 the **Health** card shows actual throughput, p95 latency, and HTTP error rate against the run's
 thresholds for the tested commit. See the
-[k6 collection example](crystal/crystal-cli/README.md#performance-evidence-k6).
+[k6 collector example](crystal/crystal-cli/README.md#performance-evidence-k6).
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) for local development and pull requests,
 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for community expectations.

@@ -98,7 +98,7 @@ postgres_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[Link(site_name="Cal.com Docs", http_url=_DOCS)],
+        website=[Link(site_name="Cal.com Docs", http_url=_DOCS)],
     ),
 )
 redis_block = Manifest(
@@ -176,7 +176,7 @@ redis_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[Link(site_name="Cal.com Docs", http_url=_DOCS)],
+        website=[Link(site_name="Cal.com Docs", http_url=_DOCS)],
     ),
 )
 web_block = Manifest(
@@ -261,7 +261,7 @@ web_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[
+        website=[
             Link(site_name="Cal.com", http_url=Url("https://cal.com")),
             Link(site_name="Source", http_url=_SOURCE),
         ],
@@ -344,7 +344,7 @@ api_v2_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[
+        website=[
             Link(
                 site_name="API v2 Reference",
                 http_url=Url("https://cal.com/docs/api-reference/v2/introduction"),
@@ -427,7 +427,7 @@ email_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[Link(site_name="Cal.com Docs", http_url=_DOCS)],
+        website=[Link(site_name="Cal.com Docs", http_url=_DOCS)],
     ),
 )
 workflow_cron_block = Manifest(
@@ -505,7 +505,7 @@ workflow_cron_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[Link(site_name="Cal.com Docs", http_url=_DOCS)],
+        website=[Link(site_name="Cal.com Docs", http_url=_DOCS)],
     ),
 )
 daily_video_block = Manifest(
@@ -583,7 +583,7 @@ daily_video_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[Link(site_name="Daily Docs", http_url=Url("https://docs.daily.co/reference"))],
+        website=[Link(site_name="Daily Docs", http_url=Url("https://docs.daily.co/reference"))],
     ),
 )
 app_store_block = Manifest(
@@ -661,7 +661,7 @@ app_store_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[Link(site_name="App Store", http_url=Url("https://app.cal.com/apps"))],
+        website=[Link(site_name="App Store", http_url=Url("https://app.cal.com/apps"))],
     ),
 )
 

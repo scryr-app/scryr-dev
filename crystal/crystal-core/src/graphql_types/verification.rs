@@ -3,11 +3,11 @@
 use async_graphql::SimpleObject;
 use serde::{Deserialize, Serialize};
 
-/// One declared test collection and its observation for the diagram commit.
+/// One declared test collector and its observation for the diagram commit.
 #[derive(SimpleObject, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VerificationResult {
-    /// Named collection for the suite.
+    /// Named collector for the suite.
     pub name: String,
     /// Outgoing connection that the suite verifies, when explicitly configured.
     pub connection: Option<String>,

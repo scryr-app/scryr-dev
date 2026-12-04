@@ -105,17 +105,17 @@ async fn attach_verification_history(
     block.remove("verificationResults");
     let legacy = block.get("verification").and_then(Value::as_object);
     let suites = block
-        .get("collections")
+        .get("collectors")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .filter(|collection| collection["provider"] == "junit")
-        .filter(|collection| legacy.is_some() || collection["reportPath"].is_string());
+        .filter(|collector| collector["provider"] == "junit")
+        .filter(|collector| legacy.is_some() || collector["reportPath"].is_string());
     let mut results = Vec::new();
     for suite in suites {
         let name = suite["name"]
             .as_str()
-            .ok_or("JUnit collection requires a name")?;
+            .ok_or("JUnit collector requires a name")?;
         let id = block
             .get("manifestId")
             .and_then(Value::as_str)
@@ -157,12 +157,12 @@ async fn attach_security_history(
         return Ok(());
     }
     let Some(name) = block
-        .get("collections")
+        .get("collectors")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .find(|collection| collection["provider"] == "trivy")
-        .and_then(|collection| collection["name"].as_str())
+        .find(|collector| collector["provider"] == "trivy")
+        .and_then(|collector| collector["name"].as_str())
     else {
         return Ok(());
     };
@@ -217,12 +217,12 @@ async fn attach_performance_history(
         return Ok(());
     };
     let Some(name) = block
-        .get("collections")
+        .get("collectors")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .find(|collection| collection["provider"] == "k6")
-        .and_then(|collection| collection["name"].as_str())
+        .find(|collector| collector["provider"] == "k6")
+        .and_then(|collector| collector["name"].as_str())
     else {
         return Ok(());
     };
@@ -607,7 +607,7 @@ mod tests {
         let mut block = json!({
             "manifestId": "api",
             "verification": {"reportPath":"tests.xml", "connection":"Billing"},
-            "collections": [{"name":"contracts", "provider":"junit"}],
+            "collectors": [{"name":"contracts", "provider":"junit"}],
             "verificationResult": {"result":{"passing":99}}
         });
 
@@ -630,7 +630,7 @@ mod tests {
         block["verification"] = serde_json::Value::Null;
         super::attach_verification_history(&pool, "a", &mut block, None).await?;
         assert!(block.get("verificationResult").is_none());
-        block["collections"] = json!([
+        block["collectors"] = json!([
             {"name":"contracts","provider":"junit","label":"Unit tests","reportPath":"unit.xml"},
             {"name":"browser","provider":"junit","label":"Playwright","reportPath":"browser.xml"}
         ]);
@@ -709,7 +709,7 @@ mod tests {
         let mut block = json!({
             "manifestId": "api",
             "security": {"reportPath":"trivy.json"},
-            "collections": [{"name":"security-scan", "provider":"trivy"}],
+            "collectors": [{"name":"security-scan", "provider":"trivy"}],
             "securityResult": {"result":{"findings":[]}}
         });
         super::attach_security_history(&pool, "b", &mut block, Some(&revision)).await?;
@@ -776,7 +776,7 @@ mod tests {
         let mut block = json!({
             "manifestId": "api",
             "performance": {"scenario":"Checkout","environment":"staging"},
-            "collections": [{"name":"checkout-load","provider":"k6"}],
+            "collectors": [{"name":"checkout-load","provider":"k6"}],
             "performanceResult": {"result":{"commitSha":"untrusted"}}
         });
         super::attach_performance_history(&pool, "b", &mut block, Some(&revision)).await?;

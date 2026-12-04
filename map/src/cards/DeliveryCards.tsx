@@ -185,7 +185,7 @@ function Artifact({
 		<li>
 			<EvidenceLink url={artifact.url}>{artifact.name}</EvidenceLink>
 			<div className={styles.state}>
-				{label(artifact.kind)} · {artifact.expired ? "Expired" : "Listed at collection"}
+				{label(artifact.kind)} · {artifact.expired ? "Expired" : "Listed in snapshot"}
 			</div>
 			<div>
 				{digestLabels[artifact.digestIdentity]}:{" "}
@@ -424,9 +424,9 @@ function DeliveryCard({
 	);
 }
 
-function CollectionStatus({ sources }: { sources: Snapshot["sources"] }) {
+function EvidenceSourceStatus({ sources }: { sources: Snapshot["sources"] }) {
 	return (
-		<section className={styles.panel} aria-label="Collection status">
+		<section className={styles.panel} aria-label="Evidence source status">
 			<h3>Evidence sources</h3>
 			{sources.length === 0 ? (
 				<p>No source status reported.</p>
@@ -588,7 +588,7 @@ export function ArtifactsCard({ delivery, snapshot }: Omit<DeliveryCardProps, "a
 			{snapshot && (
 				<>
 					<ArtifactEvidence snapshot={snapshot} />
-					<CollectionStatus
+					<EvidenceSourceStatus
 						sources={snapshot.sources.filter(
 							({ category }) =>
 								category === "BUILDS" ||
@@ -623,7 +623,7 @@ export function DeploymentsCard({ delivery, snapshot, assessments }: DeliveryCar
 							assessment={assessments.find((entry) => entry.environment === name)}
 						/>
 					))}
-					<CollectionStatus
+					<EvidenceSourceStatus
 						sources={snapshot.sources.filter(
 							({ category }) =>
 								category === "DEPLOYMENTS" ||

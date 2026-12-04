@@ -59,7 +59,7 @@ from .types import (
 from .verification import JUnitVerification
 
 CardType = _manifest.CardType
-Collection = _manifest.Collection
+Collector = _manifest.Collector
 Diagram = _manifest.Diagram
 Forge = _manifest.Forge
 ForgeEnvDirective = _manifest.ForgeEnvDirective
@@ -84,7 +84,7 @@ __all__ = [
     "CalendarVersion",
     "CardType",
     "Classification",
-    "Collection",
+    "Collector",
     "CredentialRef",
     "DeliveryEnvironment",
     "DeliveryReportSchema",

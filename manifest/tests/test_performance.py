@@ -1,20 +1,18 @@
-"""Performance configuration and its collection wire format."""
+"""Performance configuration and its collector wire format."""
 
 import pytest
 from pydantic import ValidationError
 
-from scryr import Collection, K6Performance, Manifest
+from scryr import Collector, K6Performance, Manifest
 
 
 def test_performance_collection_round_trips() -> None:
-    """A named k6 collection serializes on its owning manifest."""
+    """A named k6 collector serializes on its owning manifest."""
     performance = K6Performance(
         report_path="results/k6.json", scenario=" Checkout ", environment="staging"
     )
-    collection = Collection(name="checkout-performance", provider="k6", every_seconds=60)
-    manifest = Manifest(
-        manifest_id="checkout-api", performance=performance, collections=[collection]
-    )
+    collector = Collector(name="checkout-performance", provider="k6", every_seconds=60)
+    manifest = Manifest(manifest_id="checkout-api", performance=performance, collectors=[collector])
 
     wire = manifest.model_dump(mode="json")
     assert wire["performance"] == {
@@ -22,27 +20,27 @@ def test_performance_collection_round_trips() -> None:
         "scenario": "Checkout",
         "environment": "staging",
     }
-    assert wire["collections"][0]["everySeconds"] == 60
+    assert wire["collectors"][0]["everySeconds"] == 60
     assert Manifest.model_validate(wire).performance == performance
     assert "performance" not in Manifest(name="Existing block").model_dump()
 
 
-def test_performance_requires_a_stable_manifest_and_exactly_one_collection() -> None:
+def test_performance_requires_a_stable_manifest_and_exactly_one_collector() -> None:
     """Reject configs that cannot identify one performance report source."""
     performance = K6Performance(report_path="k6.json", scenario="Checkout", environment="staging")
-    collection = Collection(name="checkout-performance", provider="k6")
+    collector = Collector(name="checkout-performance", provider="k6")
     with pytest.raises(ValidationError, match="requires a performance configuration"):
-        Manifest(manifest_id="checkout-api", collections=[collection])
+        Manifest(manifest_id="checkout-api", collectors=[collector])
     with pytest.raises(ValidationError, match="stable manifest_id"):
-        Manifest(performance=performance, collections=[collection])
-    with pytest.raises(ValidationError, match="exactly one k6 collection"):
+        Manifest(performance=performance, collectors=[collector])
+    with pytest.raises(ValidationError, match="exactly one k6 collector"):
         Manifest(manifest_id="checkout-api", performance=performance)
-    second = Collection(name="other-performance", provider="k6")
-    with pytest.raises(ValidationError, match="exactly one k6 collection"):
+    second = Collector(name="other-performance", provider="k6")
+    with pytest.raises(ValidationError, match="exactly one k6 collector"):
         Manifest(
             manifest_id="checkout-api",
             performance=performance,
-            collections=[collection, second],
+            collectors=[collector, second],
         )
 
 
@@ -67,4 +65,4 @@ def test_performance_collection_rejects_credentials() -> None:
     """k6 reports are read from a local file."""
     env_name = "K6_TOKEN"
     with pytest.raises(ValidationError, match="does not accept token_env"):
-        Collection(name="checkout-performance", provider="k6", token_env=env_name)
+        Collector(name="checkout-performance", provider="k6", token_env=env_name)

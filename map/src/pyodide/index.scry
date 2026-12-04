@@ -31,8 +31,12 @@ react_block = Manifest(
         deployments=[DeploymentTarget.ec2, DeploymentTarget.terraform],
         owners="Frontend Team",
         metric_tools=[MetricTool.datadog, MetricTool.cloudwatch],
-        links=[Link(site_name="Example Site", http_url=Url("https://www.example.com"))],
-        docs=["https://www.mongodb.com/docs/", "https://expressjs.com/", "https://reactjs.org/"],
+        website=[Link(site_name="Example Site", http_url=Url("https://www.example.com"))],
+        docs=[
+            Link(site_name="MongoDB Documentation", http_url=Url("https://www.mongodb.com/docs/")),
+            Link(site_name="Express Documentation", http_url=Url("https://expressjs.com/")),
+            Link(site_name="React Documentation", http_url=Url("https://reactjs.org/")),
+        ],
     ),
 )
 redis_pubsub_block = Manifest(
@@ -48,13 +52,16 @@ redis_pubsub_block = Manifest(
         deployments=[DeploymentTarget.ec2, DeploymentTarget.terraform],
         owners="Events Team",
         metric_tools=[MetricTool.prometheus, MetricTool.elk_stack, MetricTool.jaeger],
-        links=[
+        website=[
             Link(
                 site_name="Redis Pub/Sub Documentation",
                 http_url=Url("https://redis.io/docs/manual/pubsub/"),
             )
         ],
-        docs=["https://redis.io/docs/latest/", "https://redis.io/docs/latest/apis/"],
+        docs=[
+            Link(site_name="Redis Documentation", http_url=Url("https://redis.io/docs/latest/")),
+            Link(site_name="Redis APIs", http_url=Url("https://redis.io/docs/latest/apis/")),
+        ],
     ),
 )
 express_block = Manifest(
@@ -81,11 +88,17 @@ express_block = Manifest(
         deployments=[DeploymentTarget.amplify, DeploymentTarget.cloudformation],
         owners="Backend Team",
         metric_tools=[MetricTool.prometheus, MetricTool.elk_stack, MetricTool.jaeger],
-        links=[
+        website=[
             Link(site_name="API Explorer", http_url=Url("https://api.example.com/docs")),
             Link(site_name="API Health", http_url=Url("https://api.example.com/health")),
         ],
-        docs=["https://expressjs.com/", "https://docs.example.com/runbooks/backend"],
+        docs=[
+            Link(site_name="Express Documentation", http_url=Url("https://expressjs.com/")),
+            Link(
+                site_name="Backend Runbook",
+                http_url=Url("https://docs.example.com/runbooks/backend"),
+            ),
+        ],
     ),
 )
 mongo_block = Manifest(
@@ -103,7 +116,7 @@ mongo_block = Manifest(
         frameworks=[WebFramework.nextjs],
         owners="Data Team",
         metric_tools=[MetricTool.cloudwatch, MetricTool.aws_xray],
-        links=[
+        website=[
             Link(
                 site_name="Database Dashboard",
                 http_url=Url("https://monitoring.example.com/mongodb"),
@@ -113,7 +126,9 @@ mongo_block = Manifest(
                 http_url=Url("https://docs.example.com/runbooks/database-backups"),
             ),
         ],
-        docs=["https://www.mongodb.com/docs/"],
+        docs=[
+            Link(site_name="MongoDB Documentation", http_url=Url("https://www.mongodb.com/docs/")),
+        ],
     ),
 )
 # Legacy AngularJS admin console (static site)
@@ -129,8 +144,10 @@ angularjs_admin_block = Manifest(
         deployments=[DeploymentTarget.cloudfront, DeploymentTarget.cloudformation],
         owners="Ops Team",
         metric_tools=[MetricTool.cloudwatch, MetricTool.elk_stack],
-        links=[Link(site_name="Admin Portal", http_url=Url("https://admin.example.com"))],
-        docs=["https://docs.angularjs.org/"],
+        website=[Link(site_name="Admin Portal", http_url=Url("https://admin.example.com"))],
+        docs=[
+            Link(site_name="AngularJS Documentation", http_url=Url("https://docs.angularjs.org/"))
+        ],
     ),
 )
 

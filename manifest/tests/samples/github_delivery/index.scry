@@ -7,7 +7,7 @@ scryr collect payments-api
 
 from scryr import (
     CardType,
-    Collection,
+    Collector,
     Diagram,
     Forge,
     ForgeTool,
@@ -54,11 +54,11 @@ payments = Manifest(
     ],
     secrets=[SecretRequirement(name="PAYMENTS_API_KEY", environment="production")],
     security=TrivySecurity(report_path=".cache/payments-trivy.json"),
-    collections=[
-        Collection(name="payments-api"),
-        Collection(name="payments-checks", provider="health", report_path=".cache/checks.json"),
-        Collection(name="payments-scan", provider="trivy"),
-        Collection(name="payments-secrets", provider="secret-presence"),
+    collectors=[
+        Collector(name="payments-api"),
+        Collector(name="payments-checks", provider="health", report_path=".cache/checks.json"),
+        Collector(name="payments-scan", provider="trivy"),
+        Collector(name="payments-secrets", provider="secret-presence"),
     ],
     info=Info(
         description=Markdown(

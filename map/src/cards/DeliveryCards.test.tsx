@@ -194,7 +194,7 @@ it("shows source failures and rejects unsafe evidence URLs", () => {
 		/>,
 	);
 	expect(screen.getByText("Actions read permission is missing")).toBeDefined();
-	expect(screen.getByRole("region", { name: "Collection status" }).textContent).toContain(
+	expect(screen.getByRole("region", { name: "Evidence source status" }).textContent).toContain(
 		"access denied",
 	);
 	for (const link of screen.getAllByRole("link"))

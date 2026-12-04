@@ -12,14 +12,14 @@ import { SecretsCard } from "./SecretsCard";
 
 afterEach(cleanup);
 
-it("shows a missing health state and hides stale evidence by collection", () => {
+it("shows a missing health state and hides stale evidence by collector", () => {
 	const health = {
 		__typename: "HealthCard" as const,
 		type: CardType.Health,
 		verification: null,
 		performance: null,
 		checks: [],
-		missingCollections: [],
+		missingCollectors: [],
 	};
 	const { rerender } = render(<HealthCard health={health} />);
 	expect(screen.getByRole("status").textContent).toContain("No health evidence");
@@ -30,7 +30,7 @@ it("shows a missing health state and hides stale evidence by collection", () => 
 			diagramCommitSha={commit}
 			health={{
 				...health,
-				missingCollections: ["tests"],
+				missingCollectors: ["tests"],
 				checks: [
 					{
 						name: "lint",

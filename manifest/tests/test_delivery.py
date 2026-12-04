@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 import pytest
 from pydantic import ValidationError
 
-from scryr import Collection, Manifest
+from scryr import Collector, Manifest
 from scryr.delivery import (
     ActionsBuildSource,
     ActionsReportSource,
@@ -57,10 +57,10 @@ def test_delivery_roundtrip_and_legacy_default() -> None:
 
 def test_collection_roundtrip() -> None:
     """Only declared collectors and their credential references are serialized."""
-    entry = Collection(name="ci", every_seconds=900, token_env="SCRYR_GH_TOKEN")  # noqa: S106 - env name
-    service = Manifest(manifest_id="ci", delivery=delivery(), collections=[entry])
+    entry = Collector(name="ci", every_seconds=900, token_env="SCRYR_GH_TOKEN")  # noqa: S106 - env name
+    service = Manifest(manifest_id="ci", delivery=delivery(), collectors=[entry])
     wire = service.model_dump(mode="json")
-    assert wire["collections"] == [
+    assert wire["collectors"] == [
         {
             "name": "ci",
             "provider": "github-delivery",
@@ -68,19 +68,19 @@ def test_collection_roundtrip() -> None:
             "tokenEnv": "SCRYR_GH_TOKEN",
         }
     ]
-    assert Manifest.model_validate(wire).collections == [entry]
-    assert "collections" not in Manifest().model_dump()
+    assert Manifest.model_validate(wire).collectors == [entry]
+    assert "collectors" not in Manifest().model_dump()
     with pytest.raises(ValidationError, match="unique"):
-        Manifest(manifest_id="ci", delivery=delivery(), collections=[entry, entry])
+        Manifest(manifest_id="ci", delivery=delivery(), collectors=[entry, entry])
     with pytest.raises(ValidationError, match="delivery configuration"):
-        Manifest(manifest_id="ci", collections=[entry])
+        Manifest(manifest_id="ci", collectors=[entry])
 
 
 def test_invalid_collection_settings() -> None:
     """Reject unaddressable names, invalid intervals and invalid environment references."""
     for settings in ({"everySeconds": 0}, {"tokenEnv": "${TOKEN}"}, {"name": "--watch"}):
         with pytest.raises(ValidationError):
-            Collection.model_validate({"name": "ci", **settings})
+            Collector.model_validate({"name": "ci", **settings})
 
 
 def test_delivery_requires_stable_identity() -> None:
