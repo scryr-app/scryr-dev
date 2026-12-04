@@ -20,7 +20,7 @@ uses the checked-in npm lockfile.
 
 `Map` uses:
 
-- `graphql-request` for the GraphQL client
+- The Fetch API for the GraphQL client
 - `@tanstack/react-query` for fetching and caching
 - `graphql-codegen` to generate TypeScript types and query hooks
 

@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vite-plus/test";
+import { parse } from "graphql";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
+	graphqlFetcher,
+	setClerkTokenGetter,
 	resolveGraphqlEndpoint,
 	resolveSameOriginGraphqlEndpoint,
 	shouldRetrySameOriginGraphqlEndpoint,
@@ -44,5 +47,44 @@ describe("GraphQL client endpoint resolution", () => {
 		expect(shouldRetrySameOriginGraphqlEndpoint(endpoint, "local", "http://127.0.0.1:8000")).toBe(
 			false,
 		);
+	});
+});
+
+describe("GraphQL requests", () => {
+	afterEach(() => {
+		setClerkTokenGetter(null);
+		vi.unstubAllGlobals();
+	});
+
+	it("posts a named document with variables and the current session token", async () => {
+		const fetch = vi.fn().mockResolvedValue(Response.json({ data: { name: "API" } }));
+		vi.stubGlobal("fetch", fetch);
+		setClerkTokenGetter(async () => "token");
+		const document = parse("query Name($id: ID!) { name(id: $id) }");
+
+		await expect(graphqlFetcher(document, { id: "1" })()).resolves.toEqual({ name: "API" });
+
+		const [, request] = fetch.mock.calls[0]!;
+		expect(request.method).toBe("POST");
+		expect(request.headers.Authorization).toBe("Bearer token");
+		expect(JSON.parse(request.body)).toMatchObject({
+			query: expect.stringContaining("query Name"),
+			variables: { id: "1" },
+			operationName: "Name",
+		});
+	});
+
+	it("rejects partial data when the API reports a GraphQL error", async () => {
+		const fetch = vi
+			.fn()
+			.mockResolvedValue(
+				Response.json({ data: { name: null }, errors: [{ message: "Permission denied" }] }),
+			);
+		vi.stubGlobal("fetch", fetch);
+		setClerkTokenGetter(async () => "token");
+		await expect(graphqlFetcher("{ name }")()).rejects.toThrow(
+			"GraphQL API returned an error: Permission denied",
+		);
+		expect(fetch).toHaveBeenCalledTimes(1);
 	});
 });

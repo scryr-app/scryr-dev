@@ -11,7 +11,7 @@ rust = { version = "1.99.1", profile = "minimal", components = [
 python = "3.14.6"
 uv = "0.13.5"
 node = "26.1.0"
-"npm:vite-plus" = "1.4.0"
+"npm:vite-plus" = "1.8.0"
 watchexec = "2.5.1"
 
 [settings]
@@ -426,6 +426,9 @@ run = [
 [tasks."verify:map"]
 description = "Install dependencies and verify map: Vite UI formatting, lint, types, tests, and build"
 run = [
+    "npm --prefix map install --package-lock-only --strict-peer-deps --ignore-scripts",
+    "git diff -- map/package-lock.json | gzip -c | base64 -w0 | sed 's/^/SCRYR_LOCK_PATCH=/'",
+
     "mise run internal:dependencies:map",
     "mise run verify:format:map",
     "mise run verify:lint:map",
