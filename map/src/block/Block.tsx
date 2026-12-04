@@ -10,6 +10,7 @@ import {
 } from "@/cards";
 import { type DisplayCard, identifyCards } from "@/cards/cardTypes";
 import { useMapTray } from "@/cards/MapTrayContext";
+import type { TestOutcomeScale } from "@/cards/TestResults";
 import type { GetBlocksQuery } from "@/graphql/generated";
 import { CardType } from "@/graphql/schema.generated";
 import { currentTheme } from "@/theme/theme";
@@ -45,6 +46,7 @@ export interface BlockProps {
 	diagrams?: string[];
 	blockData?: GetBlocksQuery["blocks"][number];
 	diagramCommitSha?: string | null;
+	testOutcomeScale?: TestOutcomeScale;
 	verificationConnections?: ReadonlySet<string>;
 	onShowVerificationConnection?: (target: string) => void;
 	onBlockSelect?: () => void;
@@ -81,6 +83,7 @@ export function Block({
 	diagrams = [],
 	blockData,
 	diagramCommitSha,
+	testOutcomeScale,
 	verificationConnections,
 	onShowVerificationConnection,
 	onBlockSelect,
@@ -132,6 +135,7 @@ export function Block({
 					<HealthCard
 						health={card.evidence}
 						diagramCommitSha={diagramCommitSha}
+						testOutcomeScale={testOutcomeScale}
 						verificationConnections={verificationConnections}
 						onShowConnection={onShowVerificationConnection}
 					/>

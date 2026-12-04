@@ -216,8 +216,10 @@ cards. For the Python declarations, see the [Manifest SDK](../manifest/scryr/REA
 - **Info** shows the description, technology logos, named documentation and website links, and related diagrams.
 - **Health** shows evidence for the diagram's exact Git revision. One card per
   block charts the outcomes of its JUnit reports using their collector labels.
-  Scroll the docked card to see more reports. Each block represents one test
-  case for small reports, with a shared scale shown for larger reports.
+  Scroll the docked card to see more reports. Every outcome bar in the diagram
+  uses the same break interval of 10, 100, 1,000, or 10,000 tests. The largest
+  current report sets the interval and each card shows it in the legend. Hover
+  over a segment to see the running test count through that segment.
   Enlarge the card to see slow tests, individual cases, run links, failing
   connections, lint and type checks, and k6 results.
 - **Vulnerabilities** shows Trivy findings for the selected revision, including

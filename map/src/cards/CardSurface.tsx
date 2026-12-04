@@ -79,6 +79,7 @@ export function CardSurface({
 		"--card-muted": content.muted,
 		"--card-link": content.link,
 		"--card-inset": content.inset,
+		"--card-background": color,
 		backgroundColor: color,
 		width: layout.pixelWidth,
 		height: layout.pixelHeight,
