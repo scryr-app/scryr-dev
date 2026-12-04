@@ -15,8 +15,8 @@ from scryr import Info, Link, Manifest
 api = Manifest(
     name="Public API",
     info=Info(
-        docs=["https://docs.acme.test/api"],
-        links=[
+        docs=[Link(site_name="API guide", http_url="https://docs.acme.test/api")],
+        website=[
             Link(site_name="Source", http_url="https://github.com/acme/api"),
             Link(site_name="Runbook", http_url="https://ops.acme.test/api"),
         ],

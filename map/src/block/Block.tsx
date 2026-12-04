@@ -40,8 +40,8 @@ export interface BlockProps {
 	deployments?: string[];
 	owners?: string;
 	metricTools?: string[];
-	docs?: string[];
-	links?: BlockLink[];
+	docs?: BlockLink[];
+	website?: BlockLink[];
 	diagrams?: string[];
 	blockData?: GetBlocksQuery["blocks"][number];
 	diagramCommitSha?: string | null;
@@ -77,7 +77,7 @@ export function Block({
 	owners,
 	metricTools = [],
 	docs = [],
-	links = [],
+	website = [],
 	diagrams = [],
 	blockData,
 	diagramCommitSha,
@@ -118,7 +118,7 @@ export function Block({
 			owners={owners}
 			metricTools={metricTools}
 			docs={docs}
-			links={links}
+			website={website}
 			diagrams={diagrams}
 		/>
 	);

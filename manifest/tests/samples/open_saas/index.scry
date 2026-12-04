@@ -99,7 +99,7 @@ postgres_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[Link(site_name="Open SaaS Docs", http_url=_DOCS)],
+        website=[Link(site_name="Open SaaS Docs", http_url=_DOCS)],
     ),
 )
 server_block = Manifest(
@@ -183,7 +183,7 @@ server_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[
+        website=[
             Link(site_name="Wasp Docs", http_url=Url("https://wasp.sh/docs")),
             Link(site_name="Open SaaS Docs", http_url=_DOCS),
         ],
@@ -264,7 +264,7 @@ client_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[Link(site_name="Open SaaS Live Demo", http_url=Url("https://opensaas.sh"))],
+        website=[Link(site_name="Open SaaS Live Demo", http_url=Url("https://opensaas.sh"))],
     ),
 )
 blog_block = Manifest(
@@ -343,7 +343,7 @@ blog_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[Link(site_name="Open SaaS Docs", http_url=_DOCS)],
+        website=[Link(site_name="Open SaaS Docs", http_url=_DOCS)],
     ),
 )
 stripe_block = Manifest(
@@ -421,7 +421,7 @@ stripe_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[
+        website=[
             Link(site_name="Stripe Docs", http_url=Url("https://stripe.com/docs")),
             Link(
                 site_name="Payment Guide",
@@ -505,7 +505,7 @@ email_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[
+        website=[
             Link(
                 site_name="Email Guide",
                 http_url=Url("https://docs.opensaas.sh/guides/email-sending/"),
@@ -588,7 +588,7 @@ s3_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[
+        website=[
             Link(
                 site_name="File Upload Guide",
                 http_url=Url("https://docs.opensaas.sh/guides/file-uploading/"),
@@ -671,7 +671,7 @@ analytics_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[
+        website=[
             Link(
                 site_name="Analytics Guide",
                 http_url=Url("https://docs.opensaas.sh/guides/analytics/"),

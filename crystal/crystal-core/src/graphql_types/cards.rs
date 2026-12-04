@@ -59,17 +59,17 @@ pub struct HealthCard {
     pub verification: Option<VerificationResult>,
     /// Load-test evidence.
     pub performance: Option<PerformanceResult>,
-    /// Latest evidence for each configured check collection.
+    /// Latest evidence for each configured check collector.
     pub checks: Vec<HealthChecksObservation>,
-    /// Configured check collections without evidence for the diagram commit.
-    pub missing_collections: Vec<String>,
+    /// Configured check collectors without evidence for the diagram commit.
+    pub missing_collectors: Vec<String>,
 }
 
-/// CI observation for one named collection.
+/// CI observation for one named collector.
 #[derive(Deserialize, Serialize, SimpleObject)]
 #[serde(rename_all = "camelCase")]
 pub struct HealthChecksObservation {
-    /// Name of the collection.
+    /// Name of the collector.
     pub name: String,
     /// Code revision checked.
     pub commit_sha: String,
@@ -177,7 +177,7 @@ pub(crate) fn validate_card_declarations(
 ) -> Result<(), String> {
     explicit_cards(fields.get("cardTypes"))?;
     let requirements = secret_requirements(fields.get("secrets"))?;
-    if !requirements.is_empty() || has_health_collection(fields.get("collections")) {
+    if !requirements.is_empty() || has_health_collector(fields.get("collectors")) {
         crate::reports::validate_manifest_id(
             fields
                 .get("manifestId")
@@ -193,15 +193,13 @@ fn parse<T: DeserializeOwned>(value: &Value) -> Result<T, String> {
     T::deserialize(value).map_err(|_| "invalid card declaration".into())
 }
 
-fn has_health_collection(collections: Option<&Value>) -> bool {
-    collections
-        .and_then(Value::as_array)
-        .is_some_and(|entries| {
-            entries.iter().any(|entry| {
-                entry["provider"] == "health"
-                    || (entry["provider"] == "junit" && entry["reportPath"].is_string())
-            })
+fn has_health_collector(collectors: Option<&Value>) -> bool {
+    collectors.and_then(Value::as_array).is_some_and(|entries| {
+        entries.iter().any(|entry| {
+            entry["provider"] == "health"
+                || (entry["provider"] == "junit" && entry["reportPath"].is_string())
         })
+    })
 }
 
 /// Return the card types for a block, including cards inferred for older manifests.
@@ -217,7 +215,7 @@ pub(super) fn resolved_cards(value: &Value) -> Result<Vec<CardType>, String> {
         (
             has_section("verification")
                 || has_section("performance")
-                || has_health_collection(value.get("collections")),
+                || has_health_collector(value.get("collectors")),
             CardType::Health,
         ),
         (has_section("security"), CardType::Vulnerabilities),

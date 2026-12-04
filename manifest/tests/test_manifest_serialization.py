@@ -61,8 +61,8 @@ def test_manifest_to_dict_returns_plain_json_safe_types() -> None:
         name="JsonSafe",
         info=Info(
             version=CalendarVersion("2026.3"),
-            links=[Link(site_name="Docs", http_url=Url("https://example.com/docs"))],
-            docs=[Url("https://docs.example.com"), "README"],
+            website=[Link(site_name="Example", http_url=Url("https://example.com"))],
+            docs=[Link(site_name="Docs", http_url=Url("https://docs.example.com"))],
         ),
     )
 
@@ -70,9 +70,9 @@ def test_manifest_to_dict_returns_plain_json_safe_types() -> None:
 
     assert isinstance(data, dict)
     assert data["info"]["version"] == "2026.3"
-    assert data["info"]["links"][0]["site_name"] == "Docs"
-    assert data["info"]["links"][0]["http_url"] == "https://example.com/docs"
-    assert data["info"]["docs"] == ["https://docs.example.com", "README"]
+    assert data["info"]["website"] == [{"site_name": "Example", "http_url": "https://example.com"}]
+    assert data["info"]["docs"] == [{"site_name": "Docs", "http_url": "https://docs.example.com"}]
+    assert Manifest.model_validate(data).info == manifest.info
 
 
 def test_manifest_exposes_embedded_section_constructors() -> None:

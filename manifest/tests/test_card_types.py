@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from scryr import CardType, Collection, Diagram, Manifest, SecretRequirement
+from scryr import CardType, Collector, Diagram, Manifest, SecretRequirement
 
 
 def test_card_types_distinguish_omitted_empty_and_explicit_lists() -> None:
@@ -30,58 +30,58 @@ def test_card_types_distinguish_omitted_empty_and_explicit_lists() -> None:
 
 def test_health_and_secrets_configuration_round_trips() -> None:
     """The typed card selectors leave provider and requirement configuration available."""
-    health = Collection(name="verify", provider="health", report_path="reports/checks.json")
-    presence = Collection(name="required-secrets", provider="secret-presence")
+    health = Collector(name="verify", provider="health", report_path="reports/checks.json")
+    presence = Collector(name="required-secrets", provider="secret-presence")
     secret = SecretRequirement(name="SERVICE_KEY", environment="production")
     manifest = Manifest(
         manifest_id="api",
         card_types=[],
-        collections=[health, presence],
+        collectors=[health, presence],
         secrets=[secret],
     )
     payload = manifest.to_dict()
-    assert payload["collections"][0]["reportPath"] == "reports/checks.json"
-    assert "reportPath" not in payload["collections"][1]
+    assert payload["collectors"][0]["reportPath"] == "reports/checks.json"
+    assert "reportPath" not in payload["collectors"][1]
     assert payload["secrets"] == [{"name": "SERVICE_KEY", "environment": "production"}]
     decoded = Manifest.model_validate(payload)
     assert decoded.card_types == []
-    assert decoded.collections == [health, presence]
+    assert decoded.collectors == [health, presence]
     assert decoded.secrets == [secret]
 
 
 def test_health_collection_rejects_invalid_report_configuration() -> None:
     """Health reports must stay within the source directory and belong to a stable block."""
     with pytest.raises(ValidationError, match="requires report_path"):
-        Collection(name="verify", provider="health")
+        Collector(name="verify", provider="health")
     with pytest.raises(ValidationError, match="relative file path"):
-        Collection(name="verify", provider="health", report_path="../checks.json")
+        Collector(name="verify", provider="health", report_path="../checks.json")
     with pytest.raises(ValidationError, match="does not accept report_path"):
-        Collection(name="build", provider="github-delivery", report_path="checks.json")
-    health = Collection(name="verify", provider="health", report_path="checks.json")
+        Collector(name="build", provider="github-delivery", report_path="checks.json")
+    health = Collector(name="verify", provider="health", report_path="checks.json")
     with pytest.raises(ValidationError, match="stable manifest_id"):
-        Manifest(collections=[health])
+        Manifest(collectors=[health])
 
 
 def test_secret_requirements_are_names_only_and_environment_scoped() -> None:
     """A collector can only observe declared names, with one requirement per environment."""
     secret = SecretRequirement(name="SERVICE_KEY", environment="production")
-    presence = Collection(name="required-secrets", provider="secret-presence")
+    presence = Collector(name="required-secrets", provider="secret-presence")
     env_name = "SERVICE_KEY"
 
     with pytest.raises(ValidationError, match="requires secret declarations"):
-        Manifest(manifest_id="api", collections=[presence])
+        Manifest(manifest_id="api", collectors=[presence])
     with pytest.raises(ValidationError, match="stable manifest_id"):
         Manifest(secrets=[secret])
-    with pytest.raises(ValidationError, match="at most one secret-presence collection"):
+    with pytest.raises(ValidationError, match="at most one secret-presence collector"):
         Manifest(
             manifest_id="api",
             secrets=[secret],
-            collections=[presence, Collection(name="other-secrets", provider="secret-presence")],
+            collectors=[presence, Collector(name="other-secrets", provider="secret-presence")],
         )
     with pytest.raises(ValidationError, match="unique within an environment"):
         Manifest(manifest_id="api", secrets=[secret, secret])
     with pytest.raises(ValidationError, match="does not accept token_env"):
-        Collection(name="required-secrets", provider="secret-presence", token_env=env_name)
+        Collector(name="required-secrets", provider="secret-presence", token_env=env_name)
     with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
         SecretRequirement.model_validate(
             {"name": "SERVICE_KEY", "environment": "production", "value": "unexpected"}

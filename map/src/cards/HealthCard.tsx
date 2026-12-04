@@ -26,12 +26,12 @@ interface HealthCardProps {
 
 export function HealthCard({ health, diagramCommitSha, onShowConnection }: HealthCardProps) {
 	const interactive = useContext(CardContentInteractiveContext);
-	const { checks, missingCollections, verification, performance } = health;
+	const { checks, missingCollectors, verification, performance } = health;
 	const commit = diagramCommitSha?.toLowerCase() ?? "";
 	const hasDiagramCommit = isFullCommitSha(commit);
 	const currentChecks = checks.filter((report) => matchesDiagramCommit(report.commitSha, commit));
 	const missing = new Set([
-		...missingCollections,
+		...missingCollectors,
 		...checks
 			.filter((report) => !matchesDiagramCommit(report.commitSha, commit))
 			.map((report) => report.name),
@@ -54,14 +54,11 @@ export function HealthCard({ health, diagramCommitSha, onShowConnection }: Healt
 				<CardCloseButton />
 			</header>
 			<div className={styles.sections} inert={!interactive}>
-				{checks.length === 0 &&
-					missingCollections.length === 0 &&
-					!verification &&
-					!performance && (
-						<p className={styles.empty} role="status">
-							No health evidence collected yet.
-						</p>
-					)}
+				{checks.length === 0 && missingCollectors.length === 0 && !verification && !performance && (
+					<p className={styles.empty} role="status">
+						No health evidence collected yet.
+					</p>
+				)}
 				{currentChecks.map((report) => (
 					<section key={report.name} className={styles.panel} aria-label={report.name}>
 						<h3>{report.name}</h3>

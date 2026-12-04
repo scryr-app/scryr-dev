@@ -24,7 +24,7 @@ const blocks: Block[] = [
 		languages: [],
 		deployments: [],
 		metricTools: [],
-		links: [],
+		website: [],
 		rawJsonString: "{}",
 		deliveryAssessments: [],
 		cards: [],

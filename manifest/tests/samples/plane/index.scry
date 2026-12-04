@@ -98,7 +98,7 @@ postgres_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[Link(site_name="Plane Docs", http_url=_DOCS)],
+        website=[Link(site_name="Plane Docs", http_url=_DOCS)],
     ),
 )
 valkey_block = Manifest(
@@ -176,7 +176,7 @@ valkey_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[Link(site_name="Plane Docs", http_url=_DOCS)],
+        website=[Link(site_name="Plane Docs", http_url=_DOCS)],
     ),
 )
 rabbitmq_block = Manifest(
@@ -254,7 +254,7 @@ rabbitmq_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[Link(site_name="Plane Docs", http_url=_DOCS)],
+        website=[Link(site_name="Plane Docs", http_url=_DOCS)],
     ),
 )
 minio_block = Manifest(
@@ -332,7 +332,7 @@ minio_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[Link(site_name="MinIO Docs", http_url=Url("https://min.io/docs/"))],
+        website=[Link(site_name="MinIO Docs", http_url=Url("https://min.io/docs/"))],
     ),
 )
 api_block = Manifest(
@@ -416,7 +416,7 @@ api_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[
+        website=[
             Link(
                 site_name="API Reference",
                 http_url=Url("https://developers.plane.so/api-reference/introduction"),
@@ -505,7 +505,7 @@ worker_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[Link(site_name="Plane Docs", http_url=_DOCS)],
+        website=[Link(site_name="Plane Docs", http_url=_DOCS)],
     ),
 )
 beat_worker_block = Manifest(
@@ -584,7 +584,7 @@ beat_worker_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[Link(site_name="Plane Docs", http_url=_DOCS)],
+        website=[Link(site_name="Plane Docs", http_url=_DOCS)],
     ),
 )
 live_block = Manifest(
@@ -662,7 +662,7 @@ live_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[Link(site_name="Plane Docs", http_url=_DOCS)],
+        website=[Link(site_name="Plane Docs", http_url=_DOCS)],
     ),
 )
 web_block = Manifest(
@@ -741,7 +741,7 @@ web_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[
+        website=[
             Link(site_name="Plane", http_url=Url("https://app.plane.so")),
             Link(site_name="Source", http_url=_SOURCE),
         ],
@@ -823,7 +823,7 @@ admin_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[
+        website=[
             Link(
                 site_name="God Mode Docs",
                 http_url=Url("https://developers.plane.so/self-hosting/govern/instance-admin"),
@@ -907,7 +907,7 @@ space_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[Link(site_name="Plane Docs", http_url=_DOCS)],
+        website=[Link(site_name="Plane Docs", http_url=_DOCS)],
     ),
 )
 proxy_block = Manifest(
@@ -991,7 +991,7 @@ proxy_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        links=[Link(site_name="Plane Docs", http_url=_DOCS)],
+        website=[Link(site_name="Plane Docs", http_url=_DOCS)],
     ),
 )
 

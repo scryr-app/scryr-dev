@@ -381,21 +381,21 @@ commands remain supported. All reporters support `--dry-run` and `--json`.
 
 ### Test evidence on Health cards
 
-Each named JUnit collection can supply a Health card on the same block.
-Its `name` selects the collection in the CLI and identifies the stored report.
+Each named JUnit collector can supply a Health card on the same block.
+Its `name` selects the collector in the CLI and identifies the stored report.
 Its `label` appears inside the card and its `report_path` is relative to
 `index.scry`. For example:
 
 ```python
-from scryr import Collection, Manifest
+from scryr import Collector, Manifest
 
 storefront = Manifest(
     name="Storefront",
     manifest_id="commerce/storefront",
-    collections=[
-        Collection(name="store-unit", provider="junit", label="Unit Tests",
+    collectors=[
+        Collector(name="store-unit", provider="junit", label="Unit Tests",
                    report_path="reports/unit.xml"),
-        Collection(name="store-browser", provider="junit", label="Playwright",
+        Collector(name="store-browser", provider="junit", label="Playwright",
                    report_path="reports/browser.xml"),
     ],
 )
@@ -414,17 +414,17 @@ scryr collect store-browser --git-commit-sha "$GITHUB_SHA"
 For local runs, use the full SHA of the tested revision. In GitHub Actions
 the collector reads `GITHUB_SHA` and the workflow run URL automatically.
 The cards display outcomes and measured case durations for the diagram commit.
-Use `--dry-run` to preview a collection or set `every_seconds` to schedule it
+Use `--dry-run` to preview a collector's output or set `every_seconds` to schedule it
 with `scryr collect --watch`.
 
 Existing manifests can still declare one `JUnitVerification(report_path=...)`
-and reference it from one `Collection(name=..., provider="junit")`. That form
+and reference it from one `Collector(name=..., provider="junit")`. That form
 also supports a `connection` naming the outgoing dependency the suite verifies.
 
 ### Health check summaries
 
 Add a stable manifest ID and declare
-`Collection(name="api-health", provider="health", report_path="reports/health.json")`.
+`Collector(name="api-health", provider="health", report_path="reports/health.json")`.
 Have the CI job run its checks and write a JSON summary after they complete.
 Write the file even when a check fails. The file contains the observed status
 for each executed or skipped check:
@@ -442,14 +442,14 @@ for each executed or skipped check:
 Run `scryr collect api-health` in GitHub Actions, where `GITHUB_SHA` identifies
 the revision. If CI checks a different revision, or collection runs locally,
 pass the full tested commit with `--git-commit-sha`. The collector uses the
-file's modification time as the observation time. JUnit collections can still
+file's modification time as the observation time. JUnit collectors can still
 provide test totals and the connection to highlight when a test fails.
 
 ### Vulnerabilities
 
 To enable the Vulnerabilities card, give the block a stable `manifest_id`,
 declare `security=TrivySecurity(report_path="path/to/trivy.json")`, and add a
-named `Collection(name="security-scan", provider="trivy")`. Import
+named `Collector(name="security-scan", provider="trivy")`. Import
 `TrivySecurity` from `scryr` and use a report path relative to the manifest
 entrypoint. Generate a Trivy repository, filesystem, or container image
 vulnerability report in JSON format, then run `scryr collect security-scan`
@@ -464,8 +464,8 @@ digest reference or from registry metadata with one distinct digest.
 
 Declare each required environment variable by name and environment, for example
 `secrets=[SecretRequirement(name="DATABASE_URL", environment="staging")]`, and
-add `Collection(name="api-secrets", provider="secret-presence")` to the same
-manifest. Run this collection in the trusted job that receives those variables:
+add `Collector(name="api-secrets", provider="secret-presence")` to the same
+manifest. Run this collector in the trusted job that receives those variables:
 
 ```sh
 scryr collect api-secrets --environment staging
@@ -478,11 +478,11 @@ that observation. Use `--dry-run` to inspect the presence-only payload.
 
 ### Performance evidence (k6)
 
-Add a stable manifest ID and declare one named k6 collection on the block
+Add a stable manifest ID and declare one named k6 collector on the block
 that owns the customer workflow:
 
 ```python
-from scryr import Collection, K6Performance, Manifest
+from scryr import Collector, K6Performance, Manifest
 
 checkout = Manifest(
     name="Checkout API",
@@ -492,7 +492,7 @@ checkout = Manifest(
         scenario="Checkout",
         environment="staging",
     ),
-    collections=[Collection(name="checkout-performance", provider="k6")],
+    collectors=[Collector(name="checkout-performance", provider="k6")],
 )
 ```
 
@@ -564,17 +564,17 @@ the tested commit, and the summary file's modification time.
 
 Use `scryr collect` from the directory containing your trusted `index.scry`.
 The manifest's `delivery` selects the GitHub repository, workflow, artifacts,
-and environments. Its `collections` list names the local jobs that pull that data:
+and environments. Its `collectors` list names the local jobs that pull that data:
 
 ```python
-from scryr import Collection, Manifest
+from scryr import Collector, Manifest
 
 api = Manifest(
     name="Payments API",
     manifest_id="payments-api",
     delivery=payments_delivery,  # The GitHubDelivery defined in this file.
-    collections=[
-        Collection(name="github-delivery", every_seconds=900, token_env="SCRYR_GITHUB_TOKEN"),
+    collectors=[
+        Collector(name="github-delivery", every_seconds=900, token_env="SCRYR_GITHUB_TOKEN"),
     ],
 )
 ```
@@ -585,18 +585,18 @@ authentication. Only the variable name belongs in source. Scryr upload credentia
 and the endpoint are configured separately, as for `scryr push`.
 
 ```sh
-scryr collect github-delivery --dry-run  # Fetch and preview one collection
-scryr collect                            # Run all collections once
-scryr collect --watch                    # Run scheduled collections locally
+scryr collect github-delivery --dry-run  # Run one collector and preview its output
+scryr collect                            # Run all collectors once
+scryr collect --watch                    # Run scheduled collectors locally
 ```
 
-Watch runs each scheduled collection immediately, then waits its configured
+Watch runs each scheduled collector immediately, then waits its configured
 interval after each attempt. Restart the process after editing the manifest.
 Omit `every_seconds` for
 manual collection. Pass `--environment` whenever the selection includes a
-secret-presence collection. Serve or push the diagram to the same Scryr endpoint to view
+secret-presence collector. Serve or push the diagram to the same Scryr endpoint to view
 the collected evidence. Existing delivery manifests also work with one-shot
-collection using their stable manifest ID as the collection name.
+collector using their stable manifest ID as the collector name.
 
 Configure `Manifest.delivery` in `index.scry`, then collect its selected GitHub
 workflows, release assets, and deployment environments:
@@ -609,7 +609,7 @@ scryr collect github-delivery --task verify
 The collector uses the open-source `gh` executable and its existing authentication.
 GitHub remains the hosted data source. Repository, Actions, and deployment read
 access are required for the configured sources. Credentials are never stored in
-the manifest or uploaded report. Collection actions are typed definitions in
+the manifest or uploaded report. The collection actions are typed definitions in
 `GitHubDelivery.tasks`; Forge installs the tools. Opening the card or editing the
 manifest does not execute the collector.
 
@@ -640,7 +640,7 @@ checks their SHA-256 digest, and runs `gh attestation verify` with the configure
 repository and build signer workflow. It requires a GitHub CLI version supporting
 `--signer-workflow`. Failed or unavailable verification remains unknown; it never
 becomes verified from a successful build. Reusable signer workflows that differ
-from the configured build workflow are not currently supported. Collection is
+from the configured build workflow are not currently supported. Evidence collection is
 bounded to 45 seconds per CLI invocation.
 
 For explicit source-to-deployment links, create the GitHub deployment with

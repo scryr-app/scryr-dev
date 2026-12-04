@@ -213,7 +213,7 @@ and focus picker use the same six card types. Existing manifests infer their car
 from configured evidence sources. An explicit empty list creates a block with no
 cards. For the Python declarations, see the [Manifest SDK](../manifest/scryr/README.md).
 
-- **Info** shows the description, technology logos, links, and related diagrams.
+- **Info** shows the description, technology logos, named documentation and website links, and related diagrams.
 - **Health** shows evidence for the diagram's exact Git revision. Each configured
   JUnit suite can have its own Health card. Its manifest label appears below
   the title and in the focus picker. The outcome bar summarizes all tests,
@@ -236,4 +236,4 @@ cards. For the Python declarations, see the [Manifest SDK](../manifest/scryr/REA
 Artifacts and Deployments share the GitHub delivery snapshot. Evidence-source
 errors and missing permissions appear in the relevant card. A configured card
 without observations shows its empty state. Opening a card reads stored evidence.
-Collection runs through the CLI or CI.
+Run collectors through the CLI or in CI.

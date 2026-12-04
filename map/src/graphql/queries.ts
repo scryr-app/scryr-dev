@@ -2,6 +2,8 @@
  * GraphQL queries and TypeScript types for the Scryr application
  */
 
+import type { Link } from "./schema.generated";
+
 // TypeScript types matching the GraphQL schema
 export interface ScryrComponent {
 	name?: string;
@@ -14,7 +16,8 @@ export interface ScryrComponent {
 	metricTools: string[];
 	sourceCodeUrl?: string;
 	connections: string[];
-	docs: string[];
+	docs: Link[];
+	website: Link[];
 	rawJsonString: string;
 }
 
@@ -40,7 +43,14 @@ export const GET_MERN_COMPONENT_QUERY = `
       metricTools
       sourceCodeUrl
       connections
-      docs
+      docs {
+        siteName
+        httpUrl
+      }
+      website {
+        siteName
+        httpUrl
+      }
       rawJsonString
     }
   }

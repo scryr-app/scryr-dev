@@ -228,7 +228,7 @@ function MapBlocks({
 						owners={block.owners || undefined}
 						metricTools={block.metricTools}
 						docs={block.docs}
-						links={block.links}
+						website={block.website}
 						diagrams={blockDiagrams}
 						blockData={block}
 						diagramCommitSha={diagramCommitSha}

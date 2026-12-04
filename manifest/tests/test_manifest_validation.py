@@ -39,7 +39,7 @@ def test_manifest_default_list_fields_are_isolated_per_instance() -> None:
 
     first.connections.append(Manifest(name="OtherService"))
     first.tags.append("tagged")
-    first.info.docs.append("https://docs.example.com")
+    first.info.docs.append(Link(site_name="Docs", http_url="https://docs.example.com"))
     first.forges.append("node")
 
     assert second.connections == []
@@ -48,15 +48,17 @@ def test_manifest_default_list_fields_are_isolated_per_instance() -> None:
     assert second.forges == []
 
 
-def test_manifest_docs_field_accepts_url_and_plain_text_values() -> None:
-    """Docs field accepts both URL-like values and plain strings."""
-    manifest = Manifest(
-        name="DocsTypes",
-        info=Info(docs=["https://api.example.com", "Architecture RFC"]),
-    )
+def test_manifest_accepts_typed_documentation_and_website_links() -> None:
+    """The Manifest constructor can set both link lists on Info."""
+    docs = [Link(site_name="Architecture RFC", http_url="https://docs.example.com/rfc")]
+    website = [Link(site_name="Public API", http_url="https://api.example.com")]
+    manifest = Manifest(name="DocsTypes", docs=docs, website=website)
 
-    data = manifest.to_dict()
-    assert data["info"]["docs"] == ["https://api.example.com", "Architecture RFC"]
+    assert manifest.info.docs == docs
+    assert manifest.info.website == website
+
+    with pytest.raises(ValidationError, match=r"docs\.0"):
+        Info.model_validate({"docs": ["https://docs.example.com/rfc"]})
 
 
 @pytest.mark.parametrize("field", ["min_replicas", "max_replicas", "minReplicas", "maxReplicas"])

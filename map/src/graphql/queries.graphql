@@ -31,7 +31,7 @@ query GetBlocks($scryIdentifier: String, $sample: String) {
 			}
 			... on HealthCard {
 				type
-				missingCollections
+				missingCollectors
 				verification {
 					name
 					connection
@@ -297,12 +297,15 @@ query GetBlocks($scryIdentifier: String, $sample: String) {
 		deployments
 		sourceCodeUrl
 		connections
-		docs
+		docs {
+			siteName
+			httpUrl
+		}
 		owners
 		tags
 		metricTools
 		cicdTool
-		links {
+		website {
 			siteName
 			httpUrl
 		}

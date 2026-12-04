@@ -88,7 +88,7 @@ dokku_core_block = Manifest(
         deployments=[DeploymentTarget.bare_metal],
         owners="Platform",
         metric_tools=[MetricTool.prometheus, MetricTool.grafana, MetricTool.loki],
-        links=[
+        website=[
             Link(site_name="Dokku Docs", http_url=_DOCS),
             Link(site_name="Source", http_url=_SOURCE),
         ],
@@ -151,7 +151,7 @@ ssh_gateway_block = Manifest(
         deployments=[DeploymentTarget.bare_metal],
         owners="Platform",
         metric_tools=[MetricTool.prometheus, MetricTool.grafana, MetricTool.loki],
-        links=[
+        website=[
             Link(
                 site_name="User Mgmt Docs",
                 http_url=Url("https://dokku.com/docs/deployment/user-management/"),
@@ -217,7 +217,7 @@ git_server_block = Manifest(
         deployments=[DeploymentTarget.bare_metal],
         owners="Platform",
         metric_tools=[MetricTool.prometheus, MetricTool.grafana, MetricTool.loki],
-        links=[
+        website=[
             Link(
                 site_name="Git Deploy Docs",
                 http_url=Url("https://dokku.com/docs/deployment/methods/git/"),
@@ -283,7 +283,7 @@ app_builder_block = Manifest(
         deployments=[DeploymentTarget.bare_metal],
         owners="Platform",
         metric_tools=[MetricTool.prometheus, MetricTool.grafana, MetricTool.loki],
-        links=[
+        website=[
             Link(
                 site_name="Builders Docs",
                 http_url=Url("https://dokku.com/docs/deployment/builders/builder-management/"),
@@ -350,7 +350,7 @@ docker_scheduler_block = Manifest(
         deployments=[DeploymentTarget.bare_metal],
         owners="Platform",
         metric_tools=[MetricTool.prometheus, MetricTool.grafana, MetricTool.loki],
-        links=[
+        website=[
             Link(
                 site_name="Scheduler Docs",
                 http_url=Url("https://dokku.com/docs/deployment/schedulers/docker-local/"),
@@ -416,7 +416,7 @@ cron_scheduler_block = Manifest(
         deployments=[DeploymentTarget.bare_metal],
         owners="Platform",
         metric_tools=[MetricTool.prometheus, MetricTool.grafana, MetricTool.loki],
-        links=[
+        website=[
             Link(
                 site_name="Cron Docs",
                 http_url=Url("https://dokku.com/docs/processes/scheduled-cron-tasks/"),
@@ -482,7 +482,7 @@ nginx_proxy_block = Manifest(
         deployments=[DeploymentTarget.bare_metal],
         owners="Platform",
         metric_tools=[MetricTool.prometheus, MetricTool.grafana, MetricTool.loki],
-        links=[
+        website=[
             Link(
                 site_name="Proxy Docs",
                 http_url=Url("https://dokku.com/docs/networking/proxies/nginx/"),
@@ -548,7 +548,7 @@ certs_plugin_block = Manifest(
         deployments=[DeploymentTarget.bare_metal],
         owners="Platform",
         metric_tools=[MetricTool.prometheus, MetricTool.grafana, MetricTool.loki],
-        links=[
+        website=[
             Link(site_name="SSL Docs", http_url=Url("https://dokku.com/docs/configuration/ssl/"))
         ],
     ),
@@ -611,7 +611,7 @@ plugin_system_block = Manifest(
         deployments=[DeploymentTarget.bare_metal],
         owners="Platform",
         metric_tools=[MetricTool.prometheus, MetricTool.grafana, MetricTool.loki],
-        links=[
+        website=[
             Link(
                 site_name="Plugin Docs",
                 http_url=Url("https://dokku.com/docs/advanced-usage/plugin-management/"),

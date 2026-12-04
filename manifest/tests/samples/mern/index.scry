@@ -135,7 +135,7 @@ react_block = Manifest(
             MetricTool.grafana,
             MetricTool.prometheus,
         ],
-        links=[
+        website=[
             Link(site_name="Storefront", http_url=Url("https://www.example.com")),
             Link(site_name="Component Library", http_url=Url("https://ui.example.com")),
             Link(
@@ -143,9 +143,9 @@ react_block = Manifest(
             ),
         ],
         docs=[
-            Url("https://react.dev/"),
-            Url("https://nextjs.org/docs"),
-            Url("https://docs.example.com/mern/frontend"),
+            Link(site_name="React", http_url="https://react.dev/"),
+            Link(site_name="Next.js", http_url="https://nextjs.org/docs"),
+            Link(site_name="Frontend guide", http_url="https://docs.example.com/mern/frontend"),
         ],
     ),
 )
@@ -226,7 +226,7 @@ redis_pubsub_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        links=[
+        website=[
             Link(
                 site_name="Redis Pub/Sub Documentation",
                 http_url=Url("https://redis.io/docs/manual/pubsub/"),
@@ -234,7 +234,10 @@ redis_pubsub_block = Manifest(
             Link(site_name="Event Dashboard", http_url=Url("https://metrics.example.com/redis")),
             Link(site_name="Channel Catalog", http_url=Url("https://docs.example.com/mern/events")),
         ],
-        docs=["https://redis.io/docs/latest/", "https://redis.io/docs/latest/apis/"],
+        docs=[
+            Link(site_name="Redis", http_url="https://redis.io/docs/latest/"),
+            Link(site_name="Redis APIs", http_url="https://redis.io/docs/latest/apis/"),
+        ],
     ),
 )
 express_block = Manifest(
@@ -322,11 +325,11 @@ express_block = Manifest(
             MetricTool.grafana,
         ],
         docs=[
-            Url("https://expressjs.com/"),
-            Url("https://docs.example.com/mern/api"),
-            Url("https://docs.example.com/runbooks/api-rollout"),
+            Link(site_name="Express", http_url="https://expressjs.com/"),
+            Link(site_name="API guide", http_url="https://docs.example.com/mern/api"),
+            Link(site_name="API rollout", http_url="https://docs.example.com/runbooks/api-rollout"),
         ],
-        links=[
+        website=[
             Link(site_name="API Explorer", http_url=Url("https://api.example.com/docs")),
             Link(site_name="API Dashboard", http_url=Url("https://metrics.example.com/api")),
             Link(site_name="Request Traces", http_url=Url("https://traces.example.com/api")),
@@ -414,11 +417,14 @@ mongo_block = Manifest(
         ],
         deployments=[DeploymentTarget.ec2, DeploymentTarget.terraform],
         docs=[
-            Url("https://www.mongodb.com/docs/"),
-            Url("https://docs.example.com/mern/data-model"),
-            Url("https://docs.example.com/runbooks/mongodb-restore"),
+            Link(site_name="MongoDB", http_url="https://www.mongodb.com/docs/"),
+            Link(site_name="Data model", http_url="https://docs.example.com/mern/data-model"),
+            Link(
+                site_name="MongoDB restore",
+                http_url="https://docs.example.com/runbooks/mongodb-restore",
+            ),
         ],
-        links=[
+        website=[
             Link(
                 site_name="Database Dashboard", http_url=Url("https://metrics.example.com/mongodb")
             ),
@@ -505,7 +511,7 @@ angularjs_admin_block = Manifest(
             MetricTool.grafana,
             MetricTool.prometheus,
         ],
-        links=[
+        website=[
             Link(site_name="Admin Portal", http_url=Url("https://admin.example.com")),
             Link(site_name="Support Playbook", http_url=Url("https://docs.example.com/support")),
             Link(
@@ -513,7 +519,10 @@ angularjs_admin_block = Manifest(
                 http_url=Url("https://docs.example.com/mern/admin-migration"),
             ),
         ],
-        docs=[Url("https://docs.angularjs.org/"), Url("https://docs.example.com/mern/admin")],
+        docs=[
+            Link(site_name="AngularJS", http_url="https://docs.angularjs.org/"),
+            Link(site_name="Admin guide", http_url="https://docs.example.com/mern/admin"),
+        ],
     ),
 )
 

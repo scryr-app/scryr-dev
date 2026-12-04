@@ -110,7 +110,7 @@ class SecretRequirement(_Section):
     environment: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
-class Collection(_Section):
+class Collector(_Section):
     """Configure a named local collector and its optional watch interval."""
 
     name: str = Field(min_length=1, max_length=256, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$")
@@ -136,7 +136,7 @@ class Collection(_Section):
         max_length=256,
         pattern=r"\S",
         exclude_if=lambda value: value is None,
-        description="Suite label displayed on the Health card for this JUnit collection",
+        description="Suite label displayed on the Health card for this JUnit collector",
     )
 
     @field_validator("report_path")
@@ -145,18 +145,18 @@ class Collection(_Section):
         return None if value is None else validate_report_path(value)
 
     @model_validator(mode="after")
-    def _validate_provider_settings(self) -> Collection:
+    def _validate_provider_settings(self) -> Collector:
         if self.provider != "github-delivery" and self.token_env is not None:
-            msg = f"{self.provider} collection does not accept token_env"
+            msg = f"{self.provider} collector does not accept token_env"
             raise ValueError(msg)
         if self.provider == "health" and self.report_path is None:
-            msg = "health collection requires report_path"
+            msg = "health collector requires report_path"
             raise ValueError(msg)
         if self.provider not in {"health", "junit"} and self.report_path is not None:
-            msg = f"{self.provider} collection does not accept report_path"
+            msg = f"{self.provider} collector does not accept report_path"
             raise ValueError(msg)
         if self.provider != "junit" and self.label is not None:
-            msg = f"{self.provider} collection does not accept label"
+            msg = f"{self.provider} collector does not accept label"
             raise ValueError(msg)
         return self
 
@@ -199,8 +199,8 @@ class Info(_Section):
         validation_alias=AliasChoices("metric_tools", "metricTools"),
         description="Monitoring, tracing, and log aggregation tools",
     )
-    docs: list[Url | str] = Field(default_factory=list, description="Documentation URLs")
-    links: list[Link] = Field(default_factory=list, description="External links")
+    docs: list[Link] = Field(default_factory=list, description="Documentation links")
+    website: list[Link] = Field(default_factory=list, description="Website links")
 
     @field_validator("description", mode="before")
     @classmethod
@@ -521,7 +521,7 @@ class Manifest(BaseModel):
     secrets: list[SecretRequirement] = Field(
         default_factory=list, exclude_if=lambda value: not value
     )
-    collections: list[Collection] = Field(default_factory=list, exclude_if=lambda value: not value)
+    collectors: list[Collector] = Field(default_factory=list, exclude_if=lambda value: not value)
     other_diagram: OtherDiagram | None = Field(
         default=None,
         serialization_alias="otherDiagram",
@@ -546,7 +546,7 @@ class Manifest(BaseModel):
         performance: K6Performance | None = None,
         security: TrivySecurity | None = None,
         secrets: list[SecretRequirement] | None = None,
-        collections: list[Collection] | None = None,
+        collectors: list[Collector] | None = None,
         other_diagram: OtherDiagram | None = None,
         description: Markdown | str | None = None,
         version: Version | str | None = None,
@@ -555,8 +555,8 @@ class Manifest(BaseModel):
         deployments: list[DeploymentTarget] | None = None,
         owners: str | None = None,
         metric_tools: list[MetricTool] | None = None,
-        docs: list[Url | str] | None = None,
-        links: list[Link] | None = None,
+        docs: list[Link] | None = None,
+        website: list[Link] | None = None,
         **extra: Never,
     ) -> None:
         """Create a manifest, accepting common section fields as init-only sugar."""
@@ -578,7 +578,7 @@ class Manifest(BaseModel):
             "performance": performance,
             "security": security,
             "secrets": secrets,
-            "collections": collections,
+            "collectors": collectors,
             "other_diagram": other_diagram,
         }
         data.update(
@@ -598,7 +598,7 @@ class Manifest(BaseModel):
             "owners": owners,
             "metric_tools": metric_tools,
             "docs": docs,
-            "links": links,
+            "website": website,
         }
         info_updates = {
             field_name: value for field_name, value in info_updates.items() if value is not None
@@ -621,9 +621,9 @@ class Manifest(BaseModel):
     @model_validator(mode="after")
     def _validate_health_and_secrets(self) -> Manifest:
         if self.manifest_id is None and (
-            self.secrets or any(entry.provider == "health" for entry in self.collections)
+            self.secrets or any(entry.provider == "health" for entry in self.collectors)
         ):
-            msg = "Health collections and secret requirements require a stable manifest_id"
+            msg = "Health collectors and secret requirements require a stable manifest_id"
             raise ValueError(msg)
         if len({(entry.name, entry.environment) for entry in self.secrets}) != len(self.secrets):
             msg = "Secret names must be unique within an environment"
@@ -635,44 +635,44 @@ class Manifest(BaseModel):
         ):
             msg = f"An environment can declare at most {max_secrets_per_environment} secret names"
             raise ValueError(msg)
-        secret_collections = sum(entry.provider == "secret-presence" for entry in self.collections)
-        if secret_collections > 1:
-            msg = "A manifest can declare at most one secret-presence collection"
+        secret_collectors = sum(entry.provider == "secret-presence" for entry in self.collectors)
+        if secret_collectors > 1:
+            msg = "A manifest can declare at most one secret-presence collector"
             raise ValueError(msg)
-        if secret_collections and not self.secrets:
-            msg = "secret-presence collection requires secret declarations"
+        if secret_collectors and not self.secrets:
+            msg = "secret-presence collector requires secret declarations"
             raise ValueError(msg)
         return self
 
     @model_validator(mode="after")
     def _validate_integrations(self) -> Manifest:
         if self.delivery is None and any(
-            entry.provider == "github-delivery" for entry in self.collections
+            entry.provider == "github-delivery" for entry in self.collectors
         ):
-            msg = "GitHub delivery collection requires a delivery configuration"
+            msg = "GitHub delivery collector requires a delivery configuration"
             raise ValueError(msg)
-        if len({entry.name for entry in self.collections}) != len(self.collections):
-            msg = "Collection names must be unique within a manifest"
+        if len({entry.name for entry in self.collectors}) != len(self.collectors):
+            msg = "Collector names must be unique within a manifest"
             raise ValueError(msg)
         if self.delivery is not None and self.manifest_id is None:
             msg = "Delivery configuration requires a stable manifest_id"
             raise ValueError(msg)
-        trivy_collections = sum(entry.provider == "trivy" for entry in self.collections)
-        if self.security is None and trivy_collections:
-            msg = "Trivy collection requires a security configuration"
+        trivy_collectors = sum(entry.provider == "trivy" for entry in self.collectors)
+        if self.security is None and trivy_collectors:
+            msg = "Trivy collector requires a security configuration"
             raise ValueError(msg)
         if self.security is not None:
             if self.manifest_id is None:
                 msg = "Security configuration requires a stable manifest_id"
                 raise ValueError(msg)
-            if trivy_collections != 1:
-                msg = "Security configuration requires exactly one Trivy collection"
+            if trivy_collectors != 1:
+                msg = "Security configuration requires exactly one Trivy collector"
                 raise ValueError(msg)
         return self
 
     @model_validator(mode="after")
     def _validate_verification(self) -> Manifest:
-        suites = [entry for entry in self.collections if entry.provider == "junit"]
+        suites = [entry for entry in self.collectors if entry.provider == "junit"]
         if not suites and self.verification is None:
             return self
         if self.manifest_id is None:
@@ -680,14 +680,14 @@ class Manifest(BaseModel):
             raise ValueError(msg)
         if self.verification is None:
             if any(suite.report_path is None for suite in suites):
-                msg = "JUnit collection requires report_path or a verification configuration"
+                msg = "JUnit collector requires report_path or a verification configuration"
                 raise ValueError(msg)
             return self
         if len(suites) != 1:
-            msg = "Verification configuration requires exactly one JUnit collection"
+            msg = "Verification configuration requires exactly one JUnit collector"
             raise ValueError(msg)
         if suites[0].report_path is not None:
-            msg = "Declare the JUnit report path on the collection or verification, not both"
+            msg = "Declare the JUnit report path on the collector or verification, not both"
             raise ValueError(msg)
         dependency = self.verification.connection
         if dependency is not None and not any(
@@ -699,17 +699,17 @@ class Manifest(BaseModel):
 
     @model_validator(mode="after")
     def _validate_performance(self) -> Manifest:
-        k6_collections = sum(entry.provider == "k6" for entry in self.collections)
+        k6_collectors = sum(entry.provider == "k6" for entry in self.collectors)
         if self.performance is None:
-            if k6_collections:
-                msg = "k6 collection requires a performance configuration"
+            if k6_collectors:
+                msg = "k6 collector requires a performance configuration"
                 raise ValueError(msg)
             return self
         if self.manifest_id is None:
             msg = "Performance configuration requires a stable manifest_id"
             raise ValueError(msg)
-        if k6_collections != 1:
-            msg = "Performance configuration requires exactly one k6 collection"
+        if k6_collectors != 1:
+            msg = "Performance configuration requires exactly one k6 collector"
             raise ValueError(msg)
         return self
 
@@ -790,7 +790,7 @@ _MANIFEST_QUERY_FIELD_ALIASES: dict[str, str] = {
     "metric_tools": "info.metric_tools",
     "metricTools": "info.metric_tools",
     "docs": "info.docs",
-    "links": "info.links",
+    "website": "info.website",
     "otherDiagram": "other_diagram",
 }
 

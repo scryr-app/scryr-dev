@@ -38,11 +38,11 @@ pub struct SecurityFinding {
     pub severity: SecuritySeverity,
 }
 
-/// A declared security collection and its available evidence.
+/// A declared security collector and its available evidence.
 #[derive(Deserialize, Serialize, SimpleObject)]
 #[serde(rename_all = "camelCase")]
 pub struct SecurityResult {
-    /// Manifest collection name.
+    /// Manifest collector name.
     pub name: String,
     /// Current revision report when available, or the newest available report.
     pub result: Option<SecurityObservation>,
