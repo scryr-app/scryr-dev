@@ -14,6 +14,7 @@ import {
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { pythonEnumCompletionSource } from "@/pyodide/pythonEnumCompletions";
 import type { Theme } from "@/theme/theme";
+import { definitionNavigation } from "./definitionNavigation";
 import styles from "./PythonCodeEditor.module.css";
 import { createThemeExtensions } from "./pythonEditorTheme";
 
@@ -57,6 +58,7 @@ export const PythonCodeEditor = forwardRef<PythonCodeEditorHandle, PythonCodeEdi
 					EditorView.lineWrapping,
 					keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
 					python(),
+					definitionNavigation,
 					autocompletion({
 						activateOnTyping: true,
 						override: [pythonEnumCompletionSource],
