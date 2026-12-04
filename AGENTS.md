@@ -6,6 +6,8 @@ your session starts at the root.
 
 ## Scryr workflows
 
+- For writing or reviewing Python, including executable `.scry` manifests, read
+  [Scryr Python](.agents/skills/scryr-python/SKILL.md).
 - For GitHub issue references, roadmap updates, labels, or branch naming, read
   [Scryr GitHub issues](.agents/skills/scryr-github-issues/SKILL.md). Bare issue numbers
   refer to `scryr-app/scryr-dev`.
