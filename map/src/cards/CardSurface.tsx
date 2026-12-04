@@ -8,7 +8,12 @@ import { currentTheme } from "@/theme/theme";
 import { useCardFocus } from "./CardFocusContext";
 import { CARD_HTML_Z_RANGE, useCardForeground } from "./CardFocusScene";
 import { getCardSurfaceLayout } from "./cardSurfaceLayout";
-import { CardCloseContext, CardContentInteractiveContext, CardTitleContext } from "./CardTitle";
+import {
+	CardCloseContext,
+	CardContentFocusedContext,
+	CardContentInteractiveContext,
+	CardTitleContext,
+} from "./CardTitle";
 import styles from "./CardSurface.module.css";
 
 /** The only card-content renderer: ordinary React DOM with native CSS layout. */
@@ -19,6 +24,7 @@ export function CardSurface({
 	color,
 	titleInteractive,
 	hovered,
+	scrollWhenDocked,
 	children,
 }: {
 	width: number;
@@ -27,6 +33,7 @@ export function CardSurface({
 	color: string;
 	titleInteractive: boolean;
 	hovered: boolean;
+	scrollWhenDocked?: boolean;
 	children: ReactNode;
 }) {
 	// Html uses a separate DOM root; keep card data hooks on the app query cache.
@@ -35,6 +42,7 @@ export function CardSurface({
 	const visibleIds = expandedId ? [expandedId] : focusedIds;
 	const focused = visibleIds.includes(focusId);
 	const interactive = !isSelecting && (focused || (!focusedIds.length && hovered));
+	const canScroll = (focused && interactive) || (scrollWhenDocked && titleInteractive);
 	const size = useThree((state) => state.size);
 	const foreground = useCardForeground();
 	const group = useRef<Group>(null);
@@ -74,7 +82,7 @@ export function CardSurface({
 		backgroundColor: color,
 		width: layout.pixelWidth,
 		height: layout.pixelHeight,
-		pointerEvents: focused && interactive ? "auto" : "none",
+		pointerEvents: canScroll ? "auto" : "none",
 	} as CSSProperties;
 
 	useFrame(() => {
@@ -118,7 +126,7 @@ export function CardSurface({
 						aria-label={label}
 						aria-hidden={!interactive && !titleInteractive}
 						inert={!interactive && !titleInteractive}
-						tabIndex={focused && interactive ? 0 : -1}
+						tabIndex={canScroll ? 0 : -1}
 						onPointerDown={(event) => event.stopPropagation()}
 						onPointerUp={(event) => event.stopPropagation()}
 						onPointerMove={(event) => event.stopPropagation()}
@@ -138,7 +146,9 @@ export function CardSurface({
 						>
 							<CardContentInteractiveContext.Provider value={interactive}>
 								<CardCloseContext.Provider value={focused ? closeFocus : null}>
-									{children}
+									<CardContentFocusedContext.Provider value={focused}>
+										{children}
+									</CardContentFocusedContext.Provider>
 								</CardCloseContext.Provider>
 							</CardContentInteractiveContext.Provider>
 						</CardTitleContext.Provider>

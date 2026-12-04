@@ -69,12 +69,12 @@ environments. Each run checks the selected environment and records names,
 environment, availability, and observation time. Declare references as names
 in `index.scry` and supply values through the runner's secret configuration.
 
-### Separate Health cards for test suites
+### Multiple JUnit reports on a Health card
 
-Define one JUnit collector per report in `index.scry`. Each collector produces
-a card titled **Health**. Its `label` identifies the suite inside the card and
-defaults to the collector name. Use your project's test runner to write JUnit
-XML to each declared path, relative to `index.scry`.
+Define one JUnit collector per report in `index.scry`. The block's **Health**
+card charts the reports together. Each collector's `label` identifies its
+report in the chart and defaults to the collector name. Use your project's test
+runner to write JUnit XML to each declared path, relative to `index.scry`.
 
 ```python
 from scryr import Collector, Manifest
@@ -109,7 +109,8 @@ scryr collect store-unit --git-commit-sha "$revision"
 scryr collect store-browser --git-commit-sha "$revision"
 ```
 
-The cards show results for the diagram's commit. To adapt this example, change
+The card shows results for the diagram's commit. Enlarge it to inspect
+individual tests and durations. To adapt this example, change
 the manifest ID, collector names, labels, and report paths. Existing manifests
 with a single `verification=JUnitVerification(...)` and one JUnit collector
 continue to work. When adding a second suite, move the original report path
