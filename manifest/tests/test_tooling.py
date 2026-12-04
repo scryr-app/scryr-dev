@@ -77,6 +77,31 @@ def test_types_resolve_imported_scry_and_report_original_path(tmp_path, capsys) 
     assert run(entry, "--typecheck") == 0
 
 
+def test_types_respect_pydantic_constructor_coercion_and_strict_fields(tmp_path, capsys) -> None:
+    """Check SDK constructors with ty's built-in Pydantic v2 support."""
+    entry = tmp_path / "index.scry"
+    service = tmp_path / "service.scry"
+    entry.write_text("from service import collection, directive\n")
+    valid_source = (
+        "from scryr import Collection, ForgeEnvDirective\n"
+        '\ndirective = ForgeEnvDirective(redact="true")\n'
+        'collection = Collection(name="delivery", every_seconds=5)\n'
+    )
+    service.write_text(valid_source)
+    assert run(entry, "--typecheck") == 0
+    capsys.readouterr()
+
+    invalid_source = valid_source.replace("every_seconds=5", 'every_seconds="5"')
+    service.write_text(invalid_source)
+    assert run(entry, "--typecheck") == 1
+    diagnostics = capsys.readouterr().out
+    assert "invalid-argument-type" in diagnostics
+    assert "every_seconds" in diagnostics
+    assert str(service) in diagnostics
+    assert "scryr-types-" not in diagnostics
+    assert service.read_text() == invalid_source
+
+
 def test_lint_fixes_preserve_imported_public_manifest_objects(tmp_path) -> None:
     """Public imports are exports even when Python does not reference them."""
     entry = tmp_path / "index.scry"

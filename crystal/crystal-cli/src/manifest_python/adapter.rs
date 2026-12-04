@@ -145,7 +145,7 @@ pub(crate) fn run_manifest_tool(
     mode: &str,
     environment: &ManifestPythonEnvironment,
 ) -> Result<String, String> {
-    let mut args: Vec<OsString> = ["run", "--with", "ruff==0.16.6", "--with", "ty==0.0.78"]
+    let mut args: Vec<OsString> = ["run", "--with", "ruff==0.17.6", "--with", "ty==1.1.0"]
         .into_iter()
         .map(OsString::from)
         .collect();

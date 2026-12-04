@@ -58,8 +58,10 @@ warnings are suppressed because public imports can export Scryr objects. Hyphena
 declarations retain their original names. Type checking uses temporary Python
 mirrors to resolve `.scry` imports and maps diagnostics back to original paths.
 
-Ruff 0.16.6 and ty 0.0.78 are pinned in the managed runtime, matching this repository's
-lockfile. Tool provisioning can download dependencies on first use.
+The managed runtime pins uv 0.13.12, Ruff 0.17.6, and ty 1.1.0, including ty's built-in
+Pydantic v2 support. The SDK workspace uses `uv check` for Python files. The CLI passes
+its exact set of normalized source mirrors to ty so that checks follow the manifest's
+local imports. Tool provisioning can download dependencies on first use.
 
 ## Serve locally
 
