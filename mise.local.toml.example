@@ -11,6 +11,9 @@ CORS_ALLOWED_ORIGINS = "http://127.0.0.1:3000,https://your-project.vercel.app"
 VERCEL_TOKEN = ""
 VERCEL_ORG_ID = ""
 VERCEL_PROJECT_ID = ""
+# Cloudflare Workers build logs (user-owned token with Workers CI Read).
+CLOUDFLARE_ACCOUNT_ID = ""
+CLOUDFLARE_API_TOKEN = ""
 # Release and distribution (only needed by maintainers):
 # Set RELEASE_TAG=vX.Y.Z in your shell for each release or deployment.
 GH_REPO = "scryr-app/scryr-dev"

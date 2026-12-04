@@ -11,7 +11,7 @@ rust = { version = "1.99.1", profile = "minimal", components = [
 python = "3.14.6"
 uv = "0.13.5"
 node = "26.1.0"
-"npm:vite-plus" = "1.4.0"
+"npm:vite-plus" = "1.8.0"
 watchexec = "2.5.1"
 
 [settings]
@@ -115,6 +115,24 @@ depends = ["contribute:cloud:server", "contribute:cloud:map"]
 [tasks."contribute:docs"]
 description = "Run the Astro documentation development server"
 run = "npm --prefix docs run dev"
+
+[tasks."cloudflare:whoami"]
+description = "Check the active Cloudflare identity"
+tools = { "npm:wrangler" = "4.92.0" }
+run = "wrangler whoami"
+
+[tasks."cloudflare:build:logs"]
+description = "Read a Cloudflare Workers build log by build UUID"
+usage = 'arg "<build_uuid>"'
+run = '''
+#!/usr/bin/env bash
+set -eu
+: "${CLOUDFLARE_ACCOUNT_ID:?Set CLOUDFLARE_ACCOUNT_ID in mise.local.toml or the environment}"
+: "${CLOUDFLARE_API_TOKEN:?Set a user-owned token with Workers CI Read in mise.local.toml or the environment}"
+printf 'Authorization: Bearer %s\n' "$CLOUDFLARE_API_TOKEN" |
+  curl --silent --show-error --fail-with-body --globoff --header @- \
+    "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/builds/builds/${usage_build_uuid:?}/logs"
+'''
 
 [tasks."pre-commit"]
 description = "Apply formatting and lint fixes, then run all verification checks"

@@ -1,7 +1,5 @@
-/**
- * GraphQL client using graphql-request for React Query integration
- */
-import { ClientError, GraphQLClient, type RequestDocument } from "graphql-request";
+import type { TypedDocumentString } from "./generated";
+import { getOperationAST, parse, print, type DocumentNode } from "graphql";
 import { isLocalAuthMode, isScryrLocalAuthMode, runtimeConfig, scryrAuthMode } from "@/auth/env";
 
 // VITE_GRAPHQL_ENDPOINT is baked in at build time.
@@ -17,16 +15,6 @@ let clerkTokenGetter: ClerkTokenGetter | null = null;
 export function setClerkTokenGetter(getter: ClerkTokenGetter | null): void {
 	clerkTokenGetter = getter;
 }
-
-/**
- * Singleton GraphQL client instance
- * Used by generated React Query hooks for type-safe GraphQL requests
- */
-export const graphqlClient = new GraphQLClient(GRAPHQL_ENDPOINT, {
-	headers: {
-		"Content-Type": "application/json",
-	},
-});
 
 function browserOrigin(): string | undefined {
 	return typeof window === "undefined" ? undefined : window.location.origin;
@@ -71,52 +59,54 @@ export function shouldRetrySameOriginGraphqlEndpoint(
 	}
 }
 
-/**
- * Custom fetcher function for React Query
- * This will be used by the generated hooks from graphql-codegen
- * Returns a function that returns a Promise (as required by React Query's queryFn)
- */
-export function graphqlFetcher<TData, TVariables>(query: RequestDocument, variables?: TVariables) {
+/** Returns the request function consumed by generated React Query hooks. */
+export function graphqlFetcher<TData, TVariables>(
+	query: string | DocumentNode | TypedDocumentString<unknown, unknown>,
+	variables?: TVariables,
+) {
 	return async (): Promise<TData> => {
-		const clerkToken = await clerkTokenGetter?.();
-		const headers: Record<string, string> | null = clerkToken
-			? {
-					Authorization: `Bearer ${clerkToken}`,
-				}
-			: null;
-
-		if (!headers && !isLocalAuthMode) {
+		const token = await clerkTokenGetter?.();
+		if (!token && !isLocalAuthMode) {
 			throw new Error("Missing Clerk session token. Please sign in.");
 		}
 
-		try {
-			return await graphqlClient.request<TData>(
-				query,
-				variables as Record<string, unknown>,
-				headers ?? undefined,
-			);
-		} catch (error) {
-			if (
-				!(error instanceof ClientError) &&
-				shouldRetrySameOriginGraphqlEndpoint(GRAPHQL_ENDPOINT)
-			) {
-				const fallbackClient = new GraphQLClient(resolveSameOriginGraphqlEndpoint(), {
-					headers: {
-						"Content-Type": "application/json",
-					},
-				});
-				return await fallbackClient.request<TData>(
-					query,
-					variables as Record<string, unknown>,
-					headers ?? undefined,
-				);
-			}
+		const source = query instanceof String ? query.toString() : query;
+		const document = typeof source === "string" ? parse(source) : source;
+		const request: RequestInit = {
+			method: "POST",
+			headers: {
+				Accept: "application/graphql-response+json, application/json",
+				"Content-Type": "application/json",
+				...(token && { Authorization: `Bearer ${token}` }),
+			},
+			body: JSON.stringify({
+				query: typeof source === "string" ? source : print(document),
+				variables,
+				operationName: getOperationAST(document)?.name?.value,
+			}),
+		};
 
-			const message = error instanceof Error ? error.message : "Unknown GraphQL request error.";
-			if (error instanceof ClientError) {
-				throw new Error(`GraphQL API returned an error: ${message}`);
+		let response: Response;
+		try {
+			response = await fetch(GRAPHQL_ENDPOINT, request);
+		} catch (error) {
+			if (!shouldRetrySameOriginGraphqlEndpoint(GRAPHQL_ENDPOINT)) {
+				const message = error instanceof Error ? error.message : "Unknown GraphQL request error.";
+				throw new Error(`Failed to reach GraphQL API at ${GRAPHQL_ENDPOINT}: ${message}`);
 			}
-			throw new Error(`Failed to reach GraphQL API at ${GRAPHQL_ENDPOINT}: ${message}`);
+			response = await fetch(resolveSameOriginGraphqlEndpoint(), request);
 		}
+
+		const result = (await response.json().catch(() => null)) as {
+			data?: TData;
+			errors?: { message: string }[];
+		} | null;
+		if (!response.ok || result?.errors?.length || result?.data === undefined) {
+			const message = result?.errors?.map((error) => error.message).join("; ");
+			throw new Error(
+				`GraphQL API returned an error: ${message || `HTTP ${response.status} (no valid GraphQL result)`}`,
+			);
+		}
+		return result.data;
 	};
 }
