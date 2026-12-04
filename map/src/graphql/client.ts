@@ -1,3 +1,4 @@
+import type { TypedDocumentString } from "./generated";
 import { getOperationAST, parse, print, type DocumentNode } from "graphql";
 import { isLocalAuthMode, isScryrLocalAuthMode, runtimeConfig, scryrAuthMode } from "@/auth/env";
 
@@ -60,7 +61,7 @@ export function shouldRetrySameOriginGraphqlEndpoint(
 
 /** Returns the request function consumed by generated React Query hooks. */
 export function graphqlFetcher<TData, TVariables>(
-	query: string | DocumentNode,
+	query: string | DocumentNode | TypedDocumentString<unknown, unknown>,
 	variables?: TVariables,
 ) {
 	return async (): Promise<TData> => {
@@ -69,7 +70,8 @@ export function graphqlFetcher<TData, TVariables>(
 			throw new Error("Missing Clerk session token. Please sign in.");
 		}
 
-		const document = typeof query === "string" ? parse(query) : query;
+		const source = query instanceof String ? query.toString() : query;
+		const document = typeof source === "string" ? parse(source) : source;
 		const request: RequestInit = {
 			method: "POST",
 			headers: {
@@ -78,7 +80,7 @@ export function graphqlFetcher<TData, TVariables>(
 				...(token && { Authorization: `Bearer ${token}` }),
 			},
 			body: JSON.stringify({
-				query: typeof query === "string" ? query : print(document),
+				query: typeof source === "string" ? source : print(document),
 				variables,
 				operationName: getOperationAST(document)?.name?.value,
 			}),

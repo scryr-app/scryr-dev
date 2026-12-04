@@ -430,6 +430,8 @@ run = [
     "git diff -- map/package-lock.json | gzip -c | base64 -w0 | sed 's/^/SCRYR_LOCK_PATCH=/'",
 
     "mise run internal:dependencies:map",
+    "mise run internal:generate:map",
+    "git diff -- map/src/graphql/generated.ts map/src/graphql/schema.generated.ts | gzip -c | base64 -w0 | sed 's/^/SCRYR_GENERATED_PATCH=/'",
     "mise run verify:format:map",
     "mise run verify:lint:map",
     "mise run verify:types:map",
