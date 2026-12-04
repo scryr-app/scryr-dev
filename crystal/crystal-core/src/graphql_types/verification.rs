@@ -50,4 +50,7 @@ pub struct VerificationCase {
     pub status: String,
     /// Elapsed seconds when provided by the runner.
     pub duration_seconds: Option<f64>,
+    /// Short runner output excerpt, when included in the `JUnit` report.
+    #[serde(default)]
+    pub output: Option<String>,
 }

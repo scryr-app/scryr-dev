@@ -1706,6 +1706,10 @@ type VerificationCase {
 	Elapsed seconds when provided by the runner.
 	"""
 	durationSeconds: Float
+	"""
+	Short runner output excerpt, when included in the `JUnit` report.
+	"""
+	output: String
 }
 
 """

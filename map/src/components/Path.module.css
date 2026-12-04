@@ -1,0 +1,6 @@
+.path {
+	overflow-wrap: anywhere;
+}
+.path:hover > button {
+	opacity: 1;
+}

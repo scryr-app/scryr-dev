@@ -41,6 +41,7 @@ query GetBlocks($scryIdentifier: String, $sample: String) {
 							suite
 							status
 							durationSeconds
+							output
 						}
 						passing
 						failing

@@ -1,4 +1,6 @@
 import { type CSSProperties, useState } from "react";
+import { CopyButton } from "@/components/CopyButton";
+import { Path } from "@/components/Path";
 import contentStyles from "./CardContent.module.css";
 import { type HealthCardData, type ManifestCard, matchesDiagramCommit } from "./cardTypes";
 import { EvidenceLink } from "./EvidenceLink";
@@ -61,16 +63,14 @@ function OutcomeBar({
 	label?: string;
 	testsPerBlock?: number;
 }) {
-	const [hoveredBlock, setHoveredBlock] = useState<number | null>(null);
+	const [hover, setHover] = useState<{ block: number; x: number; y: number } | null>(null);
 	const total = totalTests(counts);
 	const runningCount =
-		hoveredBlock !== null && testsPerBlock
-			? Math.min((hoveredBlock + 1) * testsPerBlock, total)
-			: null;
+		hover !== null && testsPerBlock ? Math.min((hover.block + 1) * testsPerBlock, total) : null;
 	return (
-		<>
+		<span className={styles.barContainer}>
 			<span
-				className={styles.distribution}
+				className={`${styles.distribution} ${testsPerBlock ? styles.segmented : ""}`}
 				style={
 					testsPerBlock
 						? ({ "--test-block-count": total / testsPerBlock } as CSSProperties)
@@ -86,11 +86,15 @@ function OutcomeBar({
 								if (width === 0 || total === 0) return;
 								const blocks = total / testsPerBlock;
 								const block = Math.floor((Math.max(0, event.nativeEvent.offsetX) * blocks) / width);
-								setHoveredBlock(Math.min(Math.ceil(blocks) - 1, block));
+								setHover({
+									block: Math.min(Math.ceil(blocks) - 1, block),
+									x: event.nativeEvent.offsetX,
+									y: event.nativeEvent.offsetY,
+								});
 							}
 						: undefined
 				}
-				onPointerLeave={testsPerBlock ? () => setHoveredBlock(null) : undefined}
+				onPointerLeave={testsPerBlock ? () => setHover(null) : undefined}
 			>
 				{outcomes.map(
 					({ key, status }) =>
@@ -99,12 +103,16 @@ function OutcomeBar({
 						),
 				)}
 			</span>
-			{runningCount !== null && (
-				<span className={styles.blockCount} role="tooltip">
+			{runningCount !== null && hover && (
+				<span
+					className={styles.blockCount}
+					role="tooltip"
+					style={{ left: hover.x, top: hover.y + 16 }}
+				>
 					{runningCount.toLocaleString("en-US")}
 				</span>
 			)}
-		</>
+		</span>
 	);
 }
 
@@ -121,10 +129,10 @@ export function TestOutcomeChart({
 	return (
 		<figure
 			className={styles.outcomeChart}
-			aria-label="JUnit test outcomes"
+			aria-label="JUnit Test Summaries"
 			style={{ "--test-axis-blocks": axisBlocks } as CSSProperties}
 		>
-			<figcaption>JUnit test outcomes</figcaption>
+			<figcaption>JUnit Test Summaries</figcaption>
 			<ul className={styles.legend} aria-label="Test outcomes legend">
 				{outcomes.map(({ key, label, status }) => (
 					<li key={key}>
@@ -132,7 +140,6 @@ export function TestOutcomeChart({
 						{label}
 					</li>
 				))}
-				<li>1 block = {testsPerBlock.toLocaleString("en-US")} tests</li>
 			</ul>
 			<ul className={styles.bars}>
 				{verifications.map((verification, index) => {
@@ -145,7 +152,7 @@ export function TestOutcomeChart({
 					return (
 						<li key={`${name}:${index}`}>
 							<div className={styles.chartLabel}>
-								<strong>{name}</strong>
+								<strong>{name} JUnit</strong>
 								{result && (
 									<small>
 										{total} {total === 1 ? "test" : "tests"}
@@ -165,40 +172,48 @@ export function TestOutcomeChart({
 	);
 }
 
-function duration(seconds: number) {
-	return seconds < 1 ? `${Math.round(seconds * 1000)} ms` : `${Number(seconds.toFixed(2))} s`;
-}
-
-function CaseDurations({ cases }: { cases: TestCase[] }) {
-	const timed = cases
-		.filter((test): test is TestCase & { durationSeconds: number } => test.durationSeconds != null)
-		.sort((a, b) => b.durationSeconds - a.durationSeconds)
-		.slice(0, 5);
-	if (!timed.length) return null;
-	const max = timed[0].durationSeconds;
+function TestCaseResult({ test, showSuite = false }: { test: TestCase; showSuite?: boolean }) {
 	return (
-		<figure className={styles.chart}>
-			<figcaption>Slowest tests</figcaption>
-			<ol className={styles.bars}>
-				{timed.map((test, index) => (
-					<li key={index}>
-						<div className={styles.chartLabel}>
-							<span>{test.name}</span>
-							<strong>{duration(test.durationSeconds)}</strong>
-						</div>
-						<div className={styles.track} aria-hidden="true">
-							<span
-								data-status={test.status}
-								style={{ width: `${max > 0 ? (100 * test.durationSeconds) / max : 0}%` }}
+		<details className={styles.testCase}>
+			<summary>
+				{showSuite && test.suite && (
+					<>
+						<Path path={test.suite} /> ·{" "}
+					</>
+				)}
+				<Path path={test.name} />
+				<strong>{test.status}</strong>
+			</summary>
+			<div className={styles.caseResult}>
+				{test.durationSeconds != null && (
+					<p className={styles.caseDuration}>
+						<strong>Duration:</strong> <span>{Number(test.durationSeconds.toFixed(3))} s</span>
+					</p>
+				)}
+				<div className={styles.caseOutput}>
+					<strong>
+						{test.status === "skipped" ? "Skip reason" : "Result output"}
+						{test.output && (
+							<CopyButton
+								value={test.output}
+								label={test.status === "skipped" ? "skip reason" : "result output"}
 							/>
-						</div>
-						<small>
-							{test.suite} · {test.status}
-						</small>
-					</li>
-				))}
-			</ol>
-		</figure>
+						)}
+					</strong>
+					{test.output ? (
+						<pre aria-label={test.status === "skipped" ? "Skip reason" : "Test result excerpt"}>
+							{test.output}
+						</pre>
+					) : (
+						<p>
+							{test.status === "skipped"
+								? "No skip reason was recorded for this test."
+								: "No result output was recorded for this test."}
+						</p>
+					)}
+				</div>
+			</div>
+		</details>
 	);
 }
 
@@ -221,20 +236,23 @@ function SuiteResults({ cases }: { cases: TestCase[] }) {
 				return (
 					<details key={suite}>
 						<summary>
-							{suite || "Test suite"}
+							{suite ? <Path path={suite} /> : "Test suite"}
 							<small className={styles.suiteCounts}>
 								{outcomes
 									.filter(({ key }) => counts[key] > 0)
 									.map(({ key, label }) => `${counts[key]} ${label.toLowerCase()}`)
 									.join(" · ")}
 							</small>
-							<OutcomeBar counts={counts} />
+							<OutcomeBar
+								counts={counts}
+								testsPerBlock={10}
+								label={`${suite || "Test suite"}: ${tests.length} tests, 10 tests per block`}
+							/>
 						</summary>
 						<ul>
 							{tests.map((test, index) => (
 								<li key={index}>
-									<span>{test.name}</span>
-									<strong>{test.status}</strong>
+									<TestCaseResult test={test} />
 								</li>
 							))}
 						</ul>
@@ -247,10 +265,12 @@ function SuiteResults({ cases }: { cases: TestCase[] }) {
 
 export function TestResults({
 	verification,
+	scale,
 	diagramCommitSha,
 	onShowConnection,
 }: {
 	verification: Verification;
+	scale?: TestOutcomeScale;
 	diagramCommitSha?: string | null;
 	onShowConnection?: () => void;
 }) {
@@ -260,9 +280,15 @@ export function TestResults({
 	const failures =
 		result?.cases.filter((test) => test.status === "failed" || test.status === "error") ?? [];
 	const total = result ? totalTests(result) : 0;
+	const testsPerBlock =
+		scale?.testsPerBlock ??
+		TESTS_PER_BLOCK.find((interval) => total <= interval * DEFAULT_AXIS_BLOCKS) ??
+		10_000;
+	const axisBlocks =
+		scale?.axisBlocks ?? Math.max(DEFAULT_AXIS_BLOCKS, Math.ceil(total / testsPerBlock));
 	return (
-		<section className={contentStyles.panel} aria-label={name}>
-			<h3>{name}</h3>
+		<section className={contentStyles.panel} aria-label={`${name} JUnit`}>
+			<h3>{name} JUnit</h3>
 			{result ? (
 				<>
 					<div className={styles.summary}>
@@ -271,7 +297,16 @@ export function TestResults({
 						</span>
 						<output>{failed ? "Failed" : result.passing ? "Passed" : "No tests executed"}</output>
 					</div>
-					<OutcomeBar counts={result} />
+					<div
+						className={styles.reportChart}
+						style={{ "--test-axis-blocks": axisBlocks } as CSSProperties}
+					>
+						<OutcomeBar
+							counts={result}
+							testsPerBlock={testsPerBlock}
+							label={`${total} tests, ${testsPerBlock} tests per block`}
+						/>
+					</div>
 					<ul className={styles.legend}>
 						{outcomes.map(({ key, label, status }) => (
 							<li key={key}>
@@ -286,13 +321,12 @@ export function TestResults({
 							<ul>
 								{failures.map((test, index) => (
 									<li key={index}>
-										{test.suite} · {test.name}
+										<TestCaseResult test={test} showSuite />
 									</li>
 								))}
 							</ul>
 						</div>
 					)}
-					<CaseDurations cases={result.cases} />
 					<SuiteResults cases={result.cases} />
 					<div className={styles.actions}>
 						{result.reportUrl && <EvidenceLink url={result.reportUrl}>Open run</EvidenceLink>}

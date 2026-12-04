@@ -86,29 +86,41 @@
 	flex-shrink: 0;
 	font-variant-numeric: tabular-nums;
 }
-.outcomeChart .distribution {
+.reportChart {
+	container-type: inline-size;
+}
+.outcomeChart .distribution,
+.reportChart .distribution {
 	--test-block-width: calc(100cqw / var(--test-axis-blocks));
 	--test-block-fill: calc(var(--test-block-width) - min(2px, var(--test-block-width) / 5));
 	width: calc(var(--test-block-count) * var(--test-block-width));
 	height: 12px;
 	margin: 4px 0 0;
 	gap: 0;
-	border-radius: 0;
+	border-radius: 999px;
 	background: none;
+}
+.segmented {
+	--test-block-width: calc(100% / var(--test-block-count));
+	--test-block-fill: calc(var(--test-block-width) - min(2px, var(--test-block-width) / 5));
+	gap: 0;
 	mask-image: repeating-linear-gradient(
 		to right,
 		black 0 var(--test-block-fill),
 		transparent var(--test-block-fill) var(--test-block-width)
 	);
 }
-.outcomeChart .distribution > span {
+.distribution > span {
 	pointer-events: none;
+}
+.barContainer {
+	position: relative;
+	display: block;
 }
 .blockCount {
 	position: absolute;
 	z-index: 1;
-	inset-block-end: 14px;
-	inset-inline-start: 0;
+
 	max-width: 100%;
 	box-sizing: border-box;
 	padding: 2px 6px;
@@ -198,4 +210,60 @@
 .suites .distribution {
 	height: 4px;
 	margin: 3px 0;
+}
+
+.testCase {
+	width: 100%;
+}
+.suites .testCase {
+	border: 0;
+}
+.testCase summary {
+	cursor: pointer;
+}
+.testCase summary > strong {
+	float: right;
+	margin-inline-start: 8px;
+}
+.caseResult {
+	margin: 4px 0 6px 12px;
+	padding: 8px;
+	border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+	font-size: 0.9em;
+	line-height: 1.5;
+	border-radius: 4px;
+	background: var(--card-inset);
+}
+.caseResult p {
+	margin: 0;
+	color: var(--card-muted);
+}
+.caseResult pre {
+	margin: 4px 0 0;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	font-size: inherit;
+	line-height: inherit;
+}
+
+.caseResult .caseDuration {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	color: var(--card-text);
+}
+.caseDuration span {
+	font-family: monospace;
+	font-variant-numeric: tabular-nums;
+}
+.caseDuration + .caseOutput {
+	margin-top: 4px;
+}
+.caseOutput > strong {
+	display: block;
+	font-size: inherit;
+}
+
+.caseOutput:hover > strong > button {
+	opacity: 1;
 }

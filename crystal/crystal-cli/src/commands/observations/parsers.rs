@@ -2,6 +2,41 @@
 use crystal_core::reports::{ReportData, VerificationCase};
 use std::collections::BTreeMap;
 
+/// Keep a few bounded lines of per-test evidence, prioritizing failure reasons.
+fn test_output(case: roxmltree::Node<'_, '_>) -> Option<String> {
+    let mut lines = Vec::new();
+    for tag in ["error", "failure", "skipped", "system-out", "system-err"] {
+        for node in case.children().filter(|node| node.has_tag_name(tag)) {
+            let text = node
+                .descendants()
+                .filter_map(|child| child.is_text().then(|| child.text()).flatten())
+                .collect::<String>();
+            for part in [node.attribute("message").unwrap_or_default(), text.as_str()] {
+                for line in part.lines().map(str::trim).filter(|line| !line.is_empty()) {
+                    // Pytest emits these headings even when no output was captured.
+                    if line.starts_with("---")
+                        && line.ends_with("---")
+                        && matches!(
+                            line.trim_matches('-').trim(),
+                            "Captured Log" | "Captured Out" | "Captured Err"
+                        )
+                    {
+                        continue;
+                    }
+                    let line: String = line.chars().take(500).collect();
+                    if lines.last() != Some(&line) {
+                        lines.push(line);
+                    }
+                    if lines.len() == 3 {
+                        return Some(lines.join("\n"));
+                    }
+                }
+            }
+        }
+    }
+    (!lines.is_empty()).then(|| lines.join("\n"))
+}
+
 pub(super) fn tests(files: &[String], format: &str) -> Result<ReportData, String> {
     if format != "junit" {
         return Err("supported test format: junit".into());
@@ -63,6 +98,7 @@ pub(super) fn tests(files: &[String], format: &str) -> Result<ReportData, String
                 suite: suite.into(),
                 status: status.into(),
                 duration_seconds,
+                output: test_output(case),
             });
         }
         if count == 0
@@ -200,6 +236,58 @@ mod tests {
         );
         Ok(())
     }
+    #[test]
+    fn junit_preserves_bounded_result_excerpts() -> Result<(), String> {
+        let xml = r#"<testsuite><testcase name="failed"><system-out>later log</system-out><failure message="Expected 200">Expected 200
+Actual 500
+at tests/api.rs:42
+more trace</failure></testcase><testcase name="passed"><system-out><![CDATA[----- Captured Log -----
+----- Captured Out -----
+request complete
+response ok
+----- Captured Err -----]]></system-out></testcase><testcase name="skipped"><skipped message="Not available on this platform">Requires Linux</skipped></testcase><testcase name="empty"/><testcase name="error"><error message="Connection refused"/><system-err>localhost:8080</system-err></testcase></testsuite>"#;
+        let ReportData::Tests { cases, .. } = super::tests(&[xml.into()], "junit")? else {
+            return Err("wrong type".into());
+        };
+        assert_eq!(
+            cases[0].output.as_deref(),
+            Some("Expected 200\nActual 500\nat tests/api.rs:42")
+        );
+        assert_eq!(
+            cases[1].output.as_deref(),
+            Some("request complete\nresponse ok")
+        );
+        assert_eq!(
+            cases[2].output.as_deref(),
+            Some("Not available on this platform\nRequires Linux")
+        );
+        assert_eq!(cases[3].output, None);
+        assert_eq!(
+            cases[4].output.as_deref(),
+            Some("Connection refused\nlocalhost:8080")
+        );
+        let legacy: VerificationCase = serde_json::from_str(
+            r#"{"name":"old","suite":"tests","status":"passed","durationSeconds":null}"#,
+        )
+        .map_err(|error| error.to_string())?;
+        assert_eq!(legacy.output, None);
+        let long_xml = format!(
+            "<testsuite><testcase><failure>{}</failure></testcase></testsuite>",
+            "é".repeat(600)
+        );
+        let ReportData::Tests { cases, .. } = super::tests(&[long_xml], "junit")? else {
+            return Err("wrong type".into());
+        };
+        assert_eq!(
+            cases[0]
+                .output
+                .as_ref()
+                .map(|output| output.chars().count()),
+            Some(500)
+        );
+        Ok(())
+    }
+
     #[test]
     fn coverage_merges_lines_without_averaging() -> Result<(), String> {
         let ReportData::Coverage { covered, total } = coverage(

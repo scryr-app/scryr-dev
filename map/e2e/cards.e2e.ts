@@ -577,7 +577,7 @@ test("Health groups JUnit reports and reveals evidence details in focus", async 
 	const paymentsBlock = {
 		...blocks[1],
 		tags: [],
-		cards: [infoCard, junitCard("Payment tests", 120)],
+		cards: [infoCard, junitCard("Payment tests", 120), junitCard("Payment integration", 5)],
 	};
 	await page.route("**/graphql", async (route) => {
 		const query = route.request().postDataJSON().query as string;
@@ -622,12 +622,12 @@ test("Health groups JUnit reports and reveals evidence details in focus", async 
 	await settled(card);
 	await expect(card).toHaveAttribute("data-card-focused", "false");
 	await expect(card.getByRole("article", { name: "Health" })).toBeVisible();
-	const chart = card.getByRole("figure", { name: "JUnit test outcomes" });
+	const chart = card.getByRole("figure", { name: "JUnit Test Summaries" });
 	const paymentsChart = surface(page, "Payments API", "HEALTH").getByRole("figure", {
-		name: "JUnit test outcomes",
+		name: "JUnit Test Summaries",
 	});
-	await expect(chart.getByText("1 block = 100 tests", { exact: true })).toBeVisible();
-	await expect(paymentsChart.getByText("1 block = 100 tests", { exact: true })).toBeVisible();
+	await expect(chart.getByText(/1 block =/)).toHaveCount(0);
+	await expect(paymentsChart.getByText(/1 block =/)).toHaveCount(0);
 	const unitBar = chart.getByRole("img", { name: "40 passed, 0 failed, 0 errors, 0 skipped" });
 	const browserBar = chart.getByRole("img", { name: "9 passed, 1 failed, 0 errors, 0 skipped" });
 	const paymentBar = paymentsChart.getByRole("img", {
@@ -650,13 +650,17 @@ test("Health groups JUnit reports and reveals evidence details in focus", async 
 	await expect.poll(() => card.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
 	await expect(browserBar).toBeInViewport();
 	await expect(card).toHaveAttribute("data-card-focused", "false");
-	await expect(card.getByText("Checkout · Place order", { exact: true })).toBeHidden();
+	await expect(
+		card.getByRole("button", { name: "Copy Checkout", exact: true }).first(),
+	).toBeHidden();
 	await expect(card.getByText("20 requests/sec")).toBeHidden();
 
 	await focus(page, card);
-	await expect(card.getByRole("heading", { name: "Unit tests", exact: true })).toBeVisible();
-	const browser = card.getByRole("region", { name: "Browser journeys" });
-	await expect(browser.getByText("Checkout · Place order", { exact: true })).toBeVisible();
+	await expect(card.getByRole("heading", { name: "Unit tests JUnit", exact: true })).toBeVisible();
+	const browser = card.getByRole("region", { name: "Browser journeys JUnit" });
+	await expect(
+		browser.getByRole("button", { name: "Copy Checkout", exact: true }).first(),
+	).toBeVisible();
 	await expect(browser.getByRole("link", { name: "Open run" })).toHaveAttribute(
 		"href",
 		"https://example.com/runs/41",

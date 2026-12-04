@@ -8,7 +8,7 @@ import {
 	CardContentInteractiveContext,
 	CardTitle,
 } from "./CardTitle";
-import { isFullCommitSha, matchesDiagramCommit, type HealthCardData } from "./cardTypes";
+import { matchesDiagramCommit, type HealthCardData } from "./cardTypes";
 import { PerformanceResults } from "./PerformanceResults";
 import {
 	getTestOutcomeScale,
@@ -46,10 +46,10 @@ export function HealthCard({
 	const interactive = useContext(CardContentInteractiveContext);
 	const focused = useContext(CardContentFocusedContext);
 	const verifications = health.flatMap(({ verification }) => (verification ? [verification] : []));
+	const outcomeScale = testOutcomeScale ?? getTestOutcomeScale(health, diagramCommitSha);
 	const checks = health.flatMap((entry) => entry.checks);
 	const performance = health.flatMap((entry) => (entry.performance ? [entry.performance] : []));
 	const commit = diagramCommitSha?.toLowerCase() ?? "";
-	const hasDiagramCommit = isFullCommitSha(commit);
 	const currentChecks = checks.filter((report) => matchesDiagramCommit(report.commitSha, commit));
 	const missing = new Set([
 		...health.flatMap((entry) => entry.missingCollectors),
@@ -66,27 +66,20 @@ export function HealthCard({
 					<ClipboardCheck aria-hidden="true" />
 					Health
 				</CardTitle>
-				<small className={styles.caption} hidden={!focused}>
-					{hasDiagramCommit ? (
-						<code title={commit}>{commit.slice(0, 8)}</code>
-					) : (
-						"Diagram commit unavailable"
-					)}
-				</small>
 				<CardCloseButton />
 			</header>
-			{verifications.length > 0 ? (
+			{verifications.length > 1 ? (
 				<TestOutcomeChart
 					verifications={verifications}
 					diagramCommitSha={diagramCommitSha}
-					scale={testOutcomeScale ?? getTestOutcomeScale(health, diagramCommitSha)}
+					scale={outcomeScale}
 				/>
-			) : (
+			) : verifications.length === 0 ? (
 				<p className={styles.empty} hidden={focused}>
 					{hasDetails ? "Enlarge to view health evidence." : "No JUnit reports to chart."}
 				</p>
-			)}
-			<div hidden={!focused} inert={!interactive}>
+			) : null}
+			<div hidden={!focused && verifications.length !== 1} inert={!interactive}>
 				<div className={styles.sections}>
 					{verifications.length === 0 && !hasDetails && (
 						<p className={styles.empty} role="status">
@@ -121,6 +114,7 @@ export function HealthCard({
 							<TestResults
 								key={`${verification.name}:${index}`}
 								verification={verification}
+								scale={outcomeScale}
 								diagramCommitSha={diagramCommitSha}
 								onShowConnection={
 									target && onShowConnection && verificationConnections?.has(target)

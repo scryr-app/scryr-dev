@@ -1062,6 +1062,8 @@ export type VerificationCase = {
   durationSeconds?: Maybe<Scalars['Float']['output']>;
   /** Test case title from the runner. */
   name: Scalars['String']['output'];
+  /** Short runner output excerpt, when included in the `JUnit` report. */
+  output?: Maybe<Scalars['String']['output']>;
   /** Normalized outcome: passed, failed, error, or skipped. */
   status: Scalars['String']['output'];
   /** Group or class containing this test. */

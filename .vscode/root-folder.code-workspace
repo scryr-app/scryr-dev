@@ -6,6 +6,7 @@
     }
   ],
   "settings": {
+    "chatgpt.openOnStartup": true,
     "workbench.colorTheme": "Bearded Theme Vivid Purple",
     "files.associations": {
     "*.scry": "python"

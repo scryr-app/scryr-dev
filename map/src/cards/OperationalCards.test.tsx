@@ -113,9 +113,9 @@ it("charts current JUnit reports and marks missing or stale reports", () => {
 			]}
 		/>,
 	);
-	const chart = within(screen.getByRole("figure", { name: "JUnit test outcomes" }));
+	const chart = within(screen.getByRole("figure", { name: "JUnit Test Summaries" }));
 	for (const name of ["Unit tests", "Integration tests", "Browser journeys"]) {
-		expect(chart.getByText(name)).toBeDefined();
+		expect(chart.getByText(`${name} JUnit`)).toBeDefined();
 	}
 	expect(chart.getAllByLabelText("3 passed, 1 failed, 0 errors, 0 skipped")).toHaveLength(1);
 	expect(chart.getAllByText("No results for this commit.")).toHaveLength(2);
@@ -147,3 +147,23 @@ it("shows required secret availability by environment and distinguishes uncollec
 	expect(entries[1].textContent).toContain("production · Unknown");
 	expect(entries[1].textContent).toContain("No observation collected");
 });
+
+it.each([false, true])(
+	"hides the single-reporter summary with focused=%s while retaining its results",
+	(focused) => {
+		render(
+			<CardContentFocusedContext.Provider value={focused}>
+				<HealthCard
+					health={[
+						{
+							...emptyHealth,
+							verification: { name: "Unit tests", connection: null, result: null },
+						},
+					]}
+				/>
+			</CardContentFocusedContext.Provider>,
+		);
+		expect(screen.queryByRole("figure", { name: "JUnit Test Summaries" })).toBeNull();
+		expect(screen.getByRole("heading", { name: "Unit tests JUnit" })).toBeDefined();
+	},
+);

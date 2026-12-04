@@ -574,9 +574,9 @@ mod tests {
         };
         let revision = "a".repeat(40);
         let cases = json!([
-            {"suite":"Orders","name":"adds item","status":"passed","durationSeconds":0.8},
-            {"suite":"Orders","name":"removes item","status":"passed","durationSeconds":null},
-            {"suite":"Orders","name":"rejects invalid item","status":"failed","durationSeconds":0.4}
+            {"suite":"Orders","name":"adds item","status":"passed","durationSeconds":0.8,"output":null},
+            {"suite":"Orders","name":"removes item","status":"passed","durationSeconds":null,"output":null},
+            {"suite":"Orders","name":"rejects invalid item","status":"failed","durationSeconds":0.4,"output":"Expected valid item\nReceived invalid item"}
         ]);
         let report = Report {
             schema_version: 1,
@@ -645,7 +645,7 @@ mod tests {
                 __typename
                 ... on HealthCard {
                     type
-                    verification { name result { passing cases { name suite status durationSeconds } } }
+                    verification { name result { passing cases { name suite status durationSeconds output } } }
                 }
             }
         }").await;

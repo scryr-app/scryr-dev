@@ -218,10 +218,16 @@ cards. For the Python declarations, see the [Manifest SDK](../manifest/scryr/REA
   block charts the outcomes of its JUnit reports using their collector labels.
   Scroll the docked card to see more reports. Every outcome bar in the diagram
   uses the same break interval of 10, 100, 1,000, or 10,000 tests. The largest
-  current report sets the interval and each card shows it in the legend. Hover
+  current report sets the interval. Hover
   over a segment to see the running test count through that segment.
-  Enlarge the card to see slow tests, individual cases, run links, failing
-  connections, lint and type checks, and k6 results.
+  Enlarge the card to see individual cases, run links, failing
+  connections, lint and type checks, and k6 results. Individual test-file bars use
+  10 tests per segment. Hover a test path or individual test name to copy it. Reporter titles end in
+  JUnit; the JUnit Test Summaries overview appears only for multiple reporters.
+  Expand an individual test (including under Needs attention) to see its duration
+  and up to three lines of runner output. Newly collected JUnit reports preserve
+  failure messages, skip reasons, and per-test stdout/stderr; older reports may
+  have no recorded output.
 - **Vulnerabilities** shows Trivy findings for the selected revision, including
   the scanned target and image digest when available.
 - **Secrets** shows required names and observed availability by environment.
