@@ -1,66 +1,81 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { TestResults } from "./TestResults";
 
 afterEach(cleanup);
 
-const verification = {
-	name: "billing-contracts",
-	connection: "Checkout API",
-	result: null,
-};
-
+const verification = { name: "Browser journeys", connection: "Orders API", result: null };
+const commitSha = "a".repeat(40);
 const observation = {
-	commitSha: "a".repeat(40),
+	commitSha,
 	observedAt: "2026-11-29T15:00:00Z",
 	reportUrl: "https://example.test/runs/123",
-	passing: 12,
-	failing: 0,
+	passing: 1,
+	failing: 1,
 	errors: 0,
-	skipped: 1,
+	skipped: 0,
+	cases: [
+		{ name: "Browse products", suite: "Catalog", durationSeconds: 0.03, status: "passed" },
+		{ name: "Submit order", suite: "Checkout", durationSeconds: 1.15, status: "failed" },
+	],
 };
 
-it("reports missing evidence without a failure action", () => {
-	render(<TestResults verification={verification} onShowConnection={vi.fn()} />);
-	expect(screen.getByRole("status").textContent).toBe("Missing");
-	expect(screen.queryByRole("button", { name: "Show failing connection" })).toBeNull();
-});
+it.each([null, "b".repeat(40), commitSha.slice(0, 7)])(
+	"hides the report when the selected SHA is %s",
+	(diagramCommitSha) => {
+		render(
+			<TestResults
+				verification={{ ...verification, result: observation }}
+				diagramCommitSha={diagramCommitSha}
+				onShowConnection={vi.fn()}
+			/>,
+		);
+		expect(screen.getByRole("status").textContent).toBe("No results for this commit.");
+		expect(screen.queryByRole("link")).toBeNull();
+		expect(screen.queryByRole("button")).toBeNull();
+		expect(screen.queryByText("Slowest tests")).toBeNull();
+	},
+);
 
-it("attributes failing checks to the tested commit and lets reviewers reveal their connection", () => {
-	const showConnection = vi.fn();
+it("uses the suite label and shows measured durations, failures, and the failing connection", () => {
+	const onShowConnection = vi.fn();
 	render(
 		<TestResults
-			verification={{ ...verification, result: { ...observation, errors: 1 } }}
-			onShowConnection={showConnection}
+			verification={{ ...verification, result: observation }}
+			diagramCommitSha={commitSha.toUpperCase()}
+			onShowConnection={onShowConnection}
 		/>,
 	);
+	expect(screen.getByRole("heading", { name: verification.name })).toBeDefined();
 	expect(screen.getByRole("status").textContent).toBe("Failed");
-	expect(screen.getByText(observation.commitSha)).toBeDefined();
-	expect(screen.getByText("Commit match unknown")).toBeDefined();
+	const bars = within(screen.getByRole("figure")).getAllByRole("listitem");
+	expect(bars[0].textContent).toContain("Submit order1.15 s");
+	expect(bars[1].textContent).toContain("Browse products30 ms");
+	expect(screen.getByText("Checkout · Submit order")).toBeDefined();
 	expect(screen.getByRole("link", { name: "Open run" }).getAttribute("href")).toBe(
 		observation.reportUrl,
 	);
 	fireEvent.click(screen.getByRole("button", { name: "Show failing connection" }));
-	expect(showConnection).toHaveBeenCalledOnce();
-});
-
-it("keeps a passing result for another commit distinct from the diagram revision", () => {
-	render(
-		<TestResults
-			verification={{ ...verification, result: observation }}
-			diagramCommitSha={"b".repeat(40)}
-		/>,
-	);
-	expect(screen.getByRole("status").textContent).toBe("Passed");
-	expect(screen.getByText("Different commit from diagram")).toBeDefined();
+	expect(onShowConnection).toHaveBeenCalledOnce();
 });
 
 it.each([
-	[observation, "Passed"],
-	[{ ...observation, passing: 0 }, "No tests executed"],
-] as const)("describes a healthy report as %s without a failure action", (result, expected) => {
-	render(<TestResults verification={{ ...verification, result }} onShowConnection={vi.fn()} />);
-	expect(screen.getByRole("status").textContent).toBe(expected);
-	expect(screen.queryByRole("button", { name: "Show failing connection" })).toBeNull();
-});
+	[0, "No tests executed"],
+	[2, "Passed"],
+])(
+	"distinguishes a collected report with %s passing tests from a missing report",
+	(passing, expected) => {
+		render(
+			<TestResults
+				verification={{
+					...verification,
+					result: { ...observation, passing, failing: 0, cases: [] },
+				}}
+				diagramCommitSha={commitSha}
+			/>,
+		);
+		expect(screen.getByRole("status").textContent).toBe(expected);
+		expect(screen.queryByRole("figure")).toBeNull();
+	},
+);

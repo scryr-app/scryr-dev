@@ -377,31 +377,47 @@ run and attempt. Jobs enrich existing run history, and identical retries are ide
 The existing `report coverage`, `report dependencies`, and `report deployment`
 commands remain supported. All reporters support `--dry-run` and `--json`.
 
-### Verification
+### Test evidence on Health cards
 
-Declare a named JUnit collection on the block that owns the test suite:
+Each named JUnit collection can supply a Health card on the same block.
+Its `name` selects the collection in the CLI and identifies the stored report.
+Its `label` appears inside the card and its `report_path` is relative to
+`index.scry`. For example:
 
 ```python
-from scryr import Collection, JUnitVerification, Manifest
+from scryr import Collection, Manifest
 
-billing = Manifest(name="Billing")
-checkout = Manifest(
-    name="Checkout",
-    manifest_id="checkout",
-    connections=[billing],
-    verification=JUnitVerification(report_path="results/contract.xml", connection="Billing"),
-    collections=[Collection(name="checkout-contracts", provider="junit")],
+storefront = Manifest(
+    name="Storefront",
+    manifest_id="commerce/storefront",
+    collections=[
+        Collection(name="store-unit", provider="junit", label="Unit Tests",
+                   report_path="reports/unit.xml"),
+        Collection(name="store-browser", provider="junit", label="Playwright",
+                   report_path="reports/browser.xml"),
+    ],
 )
 ```
 
-Have your test runner write a complete JUnit XML file at the declared path,
-relative to the manifest entrypoint. Load the diagram with `scryr serve` or
-`scryr push`, then run `scryr collect checkout-contracts` against that same
-endpoint after the suite finishes. Collect failed runs too. Use `--dry-run`
-to preview the report or add `every_seconds` to select the collection in
-`scryr collect --watch`. Use `--git-commit-sha` when the producing revision
-is known. GitHub Actions supplies revision and workflow run metadata by default.
-The optional `connection` identifies the outgoing edge to highlight on failure.
+Configure each test runner to write a complete JUnit XML file, including when
+a test fails. Push the diagram for the revision under test, then collect each
+report against the same endpoint and commit:
+
+```sh
+scryr push --git-commit-sha "$GITHUB_SHA"
+scryr collect store-unit --git-commit-sha "$GITHUB_SHA"
+scryr collect store-browser --git-commit-sha "$GITHUB_SHA"
+```
+
+For local runs, use the full SHA of the tested revision. In GitHub Actions
+the collector reads `GITHUB_SHA` and the workflow run URL automatically.
+The cards display outcomes and measured case durations for the diagram commit.
+Use `--dry-run` to preview a collection or set `every_seconds` to schedule it
+with `scryr collect --watch`.
+
+Existing manifests can still declare one `JUnitVerification(report_path=...)`
+and reference it from one `Collection(name=..., provider="junit")`. That form
+also supports a `connection` naming the outgoing dependency the suite verifies.
 
 ### Health check summaries
 

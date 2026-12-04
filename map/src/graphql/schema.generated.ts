@@ -142,7 +142,7 @@ export type Block = {
   /** Arbitrary tags for categorization and filtering. */
   tags: Array<Scalars['String']['output']>;
   /**
-   * Declared `JUnit` collection and the latest observation attached by the server.
+   * First declared `JUnit` collection and its observation for the diagram commit.
    * # Errors
    * Rejects malformed verification data.
    */
@@ -740,7 +740,7 @@ export type HealthCard = {
   __typename?: 'HealthCard';
   /** Latest evidence for each configured check collection. */
   checks: Array<HealthChecksObservation>;
-  /** Names of configured check collections that have never reported. */
+  /** Configured check collections without evidence for the diagram commit. */
   missingCollections: Array<Scalars['String']['output']>;
   /** Load-test evidence. */
   performance?: Maybe<PerformanceResult>;
@@ -849,7 +849,7 @@ export type PerformanceResult = {
   environment: Scalars['String']['output'];
   /** Manifest collection name. */
   name: Scalars['String']['output'];
-  /** Current revision result when available, or the newest matching result. */
+  /** Result for the diagram commit, when collected. */
   result?: Maybe<PerformanceObservation>;
   /** Customer workflow tested by this collection. */
   scenario: Scalars['String']['output'];
@@ -1055,9 +1055,24 @@ export type UpsertGeneratedManifestPayload = {
   id: Scalars['UUID']['output'];
 };
 
+/** A runner-reported test and its outcome within a suite. */
+export type VerificationCase = {
+  __typename?: 'VerificationCase';
+  /** Elapsed seconds when provided by the runner. */
+  durationSeconds?: Maybe<Scalars['Float']['output']>;
+  /** Test case title from the runner. */
+  name: Scalars['String']['output'];
+  /** Normalized outcome: passed, failed, error, or skipped. */
+  status: Scalars['String']['output'];
+  /** Group or class containing this test. */
+  suite: Scalars['String']['output'];
+};
+
 /** Test results and their provenance from a collected `JUnit` report. */
 export type VerificationObservation = {
   __typename?: 'VerificationObservation';
+  /** Individual cases when the collector provided detailed results. */
+  cases: Array<VerificationCase>;
   /** Git commit tested, if supplied at collection time. */
   commitSha?: Maybe<Scalars['String']['output']>;
   /** Number of test execution errors. */
@@ -1074,14 +1089,14 @@ export type VerificationObservation = {
   skipped: Scalars['Int']['output'];
 };
 
-/** One declared test collection and its latest available observation. */
+/** One declared test collection and its observation for the diagram commit. */
 export type VerificationResult = {
   __typename?: 'VerificationResult';
   /** Outgoing connection that the suite verifies, when explicitly configured. */
   connection?: Maybe<Scalars['String']['output']>;
   /** Named collection for the suite. */
   name: Scalars['String']['output'];
-  /** Latest observation, if a report was collected. */
+  /** Latest observation for the diagram commit, when collected. */
   result?: Maybe<VerificationObservation>;
 };
 

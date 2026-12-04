@@ -1,5 +1,4 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
-import type { CardType } from "@/graphql/schema.generated";
 import { useSelectedMap } from "@/graphql/sampleStore";
 
 export interface FocusCard {
@@ -9,8 +8,8 @@ export interface FocusCard {
 	color: string;
 }
 
-export function getFocusCardId(blockId: string, type: CardType) {
-	return JSON.stringify([blockId, type]);
+export function getFocusCardId(blockId: string, cardKey: string) {
+	return JSON.stringify([blockId, cardKey]);
 }
 
 interface FocusState {

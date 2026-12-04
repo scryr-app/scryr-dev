@@ -214,9 +214,12 @@ from configured evidence sources. An explicit empty list creates a block with no
 cards. For the Python declarations, see the [Manifest SDK](../manifest/scryr/README.md).
 
 - **Info** shows the description, technology logos, links, and related diagrams.
-- **Health** groups lint and type-check observations by collection and includes
-  existing JUnit test results, failing-connection actions, and k6 performance
-  measurements. Evidence from a different commit is labeled separately.
+- **Health** shows evidence for the diagram's exact Git revision. Each configured
+  JUnit suite can have its own Health card. Its manifest label appears below
+  the title and in the focus picker. The outcome bar summarizes all tests,
+  duration bars rank the slowest timed cases, and each suite has an outcome bar
+  that expands to list individual tests. Missing evidence stays visible as an empty state. Health also
+  supports lint checks, type checks, failing-connection actions, and k6 results.
 - **Vulnerabilities** shows Trivy findings for the selected revision, including
   the scanned target and image digest when available.
 - **Secrets** shows required names and observed availability by environment.

@@ -152,7 +152,7 @@ pub async fn read_delivery_snapshot(
     }))
 }
 
-/// Read the newest `JUnit` observation for a named collection, preferring the diagram revision.
+/// Read the newest `JUnit` observation for this collection and diagram commit.
 /// # Errors
 /// Rejects missing organization, malformed identity, and storage failures.
 pub async fn read_verification_report(
@@ -162,13 +162,17 @@ pub async fn read_verification_report(
     collection: &str,
     revision: Option<&str>,
 ) -> Result<Option<Report>, String> {
+    let Some(revision) = revision.filter(|sha| crate::reports::is_full_commit_sha(sha)) else {
+        return Ok(None);
+    };
+
     latest_card_report(
-        pool, org, id, collection, revision.unwrap_or_default(),
+        pool, org, id, collection, revision,
         "SELECT content FROM manifest_reports
          WHERE clerk_org_id=? AND manifest_id=? AND scope=? AND kind='tests'
            AND json_extract(content, '$.source')='junit'
-         ORDER BY COALESCE(lower(json_extract(content, '$.commitSha')) = lower(?), 0) DESC,
-           observed_at DESC, CAST(json_extract(content, '$.attempt') AS INTEGER) DESC, fingerprint DESC LIMIT 1",
+           AND lower(json_extract(content, '$.commitSha')) = lower(?)
+         ORDER BY observed_at DESC, CAST(json_extract(content, '$.attempt') AS INTEGER) DESC, fingerprint DESC LIMIT 1",
     ).await
 }
 
@@ -196,7 +200,7 @@ pub async fn read_security_report(
     .next())
 }
 
-/// Read CI check evidence for a collection, preferring the diagram revision.
+/// Read CI check evidence for this collection and diagram commit.
 /// # Errors
 /// Rejects missing organizations, malformed identities, and storage failures.
 pub async fn read_health_report(
@@ -206,12 +210,16 @@ pub async fn read_health_report(
     collection: &str,
     revision: Option<&str>,
 ) -> Result<Option<Report>, String> {
+    let Some(revision) = revision.filter(|sha| crate::reports::is_full_commit_sha(sha)) else {
+        return Ok(None);
+    };
+
     latest_card_report(
-        pool, org, id, collection, revision.unwrap_or_default(),
+        pool, org, id, collection, revision,
         "SELECT content FROM manifest_reports
          WHERE clerk_org_id=? AND manifest_id=? AND scope=? AND kind='health'
-         ORDER BY (lower(json_extract(content, '$.commitSha')) = lower(?)) DESC,
-           observed_at DESC, CAST(json_extract(content, '$.attempt') AS INTEGER) DESC, fingerprint DESC LIMIT 1",
+           AND lower(json_extract(content, '$.commitSha')) = lower(?)
+         ORDER BY observed_at DESC, CAST(json_extract(content, '$.attempt') AS INTEGER) DESC, fingerprint DESC LIMIT 1",
     ).await
 }
 
@@ -257,7 +265,7 @@ async fn latest_card_report(
     .next())
 }
 
-/// Read the latest k6 evidence for a collection, scenario and environment, preferring the diagram revision.
+/// Read the latest k6 evidence for this collection, scenario, environment, and commit.
 /// # Errors
 /// Rejects missing organization, malformed identity, and storage failures.
 pub async fn read_performance_report(
@@ -269,6 +277,10 @@ pub async fn read_performance_report(
     environment: &str,
     revision: Option<&str>,
 ) -> Result<Option<Report>, String> {
+    let Some(revision) = revision.filter(|sha| crate::reports::is_full_commit_sha(sha)) else {
+        return Ok(None);
+    };
+
     crate::reports::validate_manifest_id(id)?;
     if org.is_empty() {
         return Err("active organization required".into());
@@ -280,9 +292,9 @@ pub async fn read_performance_report(
            AND json_extract(content, '$.source')='k6'
            AND json_extract(content, '$.data.scenario')=?
            AND json_extract(content, '$.data.environment')=?
-         ORDER BY (lower(json_extract(content, '$.commitSha')) = lower(?)) DESC,
-           observed_at DESC, CAST(json_extract(content, '$.attempt') AS INTEGER) DESC, fingerprint DESC LIMIT 1",
-        vec![org.into(), id.into(), collection.into(), scenario.into(), environment.into(), revision.unwrap_or_default().into()],
+           AND lower(json_extract(content, '$.commitSha')) = lower(?)
+         ORDER BY observed_at DESC, CAST(json_extract(content, '$.attempt') AS INTEGER) DESC, fingerprint DESC LIMIT 1",
+        vec![org.into(), id.into(), collection.into(), scenario.into(), environment.into(), revision.into()],
     )
     .await?
     .into_iter()
@@ -319,6 +331,7 @@ mod tests {
                 errors: 0,
                 skipped: 0,
                 duration: 1.0,
+                cases: vec![],
             },
         })
     }
