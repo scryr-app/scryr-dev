@@ -9,7 +9,7 @@ rust = { version = "1.99.1", profile = "minimal", components = [
     "clippy",
 ] }
 python = "3.14.6"
-uv = "0.13.5"
+uv = "0.13.12"
 node = "26.1.0"
 "npm:vite-plus" = "1.8.0"
 watchexec = "2.5.1"
