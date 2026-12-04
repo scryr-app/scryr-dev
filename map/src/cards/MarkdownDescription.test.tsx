@@ -72,13 +72,12 @@ it("omits raw HTML and blocks script URLs while preserving safe links", () => {
 
 it("allows a long preview to expand and collapse without cutting Markdown source", () => {
 	vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(400);
-	const getStyle = window.getComputedStyle;
-	vi.spyOn(window, "getComputedStyle").mockImplementation((element) => {
-		const style = getStyle(element);
-		style.lineHeight = "21px";
-		return style;
-	});
-	render(<MarkdownDescription source={"**Complete content**\n\n".repeat(30)} />);
+	render(
+		<>
+			<style>{"[data-expanded] > div { line-height: 21px; }"}</style>
+			<MarkdownDescription source={"**Complete content**\n\n".repeat(30)} />
+		</>,
+	);
 	const button = screen.getByRole("button", { name: "Show more" });
 	expect(button.getAttribute("aria-expanded")).toBe("false");
 	expect(document.getElementById(button.getAttribute("aria-controls")!)?.dataset.expanded).toBe(

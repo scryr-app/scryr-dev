@@ -7,6 +7,7 @@ import {
 	resolveSameOriginGraphqlEndpoint,
 	shouldRetrySameOriginGraphqlEndpoint,
 } from "./client";
+import { HealthCheckDocument } from "./generated";
 
 describe("GraphQL client endpoint resolution", () => {
 	it("resolves embedded relative endpoints against the served UI origin", () => {
@@ -71,6 +72,20 @@ describe("GraphQL requests", () => {
 			query: expect.stringContaining("query Name"),
 			variables: { id: "1" },
 			operationName: "Name",
+		});
+	});
+
+	it("sends the text of a generated query document", async () => {
+		const fetch = vi.fn().mockResolvedValue(Response.json({ data: { health: "ok" } }));
+		vi.stubGlobal("fetch", fetch);
+		setClerkTokenGetter(async () => "token");
+
+		await graphqlFetcher(HealthCheckDocument)();
+
+		const [, request] = fetch.mock.calls[0]!;
+		expect(JSON.parse(request.body)).toMatchObject({
+			query: HealthCheckDocument.toString(),
+			operationName: "HealthCheck",
 		});
 	});
 
