@@ -2,8 +2,8 @@
 #![allow(clippy::unused_async_trait_impl)] // async-graphql requires async field resolvers.
 
 use super::cards::{
-    ArtifactsCard, Card, CardType, DeploymentsCard, HealthCard, InfoCard, RuntimeCard, SecretsCard,
-    VulnerabilitiesCard, resolved_cards,
+    ArtifactsCard, Card, CardType, DeploymentsCard, HealthCard, InfoCard, MetricsCard, RuntimeCard,
+    SecretsCard, VulnerabilitiesCard, resolved_cards,
 };
 use super::json_access::{section_string_or_top, section_value};
 use async_graphql::{Object, SimpleObject};
@@ -68,6 +68,7 @@ impl Block {
     /// Rejects malformed card declarations and observations.
     pub async fn cards(&self) -> async_graphql::Result<Vec<Card>> {
         let kinds = resolved_cards(&self.raw_json).map_err(async_graphql::Error::new)?;
+        let has_metrics = kinds.contains(&CardType::Metrics);
         let mut cards = Vec::with_capacity(kinds.len());
         for kind in kinds {
             let card = match kind {
@@ -92,7 +93,11 @@ impl Block {
                         } else {
                             self.card_data("verificationResult")?
                         },
-                        performance: self.card_data("performanceResult")?,
+                        performance: if has_metrics {
+                            None
+                        } else {
+                            self.card_data("performanceResult")?
+                        },
                         checks: self.card_data("healthChecks")?.unwrap_or_default(),
                         missing_collectors: self
                             .card_data("missingHealthCollectors")?
@@ -123,6 +128,11 @@ impl Block {
                     RuntimeCard::from_manifest(self.raw_json.get("localServices"))
                         .map_err(async_graphql::Error::new)?,
                 ),
+                CardType::Metrics => Card::Metrics(MetricsCard {
+                    r#type: kind,
+                    reports: self.card_data("metricsResults")?.unwrap_or_default(),
+                    performance: self.card_data("performanceResult")?,
+                }),
             };
             cards.push(card);
         }

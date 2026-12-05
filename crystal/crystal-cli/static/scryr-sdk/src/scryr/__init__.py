@@ -17,6 +17,7 @@ from .delivery import (
     RollbackPolicy,
 )
 from .github import ActionStatusEvent, GithubActionJob, GithubActionRun, GithubActionsLog
+from .metrics import MetricQuery, PrometheusSource, UpperLimit
 from .metrics_source import CredentialRef, PostHogSource
 from .performance import K6Performance
 from .runtime import (
@@ -73,6 +74,7 @@ Link = _manifest.Link
 LocalService = _manifest.LocalService
 Manifest = _manifest.Manifest
 ManifestQuery = _manifest.ManifestQuery
+MetricsCollector = _manifest.MetricsCollector
 OtherDiagram = _manifest.OtherDiagram
 SecretRequirement = _manifest.SecretRequirement
 
@@ -123,17 +125,21 @@ __all__ = [
     "Manifest",
     "ManifestQuery",
     "Markdown",
+    "MetricQuery",
     "MetricTool",
+    "MetricsCollector",
     "MonitoringType",
     "OtherDiagram",
     "PostHogSource",
     "ProgrammingLanguage",
+    "PrometheusSource",
     "RollbackPolicy",
     "ScryrClient",
     "SecretRequirement",
     "SemVer",
     "TracingType",
     "TrivySecurity",
+    "UpperLimit",
     "Url",
     "Version",
     "WebFramework",

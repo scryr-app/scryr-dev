@@ -1,6 +1,6 @@
 //! Run manifest-declared collectors on demand or at intervals.
 use super::observations::{
-    delivery, health, junit, k6, secret_presence, security, settings, trivy,
+    delivery, health, junit, k6, metrics, secret_presence, security, settings, trivy,
 };
 use crate::args::CollectArgs;
 use serde::Deserialize;
@@ -32,6 +32,8 @@ enum Provider {
     GithubVulnerabilities,
     /// Local k6 JSON performance evidence.
     K6,
+    /// Time windows from a configured metrics backend.
+    Metrics,
     /// Local JSON with lint, type-check and test statuses.
     Health,
     /// Presence of declared secret names in the runner environment.
@@ -64,6 +66,8 @@ struct Collector {
     github_path: Option<String>,
     /// Public source names and their corresponding logical variable names.
     public_env_vars: Option<BTreeMap<String, String>>,
+    /// Validated configuration and its identity for live metrics collection.
+    metrics: Option<metrics::Declaration>,
 }
 
 /// A validated collector bound to its source manifest and next run time.
@@ -86,6 +90,7 @@ fn validate_collector(manifest: &Value, collector: &Collector) -> Result<(), Str
         Provider::SecretPresence => Some("secrets"),
         Provider::Junit
         | Provider::Health
+        | Provider::Metrics
         | Provider::Settings
         | Provider::Trivy
         | Provider::Sarif
@@ -137,6 +142,12 @@ fn validate_collector(manifest: &Value, collector: &Collector) -> Result<(), Str
     }
     if collector.provider != Provider::Settings && collector.public_env_vars.is_some() {
         return Err("publicEnvVars requires a settings collector".into());
+    }
+    if (collector.provider == Provider::Metrics) != collector.metrics.is_some() {
+        return Err(format!(
+            "{}: metrics settings are required for metrics collectors only",
+            collector.name
+        ));
     }
     if collector.provider != Provider::GithubVulnerabilities
         && (collector.github_repository.is_some()
@@ -190,6 +201,7 @@ fn discover<'a>(
                 github_alerts: None,
                 github_path: None,
                 public_env_vars: None,
+                metrics: None,
             });
         }
         for collector in collectors {
@@ -323,6 +335,18 @@ async fn collect_job(
         | Provider::Spdx
         | Provider::GithubVulnerabilities => collect_security(args, entrypoint, job).await,
         Provider::K6 => k6::run_manifest(args, entrypoint, job.manifest, &job.collector.name).await,
+        Provider::Metrics => {
+            metrics::run_manifest(
+                args,
+                job.manifest,
+                &job.collector.name,
+                job.collector
+                    .metrics
+                    .as_ref()
+                    .ok_or("Missing metrics settings")?,
+            )
+            .await
+        }
         Provider::Health => {
             health::run_manifest(
                 args,
@@ -413,6 +437,32 @@ mod tests {
         assert!(discover(&manifests, Some("missing"), false).is_err());
         let duplicates = json!([manifests[0], manifests[0]]);
         assert!(discover(&duplicates, None, false).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn discovery_requires_metrics_settings_for_the_metrics_provider() -> Result<(), String> {
+        let mut manifests = json!([{"manifestId": "api", "collectors": [{
+            "name": "live",
+            "provider": "metrics",
+            "metrics": {
+                "source": {"kind": "prometheus", "endpoint": "http://localhost:9090"},
+                "environment": "local",
+                "windowSeconds": 60,
+                "stepSeconds": 5,
+                "timeoutSeconds": 10,
+                "queries": [{"name": "Requests", "expression": "sum(rate(requests[1m]))", "unit": "1/s"}]
+            }
+        }]}]);
+        let collector = &manifests[0]["collectors"][0];
+        assert_eq!(discover(&manifests, Some("live"), false)?.len(), 1);
+        let mut mismatched = collector.clone();
+        mismatched["provider"] = json!("k6");
+        let wrong_provider =
+            json!([{"manifestId": "api", "performance": {}, "collectors": [mismatched]}]);
+        assert!(discover(&wrong_provider, None, false).is_err());
+        manifests[0]["collectors"][0]["metrics"] = Value::Null;
+        assert!(discover(&manifests, None, false).is_err());
         Ok(())
     }
 

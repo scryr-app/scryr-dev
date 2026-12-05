@@ -30,6 +30,7 @@ export type GetBlocksQuery = { blocks: Array<{ manifestId: string | null, name: 
       | { __typename: 'DeploymentsCard', type: Schema.CardType }
       | { __typename: 'HealthCard', type: Schema.CardType, missingCollectors: Array<string>, verification: { name: string, connection: string | null, result: { passing: number, failing: number, errors: number, skipped: number, commitSha: string | null, observedAt: string, reportUrl: string | null, cases: Array<{ name: string, suite: string, status: string, durationSeconds: number | null, output: string | null }> } | null } | null, performance: { name: string, scenario: string, environment: string, result: { commitSha: string, observedAt: string, reportUrl: string | null, requestsPerSecond: number, p95Ms: number, p95LimitMs: number, errorRate: number, errorRateLimit: number } | null } | null, checks: Array<{ name: string, commitSha: string, observedAt: string, checks: Array<{ name: string, category: Schema.HealthCategory, status: Schema.HealthCheckStatus }> }> }
       | { __typename: 'InfoCard', type: Schema.CardType }
+      | { __typename: 'MetricsCard', type: Schema.CardType, reports: Array<{ name: string, environment: string, windowSeconds: number, stepSeconds: number, observation: { observedAt: string, runId: string, windowStart: number, windowEnd: number, series: Array<{ name: string, unit: string, upperLimit: number | null, status: Schema.MetricStatus, points: Array<{ timestamp: number, value: number | null }> }> } | null }>, performance: { name: string, scenario: string, environment: string, result: { runId: string | null, commitSha: string, observedAt: string, reportUrl: string | null, requestsPerSecond: number, p95Ms: number, p95LimitMs: number, errorRate: number, errorRateLimit: number } | null } | null }
       | { __typename: 'RuntimeCard', type: Schema.CardType, serviceIds: Array<string>, services: Array<{ id: string, name: string, start: Array<string>, health: string, servicePort: number | null }> }
       | { __typename: 'SecretsCard', type: Schema.CardType, settings: { secretNames: Array<string>, uncollectedLayers: Array<string>, variables: Array<{ name: string, environment: string, sources: Array<{ layer: string, sourceName: string, value: string, observedAt: string }> }> } }
       | { __typename: 'VulnerabilitiesCard', type: Schema.CardType, reports: Array<{ name: string, source: string, result: { commitSha: string | null, observedAt: string, reportUrl: string | null, target: string | null, imageDigest: string | null, rawReportId: string | null, findings: Array<{ id: string, target: string, packageName: string, installedVersion: string, fixedVersion: string | null, affectedVersions: string | null, message: string | null, severity: Schema.SecuritySeverity }> } | null }> }
@@ -209,6 +210,47 @@ export const GetBlocksDocument = new TypedDocumentString(`
               message
               severity
             }
+          }
+        }
+      }
+      ... on MetricsCard {
+        type
+        reports {
+          name
+          environment
+          windowSeconds
+          stepSeconds
+          observation {
+            observedAt
+            runId
+            windowStart
+            windowEnd
+            series {
+              name
+              unit
+              upperLimit
+              status
+              points {
+                timestamp
+                value
+              }
+            }
+          }
+        }
+        performance {
+          name
+          scenario
+          environment
+          result {
+            runId
+            commitSha
+            observedAt
+            reportUrl
+            requestsPerSecond
+            p95Ms
+            p95LimitMs
+            errorRate
+            errorRateLimit
           }
         }
       }

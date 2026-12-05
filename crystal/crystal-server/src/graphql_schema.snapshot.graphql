@@ -186,7 +186,7 @@ type Block {
 """
 One typed card exposed by a block.
 """
-union Card = InfoCard | HealthCard | VulnerabilitiesCard | SecretsCard | ArtifactsCard | DeploymentsCard | RuntimeCard
+union Card = InfoCard | HealthCard | VulnerabilitiesCard | SecretsCard | ArtifactsCard | DeploymentsCard | RuntimeCard | MetricsCard
 
 """
 Presentation and evidence category selected by a manifest.
@@ -220,6 +220,10 @@ enum CardType {
 	Live service status and controls on the local machine.
 	"""
 	RUNTIME
+	"""
+	Performance metrics and load-test observations.
+	"""
+	METRICS
 }
 
 """
@@ -1364,6 +1368,134 @@ type LocalService {
 }
 
 """
+A single evaluation of a metrics query.
+"""
+type MetricPoint {
+	"""
+	Seconds since the Unix epoch.
+	"""
+	timestamp: Float!
+	"""
+	A finite sample, or a gap.
+	"""
+	value: Float
+}
+
+"""
+Samples and definition of a named query within one collection window.
+"""
+type MetricSeries {
+	"""
+	Manifest-defined display name.
+	"""
+	name: String!
+	"""
+	Manifest-defined unit of measure.
+	"""
+	unit: String!
+	"""
+	Inclusive upper limit in the configured unit.
+	"""
+	upperLimit: Float
+	"""
+	Query outcome.
+	"""
+	status: MetricStatus!
+	"""
+	Samples in increasing timestamp order.
+	"""
+	points: [MetricPoint!]!
+}
+
+"""
+The outcome of one configured range query.
+"""
+enum MetricStatus {
+	"""
+	The backend returned numeric samples.
+	"""
+	AVAILABLE
+	"""
+	The backend returned no usable samples.
+	"""
+	MISSING
+	"""
+	The backend could not complete the query.
+	"""
+	FAILED
+}
+
+"""
+Live and synthetic performance evidence.
+"""
+type MetricsCard {
+	"""
+	Category shared by the map's selectors.
+	"""
+	type: CardType!
+	"""
+	Latest window for each declared live collector.
+	"""
+	reports: [MetricsResult!]!
+	"""
+	Load-test evidence for the selected diagram revision.
+	"""
+	performance: PerformanceResult
+}
+
+"""
+Normalized evidence for a single collection.
+"""
+type MetricsObservation {
+	"""
+	Capture time.
+	"""
+	observedAt: String!
+	"""
+	Stable identity for the collected window.
+	"""
+	runId: String!
+	"""
+	Inclusive start of the window in epoch seconds.
+	"""
+	windowStart: Float!
+	"""
+	Inclusive end of the window in epoch seconds.
+	"""
+	windowEnd: Float!
+	"""
+	Collected results in configuration order.
+	"""
+	series: [MetricSeries!]!
+}
+
+"""
+A configured live collector and the most recent matching collection.
+"""
+type MetricsResult {
+	"""
+	Collector name.
+	"""
+	name: String!
+	"""
+	Target environment.
+	"""
+	environment: String!
+	"""
+	Configured lookback in seconds.
+	"""
+	windowSeconds: Int!
+	"""
+	Configured interval between query evaluations.
+	"""
+	stepSeconds: Int!
+	"""
+	Most recent matching collection, if ever collected.
+	"""
+	observation: MetricsObservation
+}
+
+"""
 Load-test results for an identified code revision.
 """
 type PerformanceObservation {
@@ -1375,6 +1507,10 @@ type PerformanceObservation {
 	Time the test was observed.
 	"""
 	observedAt: String!
+	"""
+	Identity of the load-test run.
+	"""
+	runId: String
 	"""
 	Browser-safe link to the producing CI run, when available.
 	"""

@@ -6,6 +6,7 @@ export type { InfoCardProps } from "./InfoCard";
 export { InfoCard } from "./InfoCard";
 export { ArtifactsCard, DeploymentsCard } from "./DeliveryCards";
 export { HealthCard } from "./HealthCard";
+export { MetricsCard } from "./MetricsCard";
 export { RuntimeCard } from "./RuntimeCard";
 export { SettingCard } from "./SettingCard";
 export { VulnerabilitiesCard } from "./VulnerabilitiesCard";

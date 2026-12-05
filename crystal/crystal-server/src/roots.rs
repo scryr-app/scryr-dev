@@ -296,6 +296,7 @@ fn performance_observation(report: Report) -> Option<PerformanceObservation> {
     Some(PerformanceObservation {
         commit_sha: report.commit_sha?,
         observed_at: report.observed_at.to_rfc3339(),
+        run_id: Some(report.run_id),
         report_url: report.report_url.filter(|value| is_report_link(value)),
         metrics,
     })

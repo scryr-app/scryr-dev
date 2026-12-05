@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from enum import Enum, StrEnum
+from json import dumps
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal, Never, override
 from urllib.parse import urlsplit
 
@@ -20,6 +21,7 @@ from pydantic import (
 )
 
 from .delivery import GitHubDelivery, GitHubRepository
+from .metrics import MetricQuery, MetricsConfiguration, PrometheusSource
 from .metrics_source import PostHogSource  # noqa: TC001
 from .performance import K6Performance
 from .report_path import validate_report_path
@@ -103,6 +105,7 @@ class CardType(StrEnum):
     ARTIFACTS = "artifacts"
     DEPLOYMENTS = "deployments"
     RUNTIME = "runtime"
+    METRICS = "metrics"
 
 
 LocalServiceId = Annotated[
@@ -192,6 +195,7 @@ class Collector(_Section):
         "health",
         "junit",
         "k6",
+        "metrics",
         "secret-presence",
         "settings",
         "trivy",
@@ -245,6 +249,9 @@ class Collector(_Section):
         exclude_if=lambda value: value is None,
         description="Optional repository-relative file or directory to scope GitHub alerts",
     )
+    metrics: MetricsConfiguration | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
     @field_validator("report_path", "github_path")
     @classmethod
@@ -253,6 +260,9 @@ class Collector(_Section):
 
     @model_validator(mode="after")
     def _validate_provider_settings(self) -> Collector:
+        if (self.provider == "metrics") != (self.metrics is not None):
+            msg = "The metrics configuration and metrics provider must be supplied together"
+            raise ValueError(msg)
         if (
             self.provider not in {"github-delivery", "github-vulnerabilities"}
             and self.token_env is not None
@@ -282,6 +292,68 @@ class Collector(_Section):
             msg = f"{self.provider} collector does not accept GitHub alert settings"
             raise ValueError(msg)
         return self
+
+
+class MetricsCollector(Collector):
+    """Read live performance metrics from a Prometheus-compatible backend."""
+
+    def __init__(  # noqa: PLR0913
+        self,
+        *,
+        name: str,
+        source: PrometheusSource,
+        environment: str,
+        queries: list[MetricQuery],
+        every_seconds: int | None = None,
+        window_seconds: int = 1800,
+        step_seconds: int = 60,
+        timeout_seconds: int = 10,
+    ) -> None:
+        """Define one or more queries that share a source, environment, and window."""
+        super().__init__(
+            name=name,
+            provider="metrics",
+            every_seconds=every_seconds,
+            metrics=MetricsConfiguration(
+                source=source,
+                environment=environment,
+                queries=queries,
+                window_seconds=window_seconds,
+                step_seconds=step_seconds,
+                timeout_seconds=timeout_seconds,
+            ),
+        )
+
+    @classmethod
+    def http(
+        cls, *, name: str, source: PrometheusSource, environment: str, job: str
+    ) -> MetricsCollector:
+        """Use the standard HTTP server histogram as translated by Prometheus."""
+        labels = f"job={dumps(job, ensure_ascii=False)}"
+        metric = "http_server_request_duration_seconds"
+        total = f"sum(rate({metric}_count{{{labels}}}[5m]))"
+        errors = f'sum(rate({metric}_count{{{labels},http_response_status_code=~"5.."}}[5m]))'
+        return cls(
+            name=name,
+            source=source,
+            environment=environment,
+            queries=[
+                MetricQuery(
+                    name="p95 latency",
+                    expression=(
+                        f"histogram_quantile(0.95, "
+                        f"sum by (le) (rate({metric}_bucket{{{labels}}}[5m])))"
+                    ),
+                    unit="s",
+                ),
+                MetricQuery(name="Request rate", expression=total, unit="{request}/s"),
+                MetricQuery(
+                    name="Server error rate",
+                    expression=f"100 * (({errors} or (0 * {total})) / {total})",
+                    unit="%",
+                ),
+            ],
+        )
 
 
 class Link(BaseModel):
@@ -754,6 +826,10 @@ class Manifest(BaseModel):
             raise ValueError(msg)
         if self.card_types and CardType.RUNTIME in self.card_types and not self.local_services:
             msg = "The Runtime card requires local_services"
+            raise ValueError(msg)
+        has_metrics = any(entry.provider == "metrics" for entry in self.collectors)
+        if has_metrics and self.manifest_id is None:
+            msg = "Metrics collectors require a stable manifest_id"
             raise ValueError(msg)
         return self
 

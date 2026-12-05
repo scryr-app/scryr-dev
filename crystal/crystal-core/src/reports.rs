@@ -150,6 +150,21 @@ pub enum ReportData {
         /// Measured request performance and corresponding thresholds.
         metrics: PerformanceMetrics,
     },
+    /// A named live metrics collection for a bounded time window.
+    Metrics {
+        /// Target environment.
+        environment: String,
+        /// Digest of the authored collector configuration.
+        configuration_id: String,
+        /// Start of the window as epoch seconds.
+        window_start: f64,
+        /// End of the window as epoch seconds.
+        window_end: f64,
+        /// Distance between query evaluations in seconds.
+        step_seconds: u32,
+        /// Results of the configured range queries.
+        series: Vec<crate::metrics::MetricSeries>,
+    },
     /// CI lint, type-check, and test check outcomes for a Git revision.
     Health {
         /// Checks completed or skipped in this collection.
@@ -290,6 +305,7 @@ impl Report {
             ReportData::Deployment { .. } => "deployment",
             ReportData::Security { .. } => "security",
             ReportData::Performance { .. } => "performance",
+            ReportData::Metrics { .. } => "metrics",
             ReportData::Health { .. } => "health",
             ReportData::Settings { .. } => "settings",
             ReportData::SecretPresence { .. } => "secretPresence",
@@ -372,6 +388,7 @@ impl Report {
                 environment,
                 metrics,
             } => self.validate_performance(scenario, environment, metrics)?,
+            ReportData::Metrics { .. } => self.validate_metrics()?,
             ReportData::Health { checks } => self.validate_health(checks)?,
             ReportData::Settings {
                 environment,
@@ -392,6 +409,35 @@ impl Report {
         }
         Ok(())
     }
+    fn validate_metrics(&self) -> Result<(), String> {
+        let ReportData::Metrics {
+            environment,
+            configuration_id,
+            window_start,
+            window_end,
+            step_seconds,
+            series,
+        } = &self.data
+        else {
+            return Err("expected a metrics report".into());
+        };
+        if self.source != "prometheus"
+            || self
+                .commit_sha
+                .as_deref()
+                .is_some_and(|sha| !is_full_commit_sha(sha))
+            || environment.trim().is_empty()
+            || environment.len() > 128
+            || configuration_id.len() != 64
+            || !configuration_id
+                .bytes()
+                .all(|byte| byte.is_ascii_hexdigit())
+        {
+            return Err("invalid metrics report source, environment, or configuration".into());
+        }
+        crate::metrics::validate_series(*window_start, *window_end, *step_seconds, series)
+    }
+
     fn validate_settings(
         &self,
         environment: &str,
@@ -613,6 +659,7 @@ impl Report {
             | ReportData::Delivery { .. }
             | ReportData::Security { .. }
             | ReportData::Performance { .. }
+            | ReportData::Metrics { .. }
             | ReportData::Health { .. }
             | ReportData::Settings { .. }
             | ReportData::SecretPresence { .. } => json!({}),
