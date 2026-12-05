@@ -274,12 +274,6 @@ export class Theme {
 		return "#ff0000";
 	}
 
-	// Get contrasting text color based on background lightness
-	getContrastingTextColor(backgroundColor: string): string {
-		void backgroundColor;
-		return "#FFFFFF";
-	}
-
 	toCSSVariables(): Record<string, string> {
 		return {
 			// Basic colors
