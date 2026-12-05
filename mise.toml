@@ -11,7 +11,6 @@ rust = { version = "1.99.1", profile = "minimal", components = [
 python = "3.14.6"
 uv = "0.13.12"
 node = "26.1.0"
-"npm:vite-plus" = "1.8.0"
 watchexec = "2.5.1"
 
 [settings]
@@ -22,8 +21,6 @@ python.uv_venv_auto = "create|source"
 dir = "{{config_root}}"
 
 [env]
-# Prefer the project toolchain; the mise-installed vp bootstraps dependencies.
-_.path = ["{{config_root}}/map/node_modules/.bin"]
 UV_CACHE_DIR = "{{config_root}}/.cache/uv"
 
 # What to execute (after mise install):
@@ -183,7 +180,7 @@ run = "cd manifest && uv run --locked ruff check --fix --unsafe-fixes . tests/sa
 
 [tasks."contribute:lint-fix:map"]
 description = "Fix auto-fixable TypeScript lint issues"
-run = "vp -C map run fix"
+run = "npm --prefix map run fix"
 
 [tasks."contribute:format"]
 description = "Format Rust, Python, and TypeScript code"
@@ -203,7 +200,7 @@ run = "cd manifest && uv run --locked ruff format . tests/samples/*/*.scry"
 
 [tasks."contribute:format:map"]
 description = "Format TypeScript code"
-run = "vp -C map run format"
+run = "npm --prefix map run format"
 
 [tasks."contribute:build"]
 description = "Build Rust, Python, and frontend artifacts for local development"
@@ -223,7 +220,7 @@ run = "cd manifest/scryr && uv build --sdist --wheel"
 
 [tasks."contribute:build:map"]
 description = "Build the frontend for local development"
-run = "vp -C map run build"
+run = "npm --prefix map run build"
 
 [tasks."contribute:seed:samples"]
 description = "Upload every sample manifest to the local GraphQL API and SQLite database"
@@ -487,7 +484,7 @@ run = "cd manifest && uv run --locked ruff check . tests/samples/*/*.scry"
 
 [tasks."verify:lint:map"]
 description = "Run Vite+ lint for TypeScript code"
-run = "vp -C map run lint"
+run = "npm --prefix map run lint"
 
 [tasks."verify:format"]
 description = "Check Rust, Python, and TypeScript formatting"
@@ -507,7 +504,7 @@ run = "cd manifest && uv run --locked ruff format --check . tests/samples/*/*.sc
 
 [tasks."verify:format:map"]
 description = "Check TypeScript formatting"
-run = "vp -C map run format:check"
+run = "npm --prefix map run format:check"
 
 [tasks."verify:types"]
 description = "Run Rust, Python, and TypeScript type checks"
@@ -532,7 +529,7 @@ run = [
 
 [tasks."verify:types:map"]
 description = "Run TypeScript type checks"
-run = "vp -C map run typecheck"
+run = "npm --prefix map run typecheck"
 
 [tasks."verify:test:unit"]
 description = "Run all unit test suites"
@@ -619,7 +616,7 @@ mv -f "$scratch/trivy.json" "$report_dir/trivy.json"
 
 [tasks."verify:test:unit:map"]
 description = "Run frontend unit tests"
-run = "vp -C map run test"
+run = "npm --prefix map run test"
 
 [tasks."verify:test:integration"]
 description = "Run integration test suites"
@@ -659,11 +656,11 @@ run = "mise run verify:test:unit:map"
 
 [tasks."verify:cards"]
 description = "Build and test DOM card layout and 3D interaction in Chrome with isolated fixtures"
-run = ["mise run contribute:build:map", "vp -C map run test:cards"]
+run = ["mise run contribute:build:map", "npm --prefix map run test:cards"]
 
 [tasks."verify:editor"]
 description = "Build and test the standalone source editor in Chrome; requires network"
-run = ["mise run release:build", "vp -C map run test:editor"]
+run = ["mise run release:build", "npm --prefix map run test:editor"]
 
 [tasks."verify:release:smoke"]
 description = "Smoke-test the existing release:build binary outside the checkout; requires network on first run"
@@ -904,7 +901,7 @@ run = "cd manifest && uv sync --locked --all-packages"
 [tasks."internal:dependencies:map"]
 description = "Install TypeScript frontend dependencies"
 hide = true
-run = "vp -C map install --frozen-lockfile"
+run = "npm --prefix map ci"
 
 [tasks."internal:dependencies:docs"]
 description = "Install documentation site dependencies"
@@ -919,7 +916,7 @@ run = "cargo build --manifest-path crystal/Cargo.toml --locked -p crystal-cli --
 [tasks."internal:generate:map"]
 description = "Generate TypeScript GraphQL client code"
 hide = true
-run = "vp -C map run codegen"
+run = "npm --prefix map run codegen"
 
 [tasks."internal:embed:manifest"]
 description = "Refresh the crate-local Python SDK copy embedded in crystal-cli packages"
@@ -944,8 +941,8 @@ run = '''
 #!/usr/bin/env bash
 set -eu
 
-vp -C map install --frozen-lockfile
-VITE_DEBUG=false VITE_GRAPHQL_ENDPOINT=/graphql VITE_SCRYR_AUTH_MODE=local vp -C map run build
+npm --prefix map ci
+VITE_DEBUG=false VITE_GRAPHQL_ENDPOINT=/graphql VITE_SCRYR_AUTH_MODE=local npm --prefix map run build
 
 rm -rf crystal/crystal-server/static/map
 mkdir -p crystal/crystal-server/static/map
@@ -1154,11 +1151,12 @@ def main():
             require("CLOUD_GRAPHQL_URL")
             env["VITE_GRAPHQL_ENDPOINT"] = os.environ["CLOUD_GRAPHQL_URL"]
         cmd = [
-            "vp",
-            "-C",
+            "npm",
+            "--prefix",
             "map",
             "run",
             "dev",
+            "--",
             "--host",
             "127.0.0.1",
             "--strictPort",
@@ -1298,8 +1296,8 @@ def main(action):
         env = cloud_ui_env()
         if action == "embed":
             env["VITE_GRAPHQL_ENDPOINT"] = "/graphql"
-        run("vp", "-C", "map", "install", "--frozen-lockfile")
-        run("vp", "-C", "map", "run", "build", env=env)
+        run("npm", "--prefix", "map", "ci")
+        run("npm", "--prefix", "map", "run", "build", env=env)
         if action == "embed":
             destination = ROOT / "crystal/crystal-server/static/map"
             shutil.rmtree(destination)

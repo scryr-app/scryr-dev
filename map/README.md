@@ -5,10 +5,10 @@ Frontend for the Scryr architecture map.
 Vite+ runs development, builds, tests, formatting, linting, and type checks.
 Package scripts use `vp exec` for Playwright, GraphQL generation, and build
 preparation. Root mise tasks remain the contributor and CI entrypoints.
-Mise pins Vite+ and prefers the project-local `vp` after dependency installation;
-the mise-installed copy bootstraps fresh checkouts. `vp install --frozen-lockfile`
-uses the checked-in npm lockfile.
-`vp run check` runs formatting, lint, and TypeScript checks together.
+Mise provides Node.js and npm. The Map setup task installs the locked project
+dependencies with `npm ci`, including the version of Vite+ used by all package
+scripts. From this directory, `npm run check` runs formatting, lint, and
+TypeScript checks together.
 
 ## What It Does
 
