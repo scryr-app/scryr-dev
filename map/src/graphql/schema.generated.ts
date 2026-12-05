@@ -152,7 +152,7 @@ export type Block = {
 };
 
 /** One typed card exposed by a block. */
-export type Card = ArtifactsCard | DeploymentsCard | HealthCard | InfoCard | SecretsCard | VulnerabilitiesCard;
+export type Card = ArtifactsCard | DeploymentsCard | HealthCard | InfoCard | RuntimeCard | SecretsCard | VulnerabilitiesCard;
 
 /** Presentation and evidence category selected by a manifest. */
 export enum CardType {
@@ -164,6 +164,8 @@ export enum CardType {
   Health = 'HEALTH',
   /** Static description, technology, and links. */
   Info = 'INFO',
+  /** Live service status and controls on the local machine. */
+  Runtime = 'RUNTIME',
   /** Availability of required secret names. */
   Secrets = 'SECRETS',
   /** Dependency or image vulnerabilities. */
@@ -821,6 +823,21 @@ export type Link = {
   siteName?: Maybe<Scalars['String']['output']>;
 };
 
+/** One service's local startup command and readiness endpoint. */
+export type LocalService = {
+  __typename?: 'LocalService';
+  /** Local HTTP readiness URL, including the host port. */
+  health: Scalars['String']['output'];
+  /** Stable identifier used by the local runner. */
+  id: Scalars['String']['output'];
+  /** Name displayed on the Runtime card. */
+  name: Scalars['String']['output'];
+  /** Internal service port when it differs from the host port. */
+  servicePort?: Maybe<Scalars['Int']['output']>;
+  /** Foreground startup command and arguments. */
+  start: Array<Scalars['String']['output']>;
+};
+
 /** Load-test results for an identified code revision. */
 export type PerformanceObservation = {
   __typename?: 'PerformanceObservation';
@@ -919,6 +936,17 @@ export type QueryRootReportHistoryArgs = {
   limit?: Scalars['Int']['input'];
   manifestId: Scalars['String']['input'];
   offset?: Scalars['Int']['input'];
+};
+
+/** Services referenced by this block's local runtime card. */
+export type RuntimeCard = {
+  __typename?: 'RuntimeCard';
+  /** Service IDs in declaration order, including legacy references. */
+  serviceIds: Array<Scalars['String']['output']>;
+  /** Service commands and ports declared in the manifest. */
+  services: Array<LocalService>;
+  /** Category shared by the map's selectors. */
+  type: CardType;
 };
 
 /** A persisted Scryr map artifact available in storage. */

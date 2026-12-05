@@ -70,6 +70,40 @@ For `contribute:cloud:remote-map`, set `CLOUD_GRAPHQL_URL` to an HTTPS Fly
 `/graphql` endpoint and allow the local Vite origin in Fly's CORS configuration.
 This mode does not start a local Rust server.
 
+### Local runtime controls
+
+Run `mise run contribute:oss:runtime` from the checkout root to enable actions
+for services declared in the local `index.scry`. Open Map and select **Runtime**
+in the Scryr diagram to view startup commands and ports and to **Start**,
+**Restart**, or **Check** a service. The card shows the last check beneath each
+service name and recent output from managed services in **Logs**. Start Map
+from the terminal with `mise run contribute:oss:map` if it is down. A service started in another
+terminal can be checked on the card and restarted from its original terminal.
+
+Each `LocalService` declares the foreground command, loopback readiness URL,
+and optional internal service port in Python. The runner loads the local
+checkout's declarations at startup. Restart the runner to pick up changes to
+those declarations. When you stop the runner, its managed services stop.
+
+Once the API is ready, upload the checkout's `index.scry` from a temporary
+directory to see the Runtime card on the Scryr CLI block. This keeps nested
+development projects and tool caches out of the uploaded source snapshot.
+
+```bash
+scryr_manifest_dir=$(mktemp -d)
+cp index.scry "$scryr_manifest_dir/index.scry"
+crystal/target/debug/scryr push --manifest-dir "$scryr_manifest_dir" \
+  --endpoint http://127.0.0.1:8000/graphql
+rm -r "$scryr_manifest_dir"
+```
+
+For an isolated OSS worktree, set `SCRYR_LOCAL_API_PORT`, `SCRYR_LOCAL_MAP_PORT`,
+and `SCRYR_LOCAL_STATE_DIR` before starting the runner and Map. Use the same port
+variables when uploading the diagram so its declared ports match the services.
+Set `SCRYR_LOCAL_RUNTIME_MANIFESTS` to a colon-separated list of additional
+trusted local `index.scry` paths to enable actions for diagrams from other
+checkouts. Those commands run from their own manifest directory.
+
 ### Generation and builds
 
 ```bash

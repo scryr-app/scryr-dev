@@ -5,6 +5,7 @@ import {
 	DeploymentsCard,
 	HealthCard,
 	InfoCard,
+	RuntimeCard,
 	SettingCard,
 	VulnerabilitiesCard,
 } from "@/cards";
@@ -160,6 +161,8 @@ export function Block({
 						assessments={blockData?.deliveryAssessments ?? []}
 					/>
 				);
+			case "RuntimeCard":
+				return <RuntimeCard serviceIds={card.serviceIds} services={card.services} />;
 		}
 	};
 	const allCards = blockData

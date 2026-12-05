@@ -16,7 +16,11 @@ export interface SceneLight {
 	color: string;
 	intensity: number;
 }
+export type CardStatusTone = "success" | "info" | "alert" | "error" | "critical";
+type CardColorPair = { background: string; foreground: string };
+
 export interface ThemeAppearance {
+	cardPalette: Record<CardStatusTone | "action", CardColorPair>;
 	textures: {
 		wall: "ribbed" | "crystal" | "leather" | "celestial" | "porcelain" | "sunkenStone" | "velvet";
 		card?: "parchment" | "porcelain" | "seaGlass" | "oracle";
@@ -81,6 +85,14 @@ const matte: SurfaceStyle = {
 };
 
 export const industrialAppearance: ThemeAppearance = {
+	cardPalette: {
+		success: { background: "#dceee2", foreground: "#175b42" },
+		info: { background: "#dfebf7", foreground: "#244d72" },
+		alert: { background: "#f7ebd5", foreground: "#704d13" },
+		error: { background: "#fae4de", foreground: "#8b3526" },
+		critical: { background: "#f7dae0", foreground: "#841e3a" },
+		action: { background: "#285e51", foreground: "#f6fff9" },
+	},
 	textures: { wall: "ribbed", wallBrightness: 1, glowCore: 0, glowRim: 0 },
 	shapes: {
 		flatFaces: false,
@@ -127,6 +139,14 @@ export const industrialAppearance: ThemeAppearance = {
 };
 
 export const neonAppearance: ThemeAppearance = {
+	cardPalette: {
+		success: { background: "#103a33", foreground: "#9ef6cd" },
+		info: { background: "#202f62", foreground: "#c4d3ff" },
+		alert: { background: "#48320b", foreground: "#ffcf73" },
+		error: { background: "#56252c", foreground: "#ffc1b6" },
+		critical: { background: "#57244c", foreground: "#ffbcf0" },
+		action: { background: "#a792ff", foreground: "#24114f" },
+	},
 	textures: {
 		wall: "crystal",
 		wallBrightness: 0.16,
@@ -220,6 +240,14 @@ export const neonAppearance: ThemeAppearance = {
 
 /** A candlelit reading room: leather bindings, aged paper and antique brass. */
 export const grimoireAppearance: ThemeAppearance = {
+	cardPalette: {
+		success: { background: "#244438", foreground: "#d3edb5" },
+		info: { background: "#35304b", foreground: "#e3d1f9" },
+		alert: { background: "#573b19", foreground: "#fce1a0" },
+		error: { background: "#532e24", foreground: "#ffc0a5" },
+		critical: { background: "#5c2537", foreground: "#ffb5ca" },
+		action: { background: "#d8b273", foreground: "#352113" },
+	},
 	textures: {
 		wall: "leather",
 		wallBrightness: 1,
@@ -298,6 +326,14 @@ export const grimoireAppearance: ThemeAppearance = {
 
 /** Midnight observatory instruments in blue lacquer and brushed brass. */
 export const celestialAppearance: ThemeAppearance = {
+	cardPalette: {
+		success: { background: "#183c37", foreground: "#b4ebc9" },
+		info: { background: "#243c5e", foreground: "#d0e1fc" },
+		alert: { background: "#533f23", foreground: "#ffe0a3" },
+		error: { background: "#552e31", foreground: "#ffc6bc" },
+		critical: { background: "#53233f", foreground: "#ffc1e6" },
+		action: { background: "#eccd84", foreground: "#281f13" },
+	},
 	textures: {
 		wall: "celestial",
 		wallBrightness: 0.9,
@@ -380,6 +416,14 @@ export const celestialAppearance: ThemeAppearance = {
 
 /** Lightly glazed ivory porcelain with cobalt painting and gold kintsugi. */
 export const porcelainAppearance: ThemeAppearance = {
+	cardPalette: {
+		success: { background: "#e2efe6", foreground: "#13543b" },
+		info: { background: "#e1edfb", foreground: "#244f85" },
+		alert: { background: "#f7ecd4", foreground: "#705014" },
+		error: { background: "#f9e4e4", foreground: "#883d41" },
+		critical: { background: "#f6e0ec", foreground: "#842d58" },
+		action: { background: "#255c90", foreground: "#f7fbff" },
+	},
 	textures: {
 		wall: "porcelain",
 		wallBrightness: 1.04,
@@ -465,6 +509,14 @@ export const porcelainAppearance: ThemeAppearance = {
 
 /** Rolling ocean light, wave-carved surfaces and translucent sea glass. */
 export const sunkenAppearance: ThemeAppearance = {
+	cardPalette: {
+		success: { background: "#143e37", foreground: "#b3eed2" },
+		info: { background: "#153a4c", foreground: "#bae5f4" },
+		alert: { background: "#503c1f", foreground: "#ffe0a3" },
+		error: { background: "#542f31", foreground: "#ffcbbb" },
+		critical: { background: "#56273c", foreground: "#ffc4d7" },
+		action: { background: "#8dd2c4", foreground: "#0c302e" },
+	},
 	textures: {
 		wall: "sunkenStone",
 		wallBrightness: 0.95,
@@ -556,6 +608,14 @@ export const sunkenAppearance: ThemeAppearance = {
 
 /** Deep plum velvet and lavender sheen with soft gold sanctuary light. */
 export const velvetAppearance: ThemeAppearance = {
+	cardPalette: {
+		success: { background: "#e4ecdc", foreground: "#395645" },
+		info: { background: "#e1edf0", foreground: "#355563" },
+		alert: { background: "#f4e9d1", foreground: "#724d18" },
+		error: { background: "#f6e3da", foreground: "#873d35" },
+		critical: { background: "#f3dfeb", foreground: "#793150" },
+		action: { background: "#655171", foreground: "#fff4fb" },
+	},
 	textures: {
 		wall: "velvet",
 		wallBrightness: 0.9,
