@@ -52,7 +52,7 @@ api = Manifest(
 
 Use a stable `manifest_id` for evidence. Info reads the block's `Info` section and
 related diagrams. Health also reads existing JUnit and k6 evidence.
-Vulnerabilities reads Trivy findings. Artifacts and Deployments share the
+Vulnerabilities groups Trivy, SARIF, CycloneDX, SPDX, and GitHub findings by collector. Artifacts and Deployments share the
 configured GitHub delivery snapshot.
 
 Run lint, type checks, and tests in CI and write a health report next to the

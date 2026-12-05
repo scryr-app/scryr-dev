@@ -12,7 +12,7 @@ use std::{path::Path, time::SystemTime};
 /// The fields used from Trivy's native JSON report.
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
-struct TrivyReport {
+pub(super) struct TrivyReport {
     /// Report format version.
     schema_version: u32,
     /// Kind of artifact analyzed by Trivy.
@@ -107,17 +107,17 @@ fn finding_key(finding: &SecurityFinding) -> (&str, &str, &str, &str) {
 
 impl TrivyReport {
     /// Parse Trivy format v2, including scans with an empty result list.
-    fn parse(json: &str) -> Result<Self, String> {
+    pub(super) fn parse(json: &str) -> Result<Self, String> {
         let report: Self = serde_json::from_str(json)
             .map_err(|error| format!("Invalid Trivy JSON report: {error}"))?;
         if report.schema_version != 2
             || !matches!(
                 report.artifact_type.as_str(),
-                "repository" | "filesystem" | "container_image"
+                "repository" | "filesystem" | "container_image" | "sbom" | "spdx" | "cyclonedx"
             )
         {
             return Err(
-                "Expected a version 2 Trivy repository, filesystem, or container image report"
+                "Expected a version 2 Trivy repository, filesystem, container image, or SBOM report"
                     .into(),
             );
         }
@@ -180,7 +180,7 @@ impl TrivyReport {
     }
 
     /// Project comparable scanner findings without including the rest of the raw report.
-    fn findings(self) -> Result<Vec<SecurityFinding>, String> {
+    pub(super) fn findings(self) -> Result<Vec<SecurityFinding>, String> {
         let mut findings = Vec::new();
         for result in self.results {
             let target = target_label(&result.target);
@@ -201,6 +201,8 @@ impl TrivyReport {
                     fixed_version: vulnerability
                         .fixed_version
                         .filter(|value| !value.trim().is_empty()),
+                    affected_versions: None,
+                    message: None,
                     severity,
                 });
             }
@@ -223,22 +225,23 @@ pub(crate) async fn run_manifest(
     entrypoint: &Path,
     manifest: &Value,
     name: &str,
+    report_path: Option<&str>,
 ) -> Result<(), String> {
     let manifest_id = manifest["manifestId"]
         .as_str()
         .ok_or("Missing manifest ID")?;
     validate_manifest_id(manifest_id)?;
-    let path = manifest["security"]["reportPath"]
-        .as_str()
+    let path = report_path
+        .or_else(|| manifest["security"]["reportPath"].as_str())
         .ok_or("Missing security reportPath")?
         .to_owned();
     let directory = entrypoint
         .parent()
         .ok_or("Missing manifest directory")?
         .to_owned();
-    let (scan, modified) = tokio::task::spawn_blocking(move || {
+    let (scan, modified, raw) = tokio::task::spawn_blocking(move || {
         let (json, modified) = local_report::read(&path, &directory, "Trivy")?;
-        Ok::<_, String>((TrivyReport::parse(&json)?, modified))
+        Ok::<_, String>((TrivyReport::parse(&json)?, modified, json))
     })
     .await
     .map_err(|error| error.to_string())??;
@@ -272,6 +275,7 @@ pub(crate) async fn run_manifest(
         observed_at,
         report_url,
         data: ReportData::Security {
+            raw_report: Some(raw),
             target: scan.target(),
             image_digest: scan.image_digest(),
             findings: scan.findings()?,

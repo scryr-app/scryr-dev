@@ -1,15 +1,7 @@
-.summary {
-	display: flex;
-	flex-wrap: wrap;
-	justify-content: space-between;
-	gap: 4px 10px;
-	margin: 0;
-}
-
 .facts {
 	display: grid;
 	grid-template-columns: max-content minmax(0, 1fr);
-	gap: 1px 10px;
+	gap: 4px 12px;
 	margin: 6px 0;
 }
 
@@ -19,25 +11,157 @@
 }
 
 .facts dd,
-.package,
 .note {
 	margin: 0;
 }
 
-.findings {
-	display: grid;
-	gap: 6px;
-	margin: 8px 0 0;
+.report + .report {
+	margin-top: 16px;
+}
+.section {
+	margin: 14px 0 0;
+	padding-top: 12px;
+	border-top: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+}
+.section h4,
+.section summary {
+	margin: 0;
+	font-weight: 650;
+}
+.section summary {
+	cursor: pointer;
+}
+.scroller {
+	overflow-x: auto;
+	margin-top: 8px;
+}
+.details,
+.matrix {
+	border-collapse: collapse;
+	font-size: 12px;
+	line-height: 1.25;
+	font-variant-numeric: tabular-nums;
+}
+.details th,
+.details td {
+	border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+.details {
+	min-width: 100%;
+}
+.details th,
+.details td {
+	padding: 4px 8px;
+	text-align: left;
+	white-space: nowrap;
+}
+.matrix {
+	--tile-size: clamp(42px, 10.5cqi, 58px);
+	width: max-content;
+	font-size: calc(var(--tile-size) * 0.24);
+	border-collapse: separate;
+	border-spacing: clamp(2px, 0.5cqi, 3px);
+	margin-inline: auto;
+	table-layout: auto;
+	text-align: center;
+}
+.matrix th,
+.matrix td {
 	padding: 0;
-	list-style: none;
 }
-
-.findings li {
-	padding: 6px 8px;
-	border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
-	border-radius: 6px;
+.matrix th:first-child {
+	min-width: clamp(48px, 12cqi, 72px);
+	text-align: left;
+	white-space: nowrap;
 }
-
-.severity {
+.summaryValue {
+	color: inherit;
+	font: inherit;
+	background: transparent;
+	border: 0;
+	padding: 0;
+	cursor: help;
+}
+.summaryValue:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: -2px;
+}
+.reportTooltip {
+	position: fixed;
+	z-index: 2147483647;
+	pointer-events: none;
+	box-sizing: border-box;
+	max-width: min(260px, calc(100vw - 8px));
+	max-height: 48vh;
+	overflow: auto;
+	overflow-wrap: anywhere;
+	padding: 6px 9px;
+	border-radius: 4px;
+	background: CanvasText;
+	color: Canvas;
+	font:
+		13px/1.4 system-ui,
+		sans-serif;
+}
+.matrix thead th {
+	white-space: nowrap;
+	overflow-wrap: normal;
 	text-transform: capitalize;
+}
+.matrix td > :is(span, button) {
+	display: grid;
+	width: var(--tile-size);
+	aspect-ratio: 1;
+	place-items: center;
+	border-radius: 4px;
+	background: color-mix(in srgb, currentColor 4%, transparent);
+}
+.matrix td[data-severity] button {
+	background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.matrix td[data-severity="CRITICAL"] button,
+.matrix td[data-severity="HIGH"] button {
+	background: color-mix(in srgb, #e66e39 27%, transparent);
+	font-weight: 700;
+}
+
+.summaryPanel {
+	margin-bottom: clamp(8px, 2cqi, 16px);
+}
+.summaryPanel .scroller {
+	margin-top: clamp(4px, 1cqi, 8px);
+}
+.summaryPanel h3,
+.summaryPanel p {
+	margin: 0;
+}
+.findingsSection {
+	position: relative;
+}
+.findingsSection summary {
+	margin-inline-end: 36px;
+	line-height: 28px;
+}
+.download {
+	position: absolute;
+	inset-inline-end: 0;
+	inset-block-start: 0;
+	display: grid;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: 0;
+	border-radius: 5px;
+	background: transparent;
+	color: inherit;
+	cursor: pointer;
+}
+.download:focus-visible {
+	outline: 2px solid var(--card-text);
+	outline-offset: 2px;
+}
+.download:disabled {
+	opacity: 0.6;
+	cursor: default;
 }

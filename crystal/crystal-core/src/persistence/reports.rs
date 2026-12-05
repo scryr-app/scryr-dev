@@ -24,7 +24,14 @@ pub async fn record_report(
         snapshot.validate_for_manifest(id)?;
     }
     let serialized = serde_json::to_string(&report).map_err(|e| e.to_string())?;
-    if serialized.len() > 2_000_000 {
+    let raw_size = match &report.data {
+        crate::reports::ReportData::Security {
+            raw_report: Some(raw),
+            ..
+        } => serde_json::to_string(raw).map_err(|e| e.to_string())?.len(),
+        _ => 0,
+    };
+    if serialized.len().saturating_sub(raw_size) > 2_000_000 {
         return Err("report exceeds 2 MB".into());
     }
     let fingerprint = Sha256::digest(serialized.as_bytes()).iter().fold(
@@ -74,11 +81,11 @@ pub async fn record_report(
     Ok(count > 0)
 }
 
-async fn query(
+async fn query_strings(
     pool: &DatabasePool,
     sql: &'static str,
     params: Vec<String>,
-) -> Result<Vec<Report>, String> {
+) -> Result<Vec<String>, String> {
     schema::ensure_table(pool).await?;
     let contents: Vec<String> = match pool {
         DatabasePool::Sqlite(p) => {
@@ -107,7 +114,16 @@ async fn query(
             out
         }
     };
-    contents
+    Ok(contents)
+}
+
+async fn query(
+    pool: &DatabasePool,
+    sql: &'static str,
+    params: Vec<String>,
+) -> Result<Vec<Report>, String> {
+    query_strings(pool, sql, params)
+        .await?
         .into_iter()
         .map(|s| serde_json::from_str(&s).map_err(|e| e.to_string()))
         .collect()
@@ -127,7 +143,7 @@ pub async fn read_reports(
     if org.is_empty() || !(1..=100).contains(&limit) {
         return Err("organization and limit 1..100 required".into());
     }
-    query(pool,"SELECT content FROM manifest_reports WHERE clerk_org_id=? AND manifest_id=? ORDER BY observed_at DESC, CAST(json_extract(content, '$.attempt') AS INTEGER) DESC, fingerprint DESC LIMIT ? OFFSET ?",vec![org.into(),id.into(),limit.to_string(),offset.to_string()]).await
+    query(pool,"SELECT json_remove(content,'$.data.rawReport') FROM manifest_reports WHERE clerk_org_id=? AND manifest_id=? ORDER BY observed_at DESC, CAST(json_extract(content, '$.attempt') AS INTEGER) DESC, fingerprint DESC LIMIT ? OFFSET ?",vec![org.into(),id.into(),limit.to_string(),offset.to_string()]).await
 }
 
 /// Read only the newest delivery snapshot, without unrelated reports hiding it.
@@ -184,20 +200,38 @@ pub async fn read_security_report(
     org: &str,
     id: &str,
     collector_name: &str,
+    source: &str,
     revision: Option<&str>,
-) -> Result<Option<Report>, String> {
+) -> Result<Option<(Report, Option<String>)>, String> {
     crate::reports::validate_manifest_id(id)?;
     if org.is_empty() {
         return Err("active organization required".into());
     }
-    Ok(query(
+    query_strings(
         pool,
-        "SELECT content FROM manifest_reports WHERE clerk_org_id=? AND manifest_id=? AND kind='security' AND scope=? AND json_extract(content, '$.source')='trivy' ORDER BY (lower(json_extract(content, '$.commitSha')) = lower(?)) DESC, observed_at DESC, CAST(json_extract(content, '$.attempt') AS INTEGER) DESC, fingerprint DESC LIMIT 1",
-        vec![org.into(), id.into(), collector_name.into(), revision.unwrap_or_default().into()],
+        "SELECT json_array(json_remove(content,'$.data.rawReport'), CASE WHEN json_type(content,'$.data.rawReport')='text' THEN fingerprint END) FROM manifest_reports WHERE clerk_org_id=? AND manifest_id=? AND kind='security' AND scope=? AND json_extract(content, '$.source')=? ORDER BY (lower(json_extract(content, '$.commitSha')) = lower(?)) DESC, observed_at DESC, CAST(json_extract(content, '$.attempt') AS INTEGER) DESC, (json_type(content,'$.data.rawReport')='text') DESC, fingerprint DESC LIMIT 1",
+        vec![org.into(), id.into(), collector_name.into(), source.into(), revision.unwrap_or_default().into()],
     )
     .await?
     .into_iter()
-    .next())
+    .next().map(|row| serde_json::from_str(&row).map_err(|e| e.to_string())).transpose()
+}
+
+/// Fetch an immutable scanner export in the active organization.
+/// # Errors
+/// Returns a storage error if the report cannot be read.
+pub async fn read_raw_security_report(
+    pool: &DatabasePool,
+    org: &str,
+    fingerprint: &str,
+) -> Result<Option<String>, String> {
+    if org.is_empty()
+        || fingerprint.len() != 64
+        || !fingerprint.bytes().all(|b| b.is_ascii_hexdigit())
+    {
+        return Err("invalid organization or report ID".into());
+    }
+    Ok(query_strings(pool, "SELECT json_extract(content,'$.data.rawReport') FROM manifest_reports WHERE clerk_org_id=? AND fingerprint=? AND kind='security' AND json_type(content,'$.data.rawReport')='text' LIMIT 1", vec![org.into(),fingerprint.into()]).await?.into_iter().next())
 }
 
 /// Read CI check evidence for this collector and diagram commit.

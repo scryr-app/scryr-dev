@@ -138,13 +138,7 @@ export function Block({
 					/>
 				);
 			case "VulnerabilitiesCard":
-				return (
-					<VulnerabilitiesCard
-						security={card.security}
-						diagramCommitSha={diagramCommitSha}
-						owner={owners}
-					/>
-				);
+				return <VulnerabilitiesCard reports={card.reports} diagramCommitSha={diagramCommitSha} />;
 			case "SecretsCard":
 				return <SecretsCard requirements={card.requirements} />;
 			case "ArtifactsCard":

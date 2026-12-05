@@ -31,8 +31,15 @@ export type GetBlocksQuery = { blocks: Array<{ manifestId: string | null, name: 
       | { __typename: 'HealthCard', type: Schema.CardType, missingCollectors: Array<string>, verification: { name: string, connection: string | null, result: { passing: number, failing: number, errors: number, skipped: number, commitSha: string | null, observedAt: string, reportUrl: string | null, cases: Array<{ name: string, suite: string, status: string, durationSeconds: number | null, output: string | null }> } | null } | null, performance: { name: string, scenario: string, environment: string, result: { commitSha: string, observedAt: string, reportUrl: string | null, requestsPerSecond: number, p95Ms: number, p95LimitMs: number, errorRate: number, errorRateLimit: number } | null } | null, checks: Array<{ name: string, commitSha: string, observedAt: string, checks: Array<{ name: string, category: Schema.HealthCategory, status: Schema.HealthCheckStatus }> }> }
       | { __typename: 'InfoCard', type: Schema.CardType }
       | { __typename: 'SecretsCard', type: Schema.CardType, requirements: Array<{ name: string, environment: string, status: Schema.SecretStatus, observedAt: string | null }> }
-      | { __typename: 'VulnerabilitiesCard', type: Schema.CardType, security: { name: string, result: { commitSha: string, observedAt: string, reportUrl: string | null, target: string | null, imageDigest: string | null, findings: Array<{ id: string, target: string, packageName: string, installedVersion: string, fixedVersion: string | null, severity: Schema.SecuritySeverity }> } | null } | null }
+      | { __typename: 'VulnerabilitiesCard', type: Schema.CardType, reports: Array<{ name: string, source: string, result: { commitSha: string | null, observedAt: string, reportUrl: string | null, target: string | null, imageDigest: string | null, rawReportId: string | null, findings: Array<{ id: string, target: string, packageName: string, installedVersion: string, fixedVersion: string | null, affectedVersions: string | null, message: string | null, severity: Schema.SecuritySeverity }> } | null }> }
     >, delivery: { kind: Schema.DeliveryProvider, tasks: { collect: { limit: number, verifyAttestations: boolean }, verify: { limit: number, verifyAttestations: boolean } }, repository: { host: string, owner: string, name: string }, builds: { workflow: string, artifactNames: Array<string> }, releases: { includeDrafts: boolean, includePrereleases: boolean }, environments: Array<{ name: string, deployments: { environment: string, task: string }, runtime: { workflow: string, artifactName: string, schema: string, maxAgeSeconds: number } | null, compatibility: { workflow: string, artifactName: string, schema: string, maxAgeSeconds: number } | null, rollback: { requireArtifactAvailable: boolean, requireVerifiedProvenance: boolean, requireCompatibilityEvidence: boolean } }> } | null, deliverySnapshot: { host: string, repository: string, observedAt: string, sources: Array<{ category: Schema.DeliverySourceCategory, environment: string | null, state: Schema.DeliveryEvidenceState, message: string | null }>, builds: Array<{ id: string, attempt: number, workflow: string, name: string, commitSha: string, status: Schema.DeliveryRunStatus, conclusion: Schema.DeliveryConclusion | null, createdAt: string, updatedAt: string, url: string, jobs: Array<{ id: string, name: string, status: Schema.DeliveryRunStatus, conclusion: Schema.DeliveryConclusion | null, url: string }> }>, artifacts: Array<{ id: string, kind: Schema.DeliveryArtifactKind, name: string, digestIdentity: Schema.DeliveryDigestIdentity, digest: string | null, runId: string | null, releaseId: string | null, expired: boolean, url: string | null, provenance: Schema.DeliveryVerification }>, releases: Array<{ id: string, tag: string, name: string | null, publishedAt: string | null, draft: boolean, prerelease: boolean, url: string, assetIds: Array<string> }>, deployments: Array<{ id: string, environment: string, commitSha: string, status: Schema.DeliveryDeploymentStatus, createdAt: string, updatedAt: string, url: string | null, statuses: Array<{ status: Schema.DeliveryDeploymentStatus, createdAt: string, url: string | null }> }>, links: Array<{ schema: string, manifestId: string, environment: string, deploymentId: string, buildRunId: string, buildAttempt: number, sourceRevision: string, artifactDigest: string, releaseId: string | null, configurationRevision: string }>, runtime: Array<{ schema: string, manifestId: string, environment: string, deploymentId: string, configurationRevision: string, schemaRevision: string, observedAt: string, workloads: Array<{ name: string, artifactDigest: string, replicas: number, readyReplicas: number }> }>, compatibility: Array<{ schema: string, manifestId: string, environment: string, candidateDigest: string, currentSchemaRevision: string, currentConfigurationRevision: string, candidateConfigurationRevision: string | null, suiteRevision: string, observedAt: string, checks: Array<{ name: string, outcome: Schema.DeliveryCheckOutcome, message: string | null }> }> } | null, deliveryAssessments: Array<{ environment: string, runtimeState: Schema.DeliveryEvidenceState, runningMatchesDeployment: boolean | null, candidateDeploymentId: string | null, candidateDigest: string | null, eligibility: Schema.DeliveryEligibility, checks: Array<{ name: string, outcome: Schema.DeliveryCheckOutcome, message: string | null }> }>, docs: Array<{ siteName: string | null, httpUrl: string | null }>, website: Array<{ siteName: string | null, httpUrl: string | null }> }> };
+
+export type ExportSecurityReportQueryVariables = Exact<{
+  id: string;
+}>;
+
+
+export type ExportSecurityReportQuery = { rawSecurityReport: string | null };
 
 
 export class TypedDocumentString<TResult, TVariables>
@@ -181,20 +188,24 @@ export const GetBlocksDocument = new TypedDocumentString(`
       }
       ... on VulnerabilitiesCard {
         type
-        security {
+        reports {
           name
+          source
           result {
             commitSha
             observedAt
             reportUrl
             target
             imageDigest
+            rawReportId
             findings {
               id
               target
               packageName
               installedVersion
               fixedVersion
+              affectedVersions
+              message
               severity
             }
           }
@@ -435,3 +446,29 @@ export const useGetBlocksQuery = <
 useGetBlocksQuery.document = GetBlocksDocument;
 
 useGetBlocksQuery.getKey = (variables?: GetBlocksQueryVariables) => variables === undefined ? ['GetBlocks'] : ['GetBlocks', variables];
+
+export const ExportSecurityReportDocument = new TypedDocumentString(`
+    query ExportSecurityReport($id: String!) {
+  rawSecurityReport(id: $id)
+}
+    `);
+
+export const useExportSecurityReportQuery = <
+      TData = ExportSecurityReportQuery,
+      TError = unknown
+    >(
+      variables: ExportSecurityReportQueryVariables,
+      options?: Omit<UseQueryOptions<ExportSecurityReportQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<ExportSecurityReportQuery, TError, TData>['queryKey'] }
+    ) => {
+    
+    return useQuery<ExportSecurityReportQuery, TError, TData>(
+      {
+    queryKey: ['ExportSecurityReport', variables],
+    queryFn: graphqlFetcher<ExportSecurityReportQuery, ExportSecurityReportQueryVariables>(ExportSecurityReportDocument, variables),
+    ...options
+  }
+    )};
+
+useExportSecurityReportQuery.document = ExportSecurityReportDocument;
+
+useExportSecurityReportQuery.getKey = (variables: ExportSecurityReportQueryVariables) => ['ExportSecurityReport', variables];

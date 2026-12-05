@@ -9,6 +9,23 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::HashSet;
 
+/// Resolve the report source for a manifest-declared security collector.
+#[must_use]
+pub fn security_collector_source(collector: &Value) -> Option<&'static str> {
+    match collector["provider"].as_str()? {
+        "trivy" => Some("trivy"),
+        "sarif" => Some("sarif"),
+        "cyclonedx" => Some("cyclonedx"),
+        "spdx" => Some("spdx"),
+        "github-vulnerabilities" => match collector["githubAlerts"].as_str() {
+            None | Some("dependabot") => Some("github-dependabot"),
+            Some("code-scanning") => Some("github-code-scanning"),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 /// Detailed reports must agree with their aggregate counts.
 fn validate_cases(cases: &[VerificationCase], expected: [u64; 4]) -> Result<(), String> {
     if cases.is_empty() {
@@ -112,6 +129,9 @@ pub enum ReportData {
     },
     /// Source vulnerability scan for a specific Git commit.
     Security {
+        /// Original scanner JSON, or the scoped provider alerts for a repository snapshot.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        raw_report: Option<String>,
         /// Findings from the completed scan, possibly empty.
         findings: Vec<SecurityFinding>,
         /// Scanner-reported input label, including on scans with no findings.
@@ -330,7 +350,13 @@ impl Report {
                 findings,
                 target,
                 image_digest,
-            } => self.validate_security(findings, target.as_deref(), image_digest.as_deref())?,
+                raw_report,
+            } => self.validate_security(
+                findings,
+                target.as_deref(),
+                image_digest.as_deref(),
+                raw_report.as_deref(),
+            )?,
             ReportData::Performance {
                 scenario,
                 environment,
@@ -454,7 +480,15 @@ impl Report {
         findings: &[SecurityFinding],
         target: Option<&str>,
         image_digest: Option<&str>,
+        raw_report: Option<&str>,
     ) -> Result<(), String> {
+        if let Some(raw) = raw_report {
+            if raw.len() > 20_000_000 {
+                return Err("raw report exceeds 20 MB".into());
+            }
+            serde_json::from_str::<serde::de::IgnoredAny>(raw)
+                .map_err(|_| "invalid raw report JSON")?;
+        }
         if target.is_some_and(|target| {
             target.trim().is_empty() || target.len() > 512 || target.chars().any(char::is_control)
         }) || image_digest.is_some_and(|digest| {
@@ -464,19 +498,24 @@ impl Report {
         }) {
             return Err("invalid scan target or image digest".into());
         }
-        if self.source != "trivy" || !self.commit_sha.as_deref().is_some_and(is_full_commit_sha) {
-            return Err("security reports require Trivy and a full Git commit hash".into());
+        match self.source.as_str() {
+            "github-dependabot" | "github-code-scanning" if self.commit_sha.is_none() => {}
+            "trivy" | "sarif" | "cyclonedx" | "spdx"
+                if self.commit_sha.as_deref().is_some_and(is_full_commit_sha) => {}
+            _ => return Err("invalid security provider or revision".into()),
         }
         let mut identities = std::collections::HashSet::new();
         for finding in findings {
-            if [
-                finding.id.as_str(),
-                finding.target.as_str(),
-                finding.package_name.as_str(),
-                finding.installed_version.as_str(),
-            ]
-            .iter()
-            .any(|value| value.trim().is_empty())
+            if [finding.id.as_str(), finding.target.as_str()]
+                .iter()
+                .any(|value| value.trim().is_empty())
+                || (self.source == "trivy"
+                    && [
+                        finding.package_name.as_str(),
+                        finding.installed_version.as_str(),
+                    ]
+                    .iter()
+                    .any(|value| value.trim().is_empty()))
                 || !identities.insert((
                     &finding.target,
                     &finding.id,

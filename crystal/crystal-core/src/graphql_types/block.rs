@@ -110,6 +110,7 @@ impl Block {
                 CardType::Vulnerabilities => Card::Vulnerabilities(VulnerabilitiesCard {
                     r#type: kind,
                     security: self.card_data("securityResult")?,
+                    reports: self.card_data("securityResults")?.unwrap_or_default(),
                 }),
                 CardType::Secrets => Card::Secrets(SecretsCard {
                     r#type: kind,

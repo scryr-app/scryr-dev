@@ -448,18 +448,56 @@ provide test totals and the connection to highlight when a test fails.
 
 ### Vulnerabilities
 
-To enable the Vulnerabilities card, give the block a stable `manifest_id`,
-declare `security=TrivySecurity(report_path="path/to/trivy.json")`, and add a
-named `Collector(name="security-scan", provider="trivy")`. Import
-`TrivySecurity` from `scryr` and use a report path relative to the manifest
-entrypoint. Generate a Trivy repository, filesystem, or container image
-vulnerability report in JSON format, then run `scryr collect security-scan`
-against the same endpoint used to push the diagram.
+Give the block a stable `manifest_id` and declare one or more collectors.
+Each source appears in the same Vulnerabilities card. Report paths are relative
+to the manifest entrypoint.
 
-The collector uses the report's Git metadata when available. For scans without
-Git metadata, pass the full hash of the source commit with `--git-commit-sha`
-or supply it through `GITHUB_SHA`. The image digest comes from an explicit
-digest reference or from registry metadata with one distinct digest.
+```python
+from scryr import Collector, GitHubRepository, Manifest
+
+api = Manifest(
+    manifest_id="api",
+    collectors=[
+        Collector(name="api-trivy", provider="trivy", report_path="reports/trivy.json"),
+        Collector(name="api-sarif", provider="sarif", report_path="reports/scan.sarif"),
+        Collector(name="api-cdx", provider="cyclonedx", report_path="reports/scan.cdx.json"),
+        Collector(name="api-spdx", provider="spdx", report_path="reports/scan.spdx.json"),
+        Collector(
+            name="api-dependabot",
+            provider="github-vulnerabilities",
+            github_repository=GitHubRepository(owner="acme", name="service"),
+            github_path="api",
+        ),
+    ],
+)
+```
+
+Use `scryr collect NAME` against the endpoint used to push the diagram.
+
+- `trivy` reads native Trivy JSON. Existing `security=TrivySecurity(...)`
+  declarations continue to supply a report path for a Trivy collector.
+- `sarif` reads SARIF 2.1.0 findings from a vulnerability or code scanning run.
+  Use vulnerability-only input when a scanner also reports secrets.
+- `cyclonedx` reads CycloneDX JSON and links findings to their components.
+  An inventory without a vulnerability section is scanned with local Trivy.
+- `spdx` reads SPDX 3 JSON-LD with Security relationships. SPDX 2.2 or
+  2.3 JSON inventories are scanned with local Trivy.
+- `github-vulnerabilities` retrieves open alerts using the authenticated
+  `gh` CLI or a named `token_env`. Set `github_alerts="code-scanning"` for GitHub
+  code scanning. The default is Dependabot. Give the token read permission for
+  the selected alert stream. The repository defaults to the block's delivery
+  repository if configured. An optional `github_path` limits the alerts to a
+  repository-relative file or directory.
+
+Pass the full scanned commit via `--git-commit-sha` or `GITHUB_SHA` for local
+reports. Trivy can also supply the commit in its report and an image digest
+when available. GitHub alert collections show the repository state at the time
+of collection and carry no scanned commit. Findings stay grouped by collector
+because more than one source can report the same advisory. The severity summary
+counts findings across the displayed scans. Expand **Individual findings** and
+choose **Export raw report** to download the original scanner JSON. For GitHub
+collectors the download contains the original alert objects matching the collector's
+path. Reports collected before export support require recollection for a download.
 
 ### Secret availability
 
