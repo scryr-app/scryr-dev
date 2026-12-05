@@ -31,8 +31,8 @@ Values serialize as strings. `InterfaceType` remains an import alias for
 
 Use `Manifest.card_types` to choose which cards appear on a block. The supported
 types are `INFO`, `HEALTH`, `VULNERABILITIES`, `SETTING`, `ARTIFACTS`,
-`DEPLOYMENTS` and `METRICS`. `SECRETS` is an existing alias for `SETTING`. Omit the
-field to infer cards from the manifest's existing
+`DEPLOYMENTS`, `RUNTIME`, and `METRICS`. `SECRETS` is an existing alias for
+`SETTING`. Omit the field to infer cards from the manifest's existing
 configuration. Use an empty list to hide all cards for the block. Collectors
 continue to use their declared settings when their cards are hidden.
 
@@ -69,6 +69,34 @@ the required variables are expected. A single collector serves the declared
 environments. Each run checks the selected environment and records names,
 environment, availability, and observation time. Declare references as names
 in `index.scry` and supply values through the runner's secret configuration.
+
+### Runtime card
+
+```python
+from scryr import CardType, LocalService, Manifest
+
+application = Manifest(
+    name="Customer application",
+    card_types=[CardType.INFO, CardType.RUNTIME],
+    local_services=[
+        LocalService(
+            id="customer-api",
+            name="Customer API",
+            start=["mise", "run", "api"],
+            health="http://127.0.0.1:8080/ready",
+            service_port=8000,
+        ),
+    ],
+)
+```
+
+`local_services` declares the foreground commands and loopback readiness checks for
+the Runtime card. Use HTTP for readiness endpoints or a TCP URL with an explicit
+port for services such as `tcp://127.0.0.1:5432`. The port in `health` is the host port and `service_port`
+defaults to that port for services without a separate mapping. If `card_types`
+is omitted, Scryr infers the Runtime card from this list. The local runner
+loads commands from a trusted local `index.scry` and accepts service IDs from
+Map. Use command arguments that are safe to include in a diagram.
 
 ### Setting card
 

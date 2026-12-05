@@ -105,6 +105,7 @@ export function CardSlots({
 								CardType.Health,
 								CardType.Vulnerabilities,
 								CardType.Secrets,
+								CardType.Runtime,
 							].includes(type)}
 							onSelect={() => onCardSelect(type, key)}
 						/>

@@ -4,6 +4,7 @@ import styles from "./CardContent.module.css";
 
 export const CardContentInteractiveContext = createContext(true);
 export const CardContentFocusedContext = createContext(false);
+export const CardFocusedBlockContext = createContext<string | undefined>(undefined);
 
 export const CardTitleContext = createContext<(() => void) | null>(null);
 
@@ -28,8 +29,18 @@ export function CardCloseButton() {
 	);
 }
 
-export function CardTitle({ children }: { children: ReactNode }) {
+export function CardTitle({ icon, children }: { icon: ReactNode; children: ReactNode }) {
 	const enlarge = useContext(CardTitleContext);
+	const block = useContext(CardFocusedBlockContext);
+	const title = (
+		<>
+			{icon}
+			<span>
+				{block ? <>{block} · </> : null}
+				{children}
+			</span>
+		</>
+	);
 	return (
 		<h2>
 			{enlarge ? (
@@ -37,12 +48,13 @@ export function CardTitle({ children }: { children: ReactNode }) {
 					type="button"
 					className={styles.titleButton}
 					onClick={enlarge}
-					aria-label="Enlarge card"
+					aria-label={block ? undefined : "Enlarge card"}
+					title={block ? "Close focus mode" : undefined}
 				>
-					{children}
+					{title}
 				</button>
 			) : (
-				children
+				title
 			)}
 		</h2>
 	);

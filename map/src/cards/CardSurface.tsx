@@ -11,6 +11,7 @@ import {
 	CardCloseContext,
 	CardContentFocusedContext,
 	CardContentInteractiveContext,
+	CardFocusedBlockContext,
 	CardTitleContext,
 } from "./CardTitle";
 import styles from "./CardSurface.module.css";
@@ -53,13 +54,14 @@ export function CardSurface({
 		size.height,
 		focused ? visibleIds.length : 0,
 	);
-	const label = cards.find((card) => card.id === focusId)?.label ?? "Card";
+	const card = cards.find((card) => card.id === focusId);
 	const background = new Color(color);
 	const lightSurface =
 		0.2126 * background.r + 0.7152 * background.g + 0.0722 * background.b > 0.179;
 	// DOM is unlit: legacy white mesh text needs a dark counterpart on light cards.
+	const { cardPalette, content: themeContent } = currentTheme.appearance;
 	const content =
-		currentTheme.appearance.content ??
+		themeContent ??
 		(lightSurface
 			? {
 					text: "#18212b",
@@ -79,6 +81,18 @@ export function CardSurface({
 		"--card-link": content.link,
 		"--card-inset": content.inset,
 		"--card-background": color,
+		"--card-status-success": cardPalette.success.background,
+		"--card-status-success-text": cardPalette.success.foreground,
+		"--card-status-info": cardPalette.info.background,
+		"--card-status-info-text": cardPalette.info.foreground,
+		"--card-status-alert": cardPalette.alert.background,
+		"--card-status-alert-text": cardPalette.alert.foreground,
+		"--card-status-error": cardPalette.error.background,
+		"--card-status-error-text": cardPalette.error.foreground,
+		"--card-status-critical": cardPalette.critical.background,
+		"--card-status-critical-text": cardPalette.critical.foreground,
+		"--card-action": cardPalette.action.background,
+		"--card-action-text": cardPalette.action.foreground,
 		backgroundColor: color,
 		zoom: layout.paintScale,
 		width: layout.pixelWidth,
@@ -124,7 +138,7 @@ export function CardSurface({
 						data-card-focused={focused}
 						data-card-layout-width={layout.pixelWidth}
 						role="region"
-						aria-label={label}
+						aria-label={card?.label ?? "Card"}
 						aria-hidden={!interactive && !titleInteractive}
 						inert={!interactive && !titleInteractive}
 						tabIndex={canScroll ? 0 : -1}
@@ -148,7 +162,9 @@ export function CardSurface({
 							<CardContentInteractiveContext.Provider value={interactive || !!canScroll}>
 								<CardCloseContext.Provider value={focused ? closeFocus : null}>
 									<CardContentFocusedContext.Provider value={focused}>
-										{children}
+										<CardFocusedBlockContext.Provider value={focused ? card?.blockId : undefined}>
+											{children}
+										</CardFocusedBlockContext.Provider>
 									</CardContentFocusedContext.Provider>
 								</CardCloseContext.Provider>
 							</CardContentInteractiveContext.Provider>

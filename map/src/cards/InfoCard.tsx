@@ -167,10 +167,7 @@ export function InfoCard({
 	return (
 		<article className={styles.card} aria-label="Service information">
 			<header className={styles.header}>
-				<CardTitle>
-					<Info aria-hidden="true" />
-					Info
-				</CardTitle>
+				<CardTitle icon={<Info aria-hidden="true" />}>Info</CardTitle>
 				<CardCloseButton />
 			</header>
 			<div
