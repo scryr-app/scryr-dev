@@ -18,6 +18,7 @@ interface Props {
 
 type ScryrMapOption = GetScryrMapsQuery["scryrMaps"][number];
 
+const EMPTY_MAPS: ScryrMapOption[] = [];
 const DIAGRAM_SEARCH_PARAM = "diagram";
 
 function isBundledSample(map: ScryrMapOption): boolean {
@@ -82,7 +83,7 @@ function matchDiagramParam(
 export function DiagramButton({ className = "" }: Props) {
 	const current = useSelectedMap();
 	const mapsQuery = useGetScryrMapsQuery();
-	const maps = mapsQuery.data?.scryrMaps ?? [];
+	const maps = mapsQuery.data?.scryrMaps ?? EMPTY_MAPS;
 	const [open, setOpen] = useState(false);
 	const [search, setSearch] = useState("");
 	const panelId = useId();

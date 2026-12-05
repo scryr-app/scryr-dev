@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import type { LayoutBlock, LayoutResult } from "./layout";
 import { type LayoutView, layoutBlocksForView } from "./layoutOverview";
 
@@ -9,11 +9,6 @@ export interface MapLayoutState {
 }
 
 export function useMapLayout(blocks: LayoutBlock[], view: LayoutView): MapLayoutState {
-	const [state, setState] = useState<MapLayoutState>({
-		layout: null,
-		layoutView: null,
-		layoutError: null,
-	});
 	// Runtime metrics/card metadata refresh independently of the graph. They
 	// must not rerun ELK or reset a camera the user has already positioned.
 	const topology = JSON.stringify(
@@ -25,37 +20,44 @@ export function useMapLayout(blocks: LayoutBlock[], view: LayoutView): MapLayout
 	} = view;
 	const getAspect = useEffectEvent(() => view.aspect);
 
+	const request = useMemo(() => ({ topology, fov, x, y, z }), [topology, fov, x, y, z]);
+	const [result, setResult] = useState<{ request: typeof request; state: MapLayoutState } | null>(
+		null,
+	);
 	useEffect(() => {
 		let isCurrent = true;
-		const requestBlocks: LayoutBlock[] = JSON.parse(topology);
-		// Capture the latest viewport when the graph/theme changes; resizing
-		// alone does not rearrange blocks or reset navigation.
+		const requestBlocks: LayoutBlock[] = JSON.parse(request.topology);
+		if (!requestBlocks.length) return;
+		// Capture the latest viewport without rearranging blocks on resize.
 		const requestView: LayoutView = {
-			position: [x, y, z],
-			fov,
+			position: [request.x, request.y, request.z],
+			fov: request.fov,
 			aspect: getAspect(),
 		};
-		setState({ layout: null, layoutView: null, layoutError: null });
-		if (requestBlocks.length > 0) {
-			layoutBlocksForView(requestBlocks, requestView, () => isCurrent)
-				.then((layout) => {
-					if (isCurrent) setState({ layout, layoutView: requestView, layoutError: null });
-				})
-				.catch((err) => {
-					if (isCurrent) {
-						console.error("Error during layout:", err);
-						setState({
+		layoutBlocksForView(requestBlocks, requestView, () => isCurrent)
+			.then((layout) => {
+				if (isCurrent)
+					setResult({ request, state: { layout, layoutView: requestView, layoutError: null } });
+			})
+			.catch((err) => {
+				if (isCurrent) {
+					console.error("Error during layout:", err);
+					setResult({
+						request,
+						state: {
 							layout: null,
 							layoutView: null,
 							layoutError: err instanceof Error ? err : new Error(String(err)),
-						});
-					}
-				});
-		}
+						},
+					});
+				}
+			});
 		return () => {
 			isCurrent = false;
 		};
-	}, [topology, fov, x, y, z]);
+	}, [request]);
 
-	return state;
+	return result?.request === request
+		? result.state
+		: { layout: null, layoutView: null, layoutError: null };
 }

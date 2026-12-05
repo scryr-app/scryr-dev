@@ -58,11 +58,13 @@
 		"web-worker": "^1.5.0"
 	},
 	"devDependencies": {
+		"@babel/core": "^8.1.5",
 		"@graphql-codegen/add": "^8.0.0",
 		"@graphql-codegen/cli": "^8.0.0",
 		"@graphql-codegen/typescript-react-query": "^8.0.0",
 		"@graphql-typed-document-node/core": "^3.2.0",
 		"@playwright/test": "^1.65.1",
+		"@rolldown/plugin-babel": "^0.3.2",
 		"@tanstack/devtools-vite": "^0.8.7",
 		"@testing-library/dom": "^10.4.2",
 		"@testing-library/react": "^16.3.3",

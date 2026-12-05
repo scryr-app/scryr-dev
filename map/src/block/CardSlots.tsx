@@ -40,19 +40,19 @@ export function CardSlots({
 	activeCardKey,
 	onCardSelect,
 }: CardSlotsProps) {
-	const { isSelecting, focusCard } = useCardFocus();
+	const { isSelecting, focusCard, focusedIds } = useCardFocus();
+	const hasFocus = focusedIds.length > 0;
 	const { previewCardForBlock, clearCardPreview } = useMapTray();
 	const cardLayout = getCardLayout(cards);
 	const active =
 		cardLayout.find((card) => card.key === activeCardKey) ??
 		cardLayout.find((card) => card.type === activeCardKey);
-	const [hoveredSlot, setHoveredSlot] = useState<string | null>(null);
 	const slotKeys = JSON.stringify(cardLayout.map(({ key }) => key));
-	useEffect(() => {
-		// A refreshed slot layout replaces hover targets without pointer-out events.
-		if (slotKeys) setHoveredSlot(null);
-		return () => clearCardPreview(blockId);
-	}, [blockId, clearCardPreview, slotKeys]);
+	const [hover, setHover] = useState<{ layout: string; key: string } | null>(null);
+	// Focus changes the scene's hit filter, and a refreshed layout replaces hover targets.
+	// Neither guarantees a pointer-out event on the previous slot.
+	if (hover && (hasFocus || hover.layout !== slotKeys)) setHover(null);
+	useEffect(() => () => clearCardPreview(blockId), [blockId, clearCardPreview, hasFocus, slotKeys]);
 
 	return (
 		<>
@@ -65,12 +65,13 @@ export function CardSlots({
 						onPointerOver={(event) => {
 							// R3F also delivers hover to farther intersections unless the nearest slot stops it.
 							event.stopPropagation();
-							setHoveredSlot(key);
+							if (hasFocus) return;
+							setHover({ layout: slotKeys, key });
 							previewCardForBlock(blockId, type, key);
 						}}
 						onPointerOut={() => {
 							clearCardPreview(blockId, key);
-							setHoveredSlot((current) => (current === key ? null : current));
+							setHover((current) => (current?.key === key ? null : current));
 						}}
 					>
 						{/* biome-ignore lint/a11y/noStaticElementInteractions: THREE.Mesh uses R3F pointer events. */}
@@ -99,7 +100,7 @@ export function CardSlots({
 							blockHalfWidth={blockHalfWidth}
 							blockHalfDepth={blockHalfDepth}
 							isActive={active?.key === key}
-							isSlotHovered={hoveredSlot === key}
+							isSlotHovered={hover?.key === key}
 							scrollWhenDocked={type === CardType.Health}
 							onSelect={() => onCardSelect(type, key)}
 						/>

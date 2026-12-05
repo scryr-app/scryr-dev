@@ -22,15 +22,14 @@ export function useManifestEditor(isOpen: boolean) {
 	const scope = useContext(EditorScope);
 	const identifier = selected.id || selected.key;
 	const client = useQueryClient();
-	const drafts = useRef(new Map<string, Draft>());
-	const [, redraw] = useState(0);
+	const [drafts, setDrafts] = useState(() => new Map<string, Draft>());
 	const [status, setStatus] = useState("Ready");
 	const [output, setOutput] = useState("");
-	const [running, setRunning] = useState(false);
+	const [runPhase, setRunPhase] = useState<"idle" | "executing" | "saving">("idle");
+	const running = runPhase !== "idle";
 	const abort = useRef<AbortController | null>(null);
 	const mounted = useRef(true);
-	const selection = useRef(identifier);
-	selection.current = identifier;
+
 	const source = useQuery({
 		queryKey: [...documentKey(identifier), scope],
 		queryFn: () => readDocument(identifier),
@@ -39,7 +38,7 @@ export function useManifestEditor(isOpen: boolean) {
 		refetchInterval: (query) => (query.state.data?.manifestDocument.local ? 1500 : 15000),
 	});
 	const loaded = source.data?.manifestDocument;
-	const savedDraft = loaded ? drafts.current.get(sourceKey(loaded)) : undefined;
+	const savedDraft = loaded ? drafts.get(sourceKey(loaded)) : undefined;
 	const doc =
 		savedDraft && loaded
 			? {
@@ -50,7 +49,7 @@ export function useManifestEditor(isOpen: boolean) {
 			: loaded;
 	const code = savedDraft?.code ?? (loaded ? entrySource(loaded) : "");
 	const dirty = Boolean(doc && code !== entrySource(doc));
-	const hasDrafts = drafts.current.size > 0;
+	const hasDrafts = drafts.size > 0;
 	const conflict = Boolean(dirty && loaded && doc?.revision !== loaded.revision);
 	const previousRevision = useRef<string | undefined>(undefined);
 	useEffect(() => {
@@ -66,13 +65,13 @@ export function useManifestEditor(isOpen: boolean) {
 	}, [loaded?.revision, client]);
 	const setCode = (value: string) => {
 		if (!loaded) return;
-		if (value === entrySource(loaded)) drafts.current.delete(sourceKey(loaded));
-		else
-			drafts.current.set(sourceKey(loaded), {
-				document: doc ?? loaded,
-				code: value,
-			});
-		redraw((n) => n + 1);
+		const key = sourceKey(loaded);
+		setDrafts((current) => {
+			const next = new Map(current);
+			if (value === entrySource(loaded)) next.delete(key);
+			else next.set(key, { document: current.get(key)?.document ?? loaded, code: value });
+			return next;
+		});
 	};
 	useEffect(() => {
 		mounted.current = true;
@@ -91,11 +90,15 @@ export function useManifestEditor(isOpen: boolean) {
 		return () => window.removeEventListener("beforeunload", protect);
 	}, [hasDrafts]);
 	const run = async () => {
-		if (!doc?.writable || running || conflict) return;
+		if (!doc?.writable || running || conflict || abort.current) return;
 		const startedIdentifier = identifier;
+		const isStillSelected = () => {
+			const { id, key } = mapSelectionStore.get();
+			return (id || key) === startedIdentifier;
+		};
 		const controller = new AbortController();
 		abort.current = controller;
-		setRunning(true);
+		setRunPhase("executing");
 		setOutput("");
 		setStatus("Running Python…");
 		let committed = false;
@@ -107,23 +110,26 @@ export function useManifestEditor(isOpen: boolean) {
 				controller.signal,
 			);
 			if (controller.signal.aborted || !mounted.current) return;
-			if (selection.current !== startedIdentifier)
+			if (!isStillSelected())
 				throw new Error("Diagram changed during execution. Return to the draft and run again.");
 			setOutput((text) => text + result.stdout);
 			setStatus(doc.local ? "Saving file and validating…" : "Saving source and diagrams…");
 			// Cancellation stops execution; once saving starts its committed result must be reconciled.
 			abort.current = null;
+			setRunPhase("saving");
 			const { saveManifestDocument: saved } = await saveDocument(doc, result.envelope);
 			committed = true;
-			const latestDraft = drafts.current.get(sourceKey(doc));
-			if (!latestDraft || latestDraft.code === code) drafts.current.delete(sourceKey(doc));
-			else
-				drafts.current.set(sourceKey(doc), {
-					document: saved,
-					code: latestDraft.code,
-				});
 			if (!mounted.current) return;
-			if (selection.current === startedIdentifier) {
+			setDrafts((current) => {
+				const key = sourceKey(doc);
+				const latestDraft = current.get(key);
+				if (!latestDraft) return current;
+				const next = new Map(current);
+				if (latestDraft.code === code) next.delete(key);
+				else next.set(key, { document: saved, code: latestDraft.code });
+				return next;
+			});
+			if (isStillSelected()) {
 				const url = new URL(window.location.href);
 				url.searchParams.set("diagram", saved.identifier);
 				window.history.replaceState({}, "", url);
@@ -158,13 +164,18 @@ export function useManifestEditor(isOpen: boolean) {
 			}
 		} finally {
 			abort.current = null;
-			if (mounted.current) setRunning(false);
+			if (mounted.current) setRunPhase("idle");
 		}
 	};
 	const reload = async () => {
-		if (loaded) drafts.current.delete(sourceKey(loaded));
+		if (loaded) {
+			setDrafts((current) => {
+				const next = new Map(current);
+				next.delete(sourceKey(loaded));
+				return next;
+			});
+		}
 		await source.refetch();
-		redraw((n) => n + 1);
 		setStatus("Reloaded source");
 	};
 	return {
@@ -177,7 +188,7 @@ export function useManifestEditor(isOpen: boolean) {
 		run,
 		reload,
 		cancel: () => abort.current?.abort(),
-		canCancel: running && abort.current !== null,
+		canCancel: runPhase === "executing",
 		status: source.error
 			? `Unable to load source: ${source.error.message}`
 			: source.isLoading

@@ -1,5 +1,5 @@
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import * as THREE from "three";
 
 /** Matches CARD_DEPTH in Card.tsx */
@@ -72,22 +72,13 @@ export function useCardSlideAnimation({
 	const [phase, setPhase] = useState<AnimPhase>("slot");
 	const cardRef = useRef<THREE.Group>(null);
 
-	// React to external isActive changes to drive the dock/undock animation
-	useEffect(() => {
-		if (isActive) {
-			// Start docking unless already headed that way
-			setPhase((p) =>
-				p === "docked" || p === "dock-in" || p === "dock-fwd" || p === "dock-out" ? p : "dock-out",
-			);
-		} else {
-			// Start undocking unless already headed that way
-			setPhase((p) =>
-				p === "slot" || p === "undock-slot" || p === "undock-back" || p === "undock-right"
-					? p
-					: "undock-right",
-			);
-		}
-	}, [isActive]);
+	const [wasActive, setWasActive] = useState(false);
+	if (isActive !== wasActive) {
+		setWasActive(isActive);
+		const docking = phase === "docked" || phase.startsWith("dock-");
+		if (isActive && !docking) setPhase("dock-out");
+		else if (!isActive && docking) setPhase("undock-right");
+	}
 
 	const cardHalfWidth = cardWidth / 2;
 	const slotX = blockHalfWidth - cardHalfWidth;

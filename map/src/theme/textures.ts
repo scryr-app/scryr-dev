@@ -225,11 +225,16 @@ export function useGroundTexture(
 		ctx.fillStyle = gradient;
 		ctx.fillRect(0, 0, size, size);
 
-		// Mottled texture noise.
+		// Seed the grain so recreating the same texture produces the same pixels.
+		let seed = 0x51c0;
+		const grain = () => {
+			seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+			return seed / 0x100000000;
+		};
 		for (let i = 0; i < 4000; i++) {
-			const x = Math.random() * size;
-			const y = Math.random() * size;
-			const a = 0.004 + Math.random() * 0.012;
+			const x = grain() * size;
+			const y = grain() * size;
+			const a = 0.004 + grain() * 0.012;
 			ctx.fillStyle = `rgba(255, 255, 255, ${a})`;
 			ctx.fillRect(x, y, 1, 1);
 			ctx.fillStyle = `rgba(0, 0, 0, ${a * 0.6})`;

@@ -1,5 +1,5 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { createContext, type ReactNode, useContext, useEffect, useMemo } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { type Group, type Object3D } from "three";
 import type { OrbitControls } from "three-stdlib";
 import { useCardFocus } from "./CardFocusContext";
@@ -48,8 +48,9 @@ export function useCardForeground() {
 }
 
 export function CardFocusScene({ children }: { children: ReactNode }) {
-	const foreground = useMemo(createCardForeground, []);
+	const [foreground] = useState(createCardForeground);
 	const { focusedIds } = useCardFocus();
+	const hasFocus = focusedIds.length > 0;
 	const { get, setEvents, raycaster } = useThree();
 	useEffect(() => {
 		const filter = get().events.filter;
@@ -71,7 +72,7 @@ export function CardFocusScene({ children }: { children: ReactNode }) {
 
 	// Freeze navigation, not rendering: card motion and the background remain live.
 	useEffect(() => {
-		if (!focusedIds.length) return;
+		if (!hasFocus) return;
 		const controls = get().controls as OrbitControls | null;
 		if (!controls) return;
 		const position = controls.object.position.clone();
@@ -83,7 +84,7 @@ export function CardFocusScene({ children }: { children: ReactNode }) {
 		controls.target.copy(target);
 		controls.update();
 		controls.enableDamping = damping;
-	}, [focusedIds.length > 0, get]);
+	}, [hasFocus, get]);
 
 	useFrame(({ gl, scene, camera, controls }) => {
 		// Html's blending masks reveal DOM below this transparent canvas. Keep the

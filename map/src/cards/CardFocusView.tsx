@@ -1,5 +1,5 @@
 import { ArrowLeft, Maximize2, Plus, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useCardFocus } from "./CardFocusContext";
 import styles from "./CardFocusView.module.css";
 
@@ -37,9 +37,10 @@ function OpenCardFocusView() {
 		};
 	}, []);
 
-	useEffect(() => {
-		if (pickerOpen) searchInput.current?.focus();
-	}, [pickerOpen]);
+	const attachSearchInput = useCallback((element: HTMLInputElement | null) => {
+		searchInput.current = element;
+		element?.focus();
+	}, []);
 
 	useEffect(() => {
 		const previous = previousExpandedId.current;
@@ -124,7 +125,7 @@ function OpenCardFocusView() {
 						</button>
 					</div>
 					<input
-						ref={searchInput}
+						ref={attachSearchInput}
 						id="focus-card-search"
 						type="search"
 						value={query}
