@@ -54,6 +54,23 @@ impl GitHub {
         serde_json::from_slice(&bytes).map_err(|_| "GitHub returned malformed JSON".into())
     }
 
+    /// Follow Link headers for endpoints that use cursor pagination.
+    pub(super) fn cursor_list(&self, endpoint: &str) -> Result<Vec<Value>, String> {
+        let bytes = self.execute(&[
+            "api",
+            "--hostname",
+            &self.host,
+            "--method",
+            "GET",
+            "--paginate",
+            "--slurp",
+            endpoint,
+        ])?;
+        let pages: Vec<Vec<Value>> = serde_json::from_slice(&bytes)
+            .map_err(|_| "GitHub returned malformed paginated JSON")?;
+        Ok(pages.into_iter().flatten().collect())
+    }
+
     /// Follow page numbers explicitly, retaining a bounded recent history.
     pub(super) fn list(
         &self,

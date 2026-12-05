@@ -34,6 +34,12 @@ pub struct SecurityFinding {
     pub installed_version: String,
     /// Fixed version or versions, when supplied by the provider.
     pub fixed_version: Option<String>,
+    /// Version range reported when an installed version is unavailable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub affected_versions: Option<String>,
+    /// Finding description from the scanner or advisory.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
     /// Severity assigned by the advisory provider.
     pub severity: SecuritySeverity,
 }
@@ -44,6 +50,8 @@ pub struct SecurityFinding {
 pub struct SecurityResult {
     /// Manifest collector name.
     pub name: String,
+    /// Scanner or GitHub alert stream.
+    pub source: String,
     /// Current revision report when available, or the newest available report.
     pub result: Option<SecurityObservation>,
 }
@@ -52,8 +60,10 @@ pub struct SecurityResult {
 #[derive(Deserialize, Serialize, SimpleObject)]
 #[serde(rename_all = "camelCase")]
 pub struct SecurityObservation {
-    /// Full Git hash of the scanned revision.
-    pub commit_sha: String,
+    /// Immutable download identifier when the collector retained the original report.
+    pub raw_report_id: Option<String>,
+    /// Full Git hash for revision-bound scans; GitHub alert snapshots are repository-wide.
+    pub commit_sha: Option<String>,
     /// Time the scan was observed.
     pub observed_at: String,
     /// Browser-safe link to the producing CI run, when available.

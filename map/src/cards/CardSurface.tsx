@@ -144,7 +144,7 @@ export function CardSurface({
 									: null
 							}
 						>
-							<CardContentInteractiveContext.Provider value={interactive}>
+							<CardContentInteractiveContext.Provider value={interactive || !!canScroll}>
 								<CardCloseContext.Provider value={focused ? closeFocus : null}>
 									<CardContentFocusedContext.Provider value={focused}>
 										{children}

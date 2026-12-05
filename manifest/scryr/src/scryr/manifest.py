@@ -17,7 +17,7 @@ from pydantic import (
     model_validator,
 )
 
-from .delivery import GitHubDelivery
+from .delivery import GitHubDelivery, GitHubRepository
 from .metrics_source import PostHogSource  # noqa: TC001
 from .performance import K6Performance
 from .report_path import validate_report_path
@@ -114,9 +114,18 @@ class Collector(_Section):
     """Configure a named local collector and its optional watch interval."""
 
     name: str = Field(min_length=1, max_length=256, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$")
-    provider: Literal["github-delivery", "health", "junit", "k6", "secret-presence", "trivy"] = (
-        "github-delivery"
-    )
+    provider: Literal[
+        "github-delivery",
+        "health",
+        "junit",
+        "k6",
+        "secret-presence",
+        "trivy",
+        "sarif",
+        "cyclonedx",
+        "spdx",
+        "github-vulnerabilities",
+    ] = "github-delivery"
     every_seconds: int | None = Field(
         default=None, ge=1, le=31536000, strict=True, alias="everySeconds"
     )
@@ -128,7 +137,7 @@ class Collector(_Section):
         default=None,
         alias="reportPath",
         exclude_if=lambda value: value is None,
-        description="Path to the health report, relative to the manifest entrypoint",
+        description="Path to a local report, relative to the manifest entrypoint",
     )
     label: str | None = Field(
         default=None,
@@ -139,24 +148,53 @@ class Collector(_Section):
         description="Suite label displayed on the Health card for this JUnit collector",
     )
 
-    @field_validator("report_path")
+    github_repository: GitHubRepository | None = Field(
+        default=None, alias="githubRepository", exclude_if=lambda value: value is None
+    )
+    github_alerts: Literal["dependabot", "code-scanning"] | None = Field(
+        default=None,
+        alias="githubAlerts",
+        exclude_if=lambda value: value is None,
+        description="Alert stream for github-vulnerabilities; defaults to Dependabot",
+    )
+    github_path: str | None = Field(
+        default=None,
+        alias="githubPath",
+        exclude_if=lambda value: value is None,
+        description="Optional repository-relative file or directory to scope GitHub alerts",
+    )
+
+    @field_validator("report_path", "github_path")
     @classmethod
     def _validate_report_path(cls, value: str | None) -> str | None:
         return None if value is None else validate_report_path(value)
 
     @model_validator(mode="after")
     def _validate_provider_settings(self) -> Collector:
-        if self.provider != "github-delivery" and self.token_env is not None:
+        if (
+            self.provider not in {"github-delivery", "github-vulnerabilities"}
+            and self.token_env is not None
+        ):
             msg = f"{self.provider} collector does not accept token_env"
             raise ValueError(msg)
-        if self.provider == "health" and self.report_path is None:
-            msg = "health collector requires report_path"
+        report_providers = {"health", "sarif", "cyclonedx", "spdx"}
+        if self.provider in report_providers and self.report_path is None:
+            msg = f"{self.provider} collector requires report_path"
             raise ValueError(msg)
-        if self.provider not in {"health", "junit"} and self.report_path is not None:
+        if (
+            self.provider not in report_providers | {"junit", "trivy"}
+            and self.report_path is not None
+        ):
             msg = f"{self.provider} collector does not accept report_path"
             raise ValueError(msg)
         if self.provider != "junit" and self.label is not None:
             msg = f"{self.provider} collector does not accept label"
+            raise ValueError(msg)
+        github_fields = (self.github_repository, self.github_alerts, self.github_path)
+        if self.provider != "github-vulnerabilities" and any(
+            value is not None for value in github_fields
+        ):
+            msg = f"{self.provider} collector does not accept GitHub alert settings"
             raise ValueError(msg)
         return self
 
@@ -657,17 +695,34 @@ class Manifest(BaseModel):
         if self.delivery is not None and self.manifest_id is None:
             msg = "Delivery configuration requires a stable manifest_id"
             raise ValueError(msg)
-        trivy_collectors = sum(entry.provider == "trivy" for entry in self.collectors)
-        if self.security is None and trivy_collectors:
-            msg = "Trivy collector requires a security configuration"
+        security_collectors = [
+            entry
+            for entry in self.collectors
+            if entry.provider in {"trivy", "sarif", "cyclonedx", "spdx", "github-vulnerabilities"}
+        ]
+        if (self.security is not None or security_collectors) and self.manifest_id is None:
+            msg = "Security collectors require a stable manifest_id"
             raise ValueError(msg)
-        if self.security is not None:
-            if self.manifest_id is None:
-                msg = "Security configuration requires a stable manifest_id"
-                raise ValueError(msg)
-            if trivy_collectors != 1:
-                msg = "Security configuration requires exactly one Trivy collector"
-                raise ValueError(msg)
+        legacy_trivy = [
+            entry
+            for entry in security_collectors
+            if entry.provider == "trivy" and entry.report_path is None
+        ]
+        if self.security is not None and len(legacy_trivy) != 1:
+            msg = "Security configuration requires exactly one Trivy collector without report_path"
+            raise ValueError(msg)
+        if self.security is None and legacy_trivy:
+            msg = "Trivy collector requires a security configuration or report_path"
+            raise ValueError(msg)
+        if (
+            any(
+                entry.provider == "github-vulnerabilities" and entry.github_repository is None
+                for entry in security_collectors
+            )
+            and self.delivery is None
+        ):
+            msg = "GitHub vulnerabilities require github_repository or a delivery configuration"
+            raise ValueError(msg)
         return self
 
     @model_validator(mode="after")

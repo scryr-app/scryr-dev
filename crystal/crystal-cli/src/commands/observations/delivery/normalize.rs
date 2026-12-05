@@ -1,6 +1,6 @@
 //! Normalize provider responses into the shared delivery contract.
 #![allow(clippy::missing_docs_in_private_items)]
-use super::gh::{self, GitHub};
+use super::super::gh::{self, GitHub};
 use crystal_core::delivery::{
     ActionsReportSource, DeliveryArtifact, DeliveryBuild, DeliveryCompatibilityEvidence,
     DeliveryDeployment, DeliveryEvidenceState, DeliveryLink, DeliveryRelease,

@@ -1407,6 +1407,10 @@ type QueryRoot {
 	"""
 	diagramMetrics(scryIdentifier: String, sample: String): JSON!
 	"""
+	Download the original JSON for an immutable, organization-owned scan.
+	"""
+	rawSecurityReport(id: String!): String
+	"""
 	Read operational observations for the active organization.
 	"""
 	reportHistory(manifestId: String!, limit: Int! = 100, offset: Int! = 0): JSON!
@@ -1551,6 +1555,14 @@ type SecurityFinding {
 	"""
 	fixedVersion: String
 	"""
+	Version range reported when an installed version is unavailable.
+	"""
+	affectedVersions: String
+	"""
+	Finding description from the scanner or advisory.
+	"""
+	message: String
+	"""
 	Severity assigned by the advisory provider.
 	"""
 	severity: SecuritySeverity!
@@ -1561,9 +1573,13 @@ Vulnerability scan results for an identified code revision.
 """
 type SecurityObservation {
 	"""
-	Full Git hash of the scanned revision.
+	Immutable download identifier when the collector retained the original report.
 	"""
-	commitSha: String!
+	rawReportId: String
+	"""
+	Full Git hash for revision-bound scans; GitHub alert snapshots are repository-wide.
+	"""
+	commitSha: String
 	"""
 	Time the scan was observed.
 	"""
@@ -1594,6 +1610,10 @@ type SecurityResult {
 	Manifest collector name.
 	"""
 	name: String!
+	"""
+	Scanner or GitHub alert stream.
+	"""
+	source: String!
 	"""
 	Current revision report when available, or the newest available report.
 	"""
@@ -1777,9 +1797,13 @@ type VulnerabilitiesCard {
 	"""
 	type: CardType!
 	"""
-	Declared scan and latest evidence.
+	First declared scan, retained for existing queries.
 	"""
 	security: SecurityResult
+	"""
+	Each declared source and its latest evidence.
+	"""
+	reports: [SecurityResult!]!
 }
 
 """

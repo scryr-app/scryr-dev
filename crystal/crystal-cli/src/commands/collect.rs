@@ -1,5 +1,5 @@
 //! Run manifest-declared collectors on demand or at intervals.
-use super::observations::{delivery, health, junit, k6, secret_presence, trivy};
+use super::observations::{delivery, health, junit, k6, secret_presence, security, trivy};
 use crate::args::CollectArgs;
 use serde::Deserialize;
 use serde_json::Value;
@@ -16,6 +16,14 @@ enum Provider {
     Junit,
     /// Local Trivy JSON security evidence.
     Trivy,
+    /// SARIF static analysis results.
+    Sarif,
+    /// `CycloneDX` vulnerability data or an SBOM to scan.
+    Cyclonedx,
+    /// SPDX vulnerability data or an SBOM to scan.
+    Spdx,
+    /// GitHub Dependabot or code scanning alerts.
+    GithubVulnerabilities,
     /// Local k6 JSON performance evidence.
     K6,
     /// Local JSON with lint, type-check and test statuses.
@@ -40,6 +48,12 @@ struct Collector {
     report_path: Option<String>,
     /// Display name for a `JUnit` Health card. The collector name remains its report scope.
     label: Option<String>,
+    /// Explicit GitHub repository; otherwise use the delivery repository.
+    github_repository: Option<crystal_core::delivery::GitHubRepository>,
+    /// Select a repository alert stream.
+    github_alerts: Option<security::GitHubAlerts>,
+    /// File or directory within the repository used to scope alerts.
+    github_path: Option<String>,
 }
 
 /// A validated collector bound to its source manifest and next run time.
@@ -50,6 +64,73 @@ struct Job<'a> {
     collector: Collector,
     /// Earliest next run on the monotonic clock.
     due: Instant,
+}
+
+/// Validate the selected provider's manifest declarations before collection.
+fn validate_collector(manifest: &Value, collector: &Collector) -> Result<(), String> {
+    let section = match collector.provider {
+        Provider::GithubDelivery => Some("delivery"),
+        Provider::Junit if collector.report_path.is_none() => Some("verification"),
+        Provider::Trivy if collector.report_path.is_none() => Some("security"),
+        Provider::K6 => Some("performance"),
+        Provider::SecretPresence => Some("secrets"),
+        Provider::Junit
+        | Provider::Health
+        | Provider::Trivy
+        | Provider::Sarif
+        | Provider::Cyclonedx
+        | Provider::Spdx
+        | Provider::GithubVulnerabilities => None,
+    };
+    if let Some(section) = section
+        && manifest[section].is_null()
+    {
+        return Err(format!(
+            "{} requires a {section} declaration",
+            collector.name
+        ));
+    }
+    if !matches!(
+        collector.provider,
+        Provider::GithubDelivery | Provider::GithubVulnerabilities
+    ) && collector.token_env.is_some()
+    {
+        return Err(format!(
+            "{}: only GitHub collectors use tokenEnv",
+            collector.name
+        ));
+    }
+    if collector.provider != Provider::Junit && collector.label.is_some() {
+        return Err(format!(
+            "{}: label is only supported for JUnit collectors",
+            collector.name
+        ));
+    }
+    let needs_path = matches!(
+        collector.provider,
+        Provider::Health | Provider::Sarif | Provider::Cyclonedx | Provider::Spdx
+    );
+    if (needs_path && collector.report_path.is_none())
+        || (!needs_path
+            && !matches!(collector.provider, Provider::Junit | Provider::Trivy)
+            && collector.report_path.is_some())
+    {
+        return Err(format!(
+            "{}: invalid reportPath for collector",
+            collector.name
+        ));
+    }
+    if collector.provider != Provider::GithubVulnerabilities
+        && (collector.github_repository.is_some()
+            || collector.github_alerts.is_some()
+            || collector.github_path.is_some())
+    {
+        return Err(format!(
+            "{}: GitHub alert settings require github-vulnerabilities",
+            collector.name
+        ));
+    }
+    Ok(())
 }
 
 /// Validate all names before contacting a provider or storing observations.
@@ -87,48 +168,16 @@ fn discover<'a>(
                 token_env: None,
                 report_path: None,
                 label: None,
+                github_repository: None,
+                github_alerts: None,
+                github_path: None,
             });
         }
         for collector in collectors {
             if !names.insert(collector.name.clone()) {
                 return Err(format!("Duplicate collector name: {}", collector.name));
             }
-            let section = match collector.provider {
-                Provider::GithubDelivery => Some("delivery"),
-                Provider::Junit if collector.report_path.is_none() => Some("verification"),
-                Provider::Trivy => Some("security"),
-                Provider::K6 => Some("performance"),
-                Provider::SecretPresence => Some("secrets"),
-                Provider::Junit | Provider::Health => None,
-            };
-            if let Some(section) = section
-                && manifest[section].is_null()
-            {
-                return Err(format!(
-                    "{} requires a {section} declaration",
-                    collector.name
-                ));
-            }
-            if collector.provider != Provider::GithubDelivery && collector.token_env.is_some() {
-                return Err(format!(
-                    "{}: only GitHub delivery collectors use tokenEnv",
-                    collector.name
-                ));
-            }
-            if collector.provider != Provider::Junit && collector.label.is_some() {
-                return Err(format!(
-                    "{}: label is only supported for JUnit collectors",
-                    collector.name
-                ));
-            }
-            if collector.provider != Provider::Junit
-                && (collector.provider == Provider::Health) != collector.report_path.is_some()
-            {
-                return Err(format!(
-                    "{}: reportPath is required for health collectors and only supported for health and JUnit collectors",
-                    collector.name
-                ));
-            }
+            validate_collector(manifest, &collector)?;
             if selector.is_none_or(|name| name == collector.name)
                 && (!watch || collector.every_seconds.is_some())
             {
@@ -194,42 +243,7 @@ pub(super) async fn run(args: CollectArgs) -> Result<(), String> {
             if job.due > Instant::now() {
                 continue;
             }
-            let result = match job.collector.provider {
-                Provider::GithubDelivery => {
-                    delivery::run_manifest(&args, job.manifest, job.collector.token_env.as_deref())
-                        .await
-                }
-                Provider::Junit => {
-                    junit::run_manifest(
-                        &args,
-                        &project.file,
-                        job.manifest,
-                        &job.collector.name,
-                        job.collector.report_path.as_deref(),
-                    )
-                    .await
-                }
-                Provider::Trivy => {
-                    trivy::run_manifest(&args, &project.file, job.manifest, &job.collector.name)
-                        .await
-                }
-                Provider::K6 => {
-                    k6::run_manifest(&args, &project.file, job.manifest, &job.collector.name).await
-                }
-                Provider::Health => {
-                    health::run_manifest(
-                        &args,
-                        &project.file,
-                        job.manifest,
-                        &job.collector.name,
-                        job.collector.report_path.as_deref(),
-                    )
-                    .await
-                }
-                Provider::SecretPresence => {
-                    secret_presence::run_manifest(&args, job.manifest, &job.collector.name).await
-                }
-            };
+            let result = collect_job(&args, &project.file, job).await;
             if let Err(error) = result {
                 let message = format!("{}: {error}", job.collector.name);
                 if args.watch {
@@ -253,6 +267,98 @@ pub(super) async fn run(args: CollectArgs) -> Result<(), String> {
             tokio::time::sleep_until(next).await;
         }
     }
+}
+
+/// Execute one collector independently of scheduling and failure aggregation.
+async fn collect_job(
+    args: &CollectArgs,
+    entrypoint: &std::path::Path,
+    job: &Job<'_>,
+) -> Result<(), String> {
+    match job.collector.provider {
+        Provider::GithubDelivery => {
+            delivery::run_manifest(args, job.manifest, job.collector.token_env.as_deref()).await
+        }
+        Provider::Junit => {
+            junit::run_manifest(
+                args,
+                entrypoint,
+                job.manifest,
+                &job.collector.name,
+                job.collector.report_path.as_deref(),
+            )
+            .await
+        }
+        Provider::Trivy => {
+            trivy::run_manifest(
+                args,
+                entrypoint,
+                job.manifest,
+                &job.collector.name,
+                job.collector.report_path.as_deref(),
+            )
+            .await
+        }
+        Provider::Sarif
+        | Provider::Cyclonedx
+        | Provider::Spdx
+        | Provider::GithubVulnerabilities => collect_security(args, entrypoint, job).await,
+        Provider::K6 => k6::run_manifest(args, entrypoint, job.manifest, &job.collector.name).await,
+        Provider::Health => {
+            health::run_manifest(
+                args,
+                entrypoint,
+                job.manifest,
+                &job.collector.name,
+                job.collector.report_path.as_deref(),
+            )
+            .await
+        }
+        Provider::SecretPresence => {
+            secret_presence::run_manifest(args, job.manifest, &job.collector.name).await
+        }
+    }
+}
+
+/// Bind a standards-based report or GitHub alert stream to the declared manifest.
+async fn collect_security(
+    args: &CollectArgs,
+    entrypoint: &std::path::Path,
+    job: &Job<'_>,
+) -> Result<(), String> {
+    let id = job.manifest["manifestId"]
+        .as_str()
+        .ok_or("Missing manifest ID")?;
+    let collector = &job.collector;
+    let source = match collector.provider {
+        Provider::Sarif => "sarif",
+        Provider::Cyclonedx => "cyclonedx",
+        Provider::Spdx => "spdx",
+        _ => {
+            let repo = collector.github_repository.clone().map_or_else(
+                || {
+                    serde_json::from_value(job.manifest["delivery"]["repository"].clone())
+                        .map_err(|e| format!("Invalid GitHub repository: {e}"))
+                },
+                Ok,
+            )?;
+            return security::run_github(
+                args,
+                id,
+                &collector.name,
+                repo,
+                collector.github_alerts.unwrap_or_default(),
+                collector.github_path.as_deref(),
+                collector.token_env.as_deref(),
+            )
+            .await;
+        }
+    };
+    let path = collector
+        .report_path
+        .as_deref()
+        .ok_or("Missing report path")?;
+    security::run_file(args, entrypoint, id, &collector.name, source, path).await
 }
 
 #[cfg(test)]

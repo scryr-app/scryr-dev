@@ -46,7 +46,11 @@ export default defineConfig({
 			},
 		}),
 		viteReact(),
-		babel({ presets: [reactCompilerPreset()] }),
+		babel({
+			// Vite serves optimized dependencies from .cache/vite, outside node_modules.
+			include: /[/\\]map[/\\]src[/\\].*\.[jt]sx?(?:$|\?)/,
+			presets: [reactCompilerPreset()],
+		}),
 	]),
 	resolve: {
 		alias: [

@@ -446,6 +446,7 @@ test("delivery card separates recorded deployment from runtime and rollback evid
 });
 
 test("security findings open through the map toolbar", async ({ page }) => {
+	const raw = '{  "scannerOnly": true }\n';
 	const securityBlock = {
 		...blocks[0],
 		tags: [],
@@ -455,38 +456,42 @@ test("security findings open through the map toolbar", async ({ page }) => {
 			{
 				__typename: "VulnerabilitiesCard",
 				type: "VULNERABILITIES",
-				security: {
-					name: "orders-security",
-					result: {
-						commitSha: "a".repeat(40),
-						observedAt: "2026-11-04T12:00:00Z",
-						reportUrl: null,
-						target: "package-lock.json",
-						imageDigest: null,
-						findings: [
-							{
-								id: "CVE-2000-0001",
+				reports: [
+					{
+						source: "trivy",
+						name: "orders-security",
+						result: {
+							rawReportId: "demo-id",
+							commitSha: "a".repeat(40),
+							observedAt: "2026-11-04T12:00:00Z",
+							reportUrl: null,
+							target: "package-lock.json",
+							imageDigest: null,
+							findings: Array.from({ length: 30 }, (_, index) => ({
+								id: `CVE-2000-${String(index + 1).padStart(4, "0")}`,
 								target: "package-lock.json",
 								packageName: "example-dependency",
 								installedVersion: "1.0.0",
 								fixedVersion: "1.0.1",
 								severity: "HIGH",
-							},
-						],
+							})),
+						},
 					},
-				},
+				],
 			},
 		],
 	};
 	await page.route("**/graphql", async (route) => {
 		const query = route.request().postDataJSON().query as string;
-		const data = query.includes("GetBlocks")
-			? { blocks: [securityBlock] }
-			: query.includes("GetScryrMaps")
-				? { scryrMaps: [] }
-				: query.includes("HealthCheck")
-					? { health: { status: "ok", databaseOk: true } }
-					: { manifestDocument: null };
+		const data = query.includes("ExportSecurityReport")
+			? { rawSecurityReport: raw }
+			: query.includes("GetBlocks")
+				? { blocks: [securityBlock] }
+				: query.includes("GetScryrMaps")
+					? { scryrMaps: [] }
+					: query.includes("HealthCheck")
+						? { health: { status: "ok", databaseOk: true } }
+						: { manifestDocument: null };
 		await route.fulfill({ json: { data } });
 	});
 	await page.goto(base);
@@ -494,10 +499,88 @@ test("security findings open through the map toolbar", async ({ page }) => {
 	await page.getByRole("button", { name: "Hide terminal file" }).click();
 	await page.getByRole("button", { name: "Vulnerabilities", exact: true }).click();
 	const card = surface(page, "Orders API", "VULNERABILITIES");
+	await settled(card);
+	const matrix = card.getByRole("table", { name: "Findings by target and severity" });
+	const summary = card.getByRole("region", { name: "Severity summary" });
+	const checkSummary = async () => {
+		await expect(summary).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+		const headersFit = await matrix
+			.getByRole("columnheader")
+			.evaluateAll((headers) =>
+				headers.every(
+					(header) =>
+						getComputedStyle(header).whiteSpace === "nowrap" &&
+						header.scrollWidth <= header.clientWidth,
+				),
+			);
+		expect(headersFit).toBe(true);
+		const dimensions = await matrix
+			.locator("tbody td")
+			.evaluateAll((cells) => cells.map((cell) => [cell.clientWidth, cell.clientHeight]));
+		expect(dimensions.length).toBeGreaterThan(0);
+		for (const [width, height] of dimensions) {
+			expect(Math.abs(width - height)).toBeLessThanOrEqual(1);
+		}
+		const margins = await matrix.evaluate((el) => {
+			const style = getComputedStyle(el);
+			return [
+				parseFloat(style.marginLeft),
+				Math.max(0, (el.parentElement!.clientWidth - el.clientWidth) / 2),
+			];
+		});
+		await expect(matrix.getByRole("rowheader").first()).toHaveCSS("white-space", "nowrap");
+		expect(Math.abs(margins[0] - margins[1])).toBeLessThan(1);
+	};
+	await checkSummary();
+	const matrixWidth = await matrix.evaluate((el) => el.clientWidth);
+	const toggle = card.getByText("Individual findings (30)");
+	await expect(card.getByRole("table", { name: "Vulnerabilities" })).toBeHidden();
+	const downloading = page.waitForEvent("download");
+	await card.getByRole("button", { name: "Download raw report for orders-security" }).click();
+	const download = await downloading;
+	expect(download.suggestedFilename()).toBe("orders-security.json");
+	expect(await readFile(await download.path(), "utf8")).toBe(raw);
+	await expect(card.getByRole("table", { name: "Vulnerabilities" })).toBeHidden();
+	await toggle.click();
+	await card.hover();
+	await page.mouse.wheel(0, 500);
+	await expect.poll(() => card.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+	await card.evaluate((element) => {
+		element.scrollTop = 0;
+	});
 	await focus(page, card);
 	await expect(card.getByRole("article", { name: "Vulnerabilities" })).toBeVisible();
+
 	await expect(card.getByText("CVE-2000-0001", { exact: true })).toBeVisible();
-	await expect(card.getByText("1.0.1", { exact: true })).toBeVisible();
+	expect(await matrix.evaluate((el) => el.clientWidth)).toBeGreaterThan(matrixWidth);
+	await checkSummary();
+	const target = matrix.getByRole("rowheader").getByRole("button");
+	await target.hover();
+	await expect(page.getByRole("tooltip")).toHaveText("orders-security · 30 findings");
+	const count = matrix.getByRole("button", { name: "package-lock.json, high, 30" });
+	await count.hover();
+	await expect(page.getByRole("tooltip")).toHaveText("orders-security · 30 findings");
+	const focusedCell = matrix.locator("tbody td").first();
+	expect(await focusedCell.evaluate((cell) => cell.clientWidth)).toBe(58);
+	const originalWidth = await card.evaluate((el) => {
+		const previous = el.style.width;
+		el.style.width = "480px";
+		return previous;
+	});
+	await checkSummary();
+	expect(
+		Math.abs((await focusedCell.evaluate((cell) => cell.clientWidth)) - 50),
+	).toBeLessThanOrEqual(1);
+	await card.evaluate((el, previous) => {
+		el.style.width = previous;
+	}, originalWidth);
+	const last = card.getByRole("row").filter({ hasText: "CVE-2000-0030" });
+	await last.getByText("1.0.1", { exact: true }).hover();
+	const copy = last.getByRole("button", { name: "Copy 1.0.1" });
+	await expect(copy).toHaveCSS("opacity", "1");
+	await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+	await copy.click();
+	await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("1.0.1");
 });
 
 test("Tests groups JUnit reports and reveals evidence details in focus", async ({ page }) => {

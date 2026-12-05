@@ -101,7 +101,7 @@ export function CardSlots({
 							blockHalfDepth={blockHalfDepth}
 							isActive={active?.key === key}
 							isSlotHovered={hover?.key === key}
-							scrollWhenDocked={type === CardType.Health}
+							scrollWhenDocked={type === CardType.Health || type === CardType.Vulnerabilities}
 							onSelect={() => onCardSelect(type, key)}
 						/>
 					</group>

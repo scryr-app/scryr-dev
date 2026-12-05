@@ -80,20 +80,24 @@ query GetBlocks($scryIdentifier: String, $sample: String) {
 			}
 			... on VulnerabilitiesCard {
 				type
-				security {
+				reports {
 					name
+					source
 					result {
 						commitSha
 						observedAt
 						reportUrl
 						target
 						imageDigest
+						rawReportId
 						findings {
 							id
 							target
 							packageName
 							installedVersion
 							fixedVersion
+							affectedVersions
+							message
 							severity
 						}
 					}
@@ -312,4 +316,8 @@ query GetBlocks($scryIdentifier: String, $sample: String) {
 		}
 		rawJsonString
 	}
+}
+
+query ExportSecurityReport($id: String!) {
+	rawSecurityReport(id: $id)
 }

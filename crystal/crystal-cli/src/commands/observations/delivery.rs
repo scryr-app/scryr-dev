@@ -1,8 +1,8 @@
 //! Collect delivery evidence through GitHub CLI without executing project tasks.
 #![allow(clippy::missing_docs_in_private_items)]
-mod gh;
 mod normalize;
 
+use super::gh;
 use crate::args::CollectArgs;
 use crystal_core::delivery::{DeliverySnapshot, GitHubDelivery};
 use crystal_core::reports::{Report, ReportData};

@@ -871,6 +871,8 @@ export type QueryRoot = {
   manifestDocument: Scalars['JSON']['output'];
   /** Execute a named local declaration without persisting a diagram. */
   manifestQuery: Scalars['JSON']['output'];
+  /** Download the original JSON for an immutable, organization-owned scan. */
+  rawSecurityReport?: Maybe<Scalars['String']['output']>;
   /** Read operational observations for the active organization. */
   reportHistory: Scalars['JSON']['output'];
   /** Lists persisted Scryr maps available in the configured database. */
@@ -905,6 +907,11 @@ export type QueryRootManifestDocumentArgs = {
 export type QueryRootManifestQueryArgs = {
   name: Scalars['String']['input'];
   source: Scalars['JSON']['input'];
+};
+
+
+export type QueryRootRawSecurityReportArgs = {
+  id: Scalars['String']['input'];
 };
 
 
@@ -974,12 +981,16 @@ export type SecretsCard = {
 /** One vulnerable package in a scanned dependency file. */
 export type SecurityFinding = {
   __typename?: 'SecurityFinding';
+  /** Version range reported when an installed version is unavailable. */
+  affectedVersions?: Maybe<Scalars['String']['output']>;
   /** Fixed version or versions, when supplied by the provider. */
   fixedVersion?: Maybe<Scalars['String']['output']>;
   /** Vulnerability identifier from the advisory provider. */
   id: Scalars['String']['output'];
   /** Vulnerable version identified by the scanner. */
   installedVersion: Scalars['String']['output'];
+  /** Finding description from the scanner or advisory. */
+  message?: Maybe<Scalars['String']['output']>;
   /** Affected package name. */
   packageName: Scalars['String']['output'];
   /** Severity assigned by the advisory provider. */
@@ -991,14 +1002,16 @@ export type SecurityFinding = {
 /** Vulnerability scan results for an identified code revision. */
 export type SecurityObservation = {
   __typename?: 'SecurityObservation';
-  /** Full Git hash of the scanned revision. */
-  commitSha: Scalars['String']['output'];
+  /** Full Git hash for revision-bound scans; GitHub alert snapshots are repository-wide. */
+  commitSha?: Maybe<Scalars['String']['output']>;
   /** Findings from the completed scan, possibly empty. */
   findings: Array<SecurityFinding>;
   /** Immutable scanned image identity, when known. */
   imageDigest?: Maybe<Scalars['String']['output']>;
   /** Time the scan was observed. */
   observedAt: Scalars['String']['output'];
+  /** Immutable download identifier when the collector retained the original report. */
+  rawReportId?: Maybe<Scalars['String']['output']>;
   /** Browser-safe link to the producing CI run, when available. */
   reportUrl?: Maybe<Scalars['String']['output']>;
   /** Scanner-reported input label, even when there were no findings. */
@@ -1012,6 +1025,8 @@ export type SecurityResult = {
   name: Scalars['String']['output'];
   /** Current revision report when available, or the newest available report. */
   result?: Maybe<SecurityObservation>;
+  /** Scanner or GitHub alert stream. */
+  source: Scalars['String']['output'];
 };
 
 /** Severity reported by the vulnerability scanner, ordered by priority. */
@@ -1105,7 +1120,9 @@ export type VerificationResult = {
 /** Dependency or image scanning card. */
 export type VulnerabilitiesCard = {
   __typename?: 'VulnerabilitiesCard';
-  /** Declared scan and latest evidence. */
+  /** Each declared source and its latest evidence. */
+  reports: Array<SecurityResult>;
+  /** First declared scan, retained for existing queries. */
   security?: Maybe<SecurityResult>;
   /** Category shared by the map's selectors. */
   type: CardType;

@@ -84,8 +84,10 @@ pub struct HealthChecksObservation {
 pub struct VulnerabilitiesCard {
     /// Category shared by the map's selectors.
     pub r#type: CardType,
-    /// Declared scan and latest evidence.
+    /// First declared scan, retained for existing queries.
     pub security: Option<SecurityResult>,
+    /// Each declared source and its latest evidence.
+    pub reports: Vec<SecurityResult>,
 }
 
 /// Required secrets scoped to their environments.
@@ -218,7 +220,15 @@ pub(super) fn resolved_cards(value: &Value) -> Result<Vec<CardType>, String> {
                 || has_health_collector(value.get("collectors")),
             CardType::Health,
         ),
-        (has_section("security"), CardType::Vulnerabilities),
+        (
+            has_section("security")
+                || value["collectors"].as_array().is_some_and(|collectors| {
+                    collectors.iter().any(|collector| {
+                        crate::reports::security_collector_source(collector).is_some()
+                    })
+                }),
+            CardType::Vulnerabilities,
+        ),
         (
             value["secrets"]
                 .as_array()

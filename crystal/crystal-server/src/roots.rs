@@ -153,47 +153,74 @@ async fn attach_security_history(
         return Ok(());
     };
     block.remove("securityResult");
-    if !block.get("security").is_some_and(Value::is_object) {
-        return Ok(());
-    }
-    let Some(name) = block
+    block.remove("securityResults");
+    let collectors = block
         .get("collectors")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .find(|collector| collector["provider"] == "trivy")
-        .and_then(|collector| collector["name"].as_str())
-    else {
-        return Ok(());
-    };
-    let manifest_id = block
-        .get("manifestId")
-        .and_then(Value::as_str)
-        .ok_or("security requires a stable manifestId")?;
-    let security = SecurityResult {
-        name: name.to_owned(),
-        result: persistence::read_security_report(pool, clerk_org_id, manifest_id, name, revision)
-            .await?
-            .and_then(security_observation),
-    };
-    block.insert(
-        "securityResult".into(),
-        serde_json::to_value(security).map_err(|error| error.to_string())?,
-    );
+        .filter_map(|collector| {
+            let source = crystal_core::reports::security_collector_source(collector)?;
+            Some((collector, source))
+        });
+    let mut results = Vec::new();
+    for (collector, source) in collectors {
+        if source == "trivy"
+            && !collector["reportPath"].is_string()
+            && !block.get("security").is_some_and(Value::is_object)
+        {
+            continue;
+        }
+        let name = collector["name"]
+            .as_str()
+            .ok_or("Security collector requires a name")?;
+        let manifest_id = block
+            .get("manifestId")
+            .and_then(Value::as_str)
+            .ok_or("security requires a stable manifestId")?;
+        let report = persistence::read_security_report(
+            pool,
+            clerk_org_id,
+            manifest_id,
+            name,
+            source,
+            revision,
+        )
+        .await?;
+        results.push(SecurityResult {
+            name: name.to_owned(),
+            source: source.to_owned(),
+            result: report.and_then(security_observation),
+        });
+    }
+    if !results.is_empty() {
+        block.insert(
+            "securityResult".into(),
+            serde_json::to_value(results.first()).map_err(|e| e.to_string())?,
+        );
+        block.insert(
+            "securityResults".into(),
+            serde_json::to_value(results).map_err(|e| e.to_string())?,
+        );
+    }
     Ok(())
 }
 
-fn security_observation(report: Report) -> Option<SecurityObservation> {
+fn security_observation(
+    (report, raw_report_id): (Report, Option<String>),
+) -> Option<SecurityObservation> {
     let ReportData::Security {
         findings,
         target,
         image_digest,
+        ..
     } = report.data
     else {
         return None;
     };
     Some(SecurityObservation {
-        commit_sha: report.commit_sha?,
+        raw_report_id,
+        commit_sha: report.commit_sha,
         observed_at: report.observed_at.to_rfc3339(),
         report_url: report.report_url.filter(|value| is_report_link(value)),
         target,
@@ -392,6 +419,19 @@ impl QueryRoot {
         Ok(async_graphql::Json(
             metrics.load(&context.clerk_org_id, &manifests).await,
         ))
+    }
+
+    /// Download the original JSON for an immutable, organization-owned scan.
+    async fn raw_security_report(
+        &self,
+        ctx: &async_graphql::Context<'_>,
+        id: String,
+    ) -> async_graphql::Result<Option<String>> {
+        let context = ctx.data::<crystal_core::manifest::ManifestRequestContext>()?;
+        let pool = ctx.data::<persistence::DatabasePool>()?;
+        persistence::read_raw_security_report(pool, &context.clerk_org_id, &id)
+            .await
+            .map_err(async_graphql::Error::new)
     }
 
     /// Read operational observations for the active organization.
@@ -661,6 +701,25 @@ mod tests {
         Ok(())
     }
 
+    async fn check_raw_export(
+        pool: &DatabasePool,
+        result: &serde_json::Value,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let id = result["rawReportId"].as_str().ok_or("missing export id")?;
+        assert_eq!(
+            persistence::read_raw_security_report(pool, "a", id)
+                .await?
+                .as_deref(),
+            Some("{  \"scannerOnly\": true }\n")
+        );
+        assert!(
+            persistence::read_raw_security_report(pool, "b", id)
+                .await?
+                .is_none()
+        );
+        Ok(())
+    }
+
     #[tokio::test]
     async fn security_prefers_the_diagram_revision_and_isolates_organizations()
     -> Result<(), Box<dyn std::error::Error>> {
@@ -689,6 +748,7 @@ mod tests {
             observed_at: "2026-01-01T12:00:00Z".parse()?,
             report_url: None,
             data: ReportData::Security {
+                raw_report: Some("{  \"scannerOnly\": true }\n".into()),
                 findings: vec![],
                 target: None,
                 image_digest: None,
@@ -706,10 +766,37 @@ mod tests {
             },
         )
         .await?;
+        persistence::record_report(
+            &pool,
+            &context,
+            "api",
+            Report {
+                schema_version: 1,
+                source: "github-dependabot".into(),
+                scope: "github".into(),
+                run_id: "3".into(),
+                attempt: 1,
+                commit_sha: None,
+                branch: None,
+                observed_at: "2026-01-03T12:00:00Z".parse()?,
+                report_url: None,
+                data: ReportData::Security {
+                    raw_report: None,
+                    findings: vec![],
+                    target: None,
+                    image_digest: None,
+                },
+            },
+        )
+        .await?;
         let mut block = json!({
             "manifestId": "api",
             "security": {"reportPath":"trivy.json"},
-            "collectors": [{"name":"security-scan", "provider":"trivy"}],
+            "collectors": [
+                {"name":"security-scan", "provider":"trivy"},
+                {"name":"github","provider":"github-vulnerabilities"},
+                {"name":"sarif","provider":"sarif","reportPath":"scan.sarif"}
+            ],
             "securityResult": {"result":{"findings":[]}}
         });
         super::attach_security_history(&pool, "b", &mut block, Some(&revision)).await?;
@@ -717,6 +804,12 @@ mod tests {
         super::attach_security_history(&pool, "a", &mut block, Some(&revision)).await?;
         assert_eq!(block["securityResult"]["result"]["commitSha"], revision);
         assert_eq!(block["securityResult"]["result"]["findings"], json!([]));
+        check_raw_export(&pool, &block["securityResult"]["result"]).await?;
+        assert_eq!(block["securityResults"][0], block["securityResult"]);
+        assert_eq!(block["securityResults"][1]["source"], "github-dependabot");
+        assert_eq!(block["securityResults"][1]["result"]["findings"], json!([]));
+        assert!(block["securityResults"][1]["result"]["commitSha"].is_null());
+        assert!(block["securityResults"][2]["result"].is_null());
         super::attach_security_history(&pool, "a", &mut block, None).await?;
         assert_eq!(block["securityResult"]["result"]["commitSha"], newer);
         Ok(())
