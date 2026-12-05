@@ -276,6 +276,34 @@ pub async fn read_secret_presence_report(
     ).await
 }
 
+/// Read the latest settings snapshot in each environment for a declared layer.
+///
+/// # Errors
+/// Rejects missing organizations, malformed identities, and storage failures.
+pub async fn read_settings_reports(
+    pool: &DatabasePool,
+    org: &str,
+    id: &str,
+    collector_name: &str,
+) -> Result<Vec<Report>, String> {
+    crate::reports::validate_manifest_id(id)?;
+    if org.is_empty() {
+        return Err("active organization required".into());
+    }
+    query(
+        pool,
+        "SELECT content FROM (
+           SELECT content, row_number() OVER (
+             PARTITION BY json_extract(content, '$.data.environment')
+             ORDER BY observed_at DESC, CAST(json_extract(content, '$.attempt') AS INTEGER) DESC, fingerprint DESC
+           ) AS position
+           FROM manifest_reports
+           WHERE clerk_org_id=? AND manifest_id=? AND scope=? AND kind='settings'
+         ) WHERE position=1",
+        vec![org.into(), id.into(), collector_name.into()],
+    ).await
+}
+
 /// Apply the same tenant and manifest validation for the card evidence queries.
 async fn latest_card_report(
     pool: &DatabasePool,

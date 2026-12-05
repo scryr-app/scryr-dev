@@ -30,8 +30,8 @@ Values serialize as strings. `InterfaceType` remains an import alias for
 ## Card types
 
 Use `Manifest.card_types` to choose which cards appear on a block. The supported
-types are `INFO`, `HEALTH`, `VULNERABILITIES`, `SECRETS`, `ARTIFACTS`, and
-`DEPLOYMENTS`. Omit the field to infer cards from the manifest's existing
+types are `INFO`, `HEALTH`, `VULNERABILITIES`, `SETTING`, `ARTIFACTS`, and
+`DEPLOYMENTS`. `SECRETS` is an existing alias for `SETTING`. Omit the field to infer cards from the manifest's existing
 configuration. Use an empty list to hide all cards for the block. Collectors
 continue to use their declared settings when their cards are hidden.
 
@@ -68,6 +68,63 @@ the required variables are expected. A single collector serves the declared
 environments. Each run checks the selected environment and records names,
 environment, availability, and observation time. Declare references as names
 in `index.scry` and supply values through the runner's secret configuration.
+
+### Setting card
+
+Declare one `settings` collector per layer. The collector name labels the layer.
+Each collector imports a projected JSON file. Explicitly map public source keys
+to the environment variable names they represent. Map a name to itself to keep
+it as-is. Settings collectors require a stable `manifest_id`.
+
+```python
+from scryr import Collector, Manifest, SecretRequirement
+
+api = Manifest(
+    name="API",
+    manifest_id="api",
+    secrets=[SecretRequirement(name="API_TOKEN", environment="local")],
+    collectors=[
+        Collector(
+            name="api-compose",
+            provider="settings",
+            report_path="reports/compose.json",
+            public_env_vars={"PORT": "PORT"},
+        ),
+        Collector(
+            name="api-mise",
+            provider="settings",
+            report_path="reports/mise.json",
+            public_env_vars={"HTTP_PORT": "PORT"},
+        ),
+    ],
+)
+```
+
+For a Compose service named `api` and a mise config defining `HTTP_PORT`, use
+the source CLIs to produce one report per layer. These examples project the
+public keys before writing the files.
+
+```bash
+set -o pipefail
+mkdir -p reports
+docker compose config --format json |
+  jq -e '.services.api | select(. != null) | {environment: "local",
+    variables: ((.environment // {}) | with_entries(select(.key == "PORT" and (.value | type) == "string")))}'   > reports/compose.json
+mise env --json |
+  jq '{environment: "local", variables: with_entries(select(.key == "HTTP_PORT"))}'   > reports/mise.json
+scryr collect api-compose
+scryr collect api-mise
+```
+
+A report contains the target `environment`, optional string-valued `variables`,
+and optional `secrets` as an array of variable names. Project only intended
+public values, and report secret-backed variable references by name. Put every
+known secret in the block's secret declarations for that environment even when
+another layer supplies it. The CLI drops unlisted variables and values for
+known secrets before upload. The server groups public values within the same
+block and environment, applies the configured name mappings, and hides values
+for variable names reported as secret in that environment. Each source value
+remains visible, including differences between layers.
 
 ### Multiple JUnit reports on a Health card
 

@@ -105,11 +105,19 @@ query GetBlocks($scryIdentifier: String, $sample: String) {
 			}
 			... on SecretsCard {
 				type
-				requirements {
-					name
-					environment
-					status
-					observedAt
+				settings {
+					secretNames
+					uncollectedLayers
+					variables {
+						name
+						environment
+						sources {
+							layer
+							sourceName
+							value
+							observedAt
+						}
+					}
 				}
 			}
 			... on ArtifactsCard {

@@ -13,7 +13,7 @@ pub use block::{Block, Link};
 pub(crate) use cards::validate_card_declarations;
 pub use cards::{
     Card, CardType, HealthChecksObservation, SecretRequirement, SecretRequirementStatus,
-    secret_requirements,
+    SettingEvidence, SettingSource, SettingVariable, secret_requirements,
 };
 pub use health::HealthStatus;
 pub use map::ScryrMap;

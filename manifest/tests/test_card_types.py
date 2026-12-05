@@ -115,3 +115,23 @@ def test_nested_secret_validation_errors_hide_rejected_values() -> None:
         Diagram.model_validate({"manifests": [manifest]})
     assert rejected not in str(manifest_error.value)
     assert rejected not in str(diagram_error.value)
+
+
+def test_setting_collector_round_trips_public_names() -> None:
+    """A Setting collector can map a source name to a canonical variable."""
+    collector = Collector(
+        name="api-helm",
+        provider="settings",
+        report_path="reports/helm.json",
+        public_env_vars={"HTTP_PORT": "PORT"},
+    )
+    manifest = Manifest(manifest_id="api", collectors=[collector], card_types=[CardType.SETTING])
+    payload = manifest.to_dict()
+    assert payload["cardTypes"] == ["secrets"]
+    assert payload["collectors"][0]["publicEnvVars"] == {"HTTP_PORT": "PORT"}
+    assert Manifest.model_validate(payload).collectors == [collector]
+
+    with pytest.raises(ValidationError, match="stable manifest_id"):
+        Manifest(collectors=[collector])
+    with pytest.raises(ValidationError, match="requires a settings collector"):
+        Collector(name="api-tests", provider="junit", public_env_vars={"PORT": "PORT"})

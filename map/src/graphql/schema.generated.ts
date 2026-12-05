@@ -969,11 +969,13 @@ export enum SecretStatus {
   Unknown = 'UNKNOWN'
 }
 
-/** Required secrets scoped to their environments. */
+/** Setting card with grouped public values and names-only secrets. */
 export type SecretsCard = {
   __typename?: 'SecretsCard';
   /** Declared secret names and their availability. */
   requirements: Array<SecretRequirementStatus>;
+  /** Configuration evidence grouped by the server. */
+  settings: SettingEvidence;
   /** Category shared by the map's selectors. */
   type: CardType;
 };
@@ -1042,6 +1044,41 @@ export enum SecuritySeverity {
   /** No severity was assigned. */
   Unknown = 'UNKNOWN'
 }
+
+/** Evidence for a block's public variables and secret names. */
+export type SettingEvidence = {
+  __typename?: 'SettingEvidence';
+  /** Unique secret names within the block. */
+  secretNames: Array<Scalars['String']['output']>;
+  /** Declared layers for which no reports have been collected. */
+  uncollectedLayers: Array<Scalars['String']['output']>;
+  /** Public variables grouped by name and target environment. */
+  variables: Array<SettingVariable>;
+};
+
+/** A public value observed in one configuration layer. */
+export type SettingSource = {
+  __typename?: 'SettingSource';
+  /** Name of the collector for the layer. */
+  layer: Scalars['String']['output'];
+  /** Time the source report was produced. */
+  observedAt: Scalars['String']['output'];
+  /** Variable name used at the source. */
+  sourceName: Scalars['String']['output'];
+  /** Public value observed at that layer. */
+  value: Scalars['String']['output'];
+};
+
+/** One logical variable in a single environment. */
+export type SettingVariable = {
+  __typename?: 'SettingVariable';
+  /** Target environment. */
+  environment: Scalars['String']['output'];
+  /** Canonical, case-sensitive name of the environment variable. */
+  name: Scalars['String']['output'];
+  /** Values reported by the layers defining the variable. */
+  sources: Array<SettingSource>;
+};
 
 /** Input payload for upserting a generated manifest artifact. */
 export type UpsertGeneratedManifestInput = {

@@ -1,15 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vite-plus/test";
-import {
-	CardType,
-	HealthCategory,
-	HealthCheckStatus,
-	SecretStatus,
-} from "@/graphql/schema.generated";
+import { CardType, HealthCategory, HealthCheckStatus } from "@/graphql/schema.generated";
 import { CardContentFocusedContext } from "./CardTitle";
 import { HealthCard } from "./HealthCard";
-import { SecretsCard } from "./SecretsCard";
+import { SettingCard } from "./SettingCard";
 
 afterEach(cleanup);
 
@@ -121,31 +116,43 @@ it("charts current JUnit reports and marks missing or stale reports", () => {
 	expect(chart.getAllByText("No results for this commit.")).toHaveLength(2);
 });
 
-it("shows required secret availability by environment and distinguishes uncollected evidence", () => {
+it("shows layered values and only names in the Secrets section", () => {
 	render(
-		<SecretsCard
-			requirements={[
-				{
-					name: "API_TOKEN",
-					environment: "staging",
-					status: SecretStatus.Available,
-					observedAt: "2026-12-01T09:00:00Z",
-				},
-				{
-					name: "API_TOKEN",
-					environment: "production",
-					status: SecretStatus.Unknown,
-					observedAt: null,
-				},
-			]}
+		<SettingCard
+			blockName="Orders API"
+			settings={{
+				variables: [
+					{
+						name: "PORT",
+						environment: "staging",
+						sources: [
+							{
+								layer: "Docker",
+								sourceName: "PORT",
+								value: "8080",
+								observedAt: "2026-12-01T09:00:00Z",
+							},
+							{
+								layer: "Helm",
+								sourceName: "HTTP_PORT",
+								value: "9090",
+								observedAt: "2026-12-01T09:00:00Z",
+							},
+						],
+					},
+				],
+				secretNames: ["API_TOKEN"],
+				uncollectedLayers: ["Kubernetes"],
+			}}
 		/>,
 	);
-	const entries = within(screen.getByRole("region", { name: "Required secrets" })).getAllByRole(
-		"listitem",
-	);
-	expect(entries[0].textContent).toContain("staging · Available");
-	expect(entries[1].textContent).toContain("production · Unknown");
-	expect(entries[1].textContent).toContain("No observation collected");
+	const variables = within(screen.getByRole("region", { name: "Env Vars" }));
+	expect(variables.getByText("PORT")).toBeDefined();
+	expect(variables.getByText("8080")).toBeDefined();
+	expect(variables.getByText("9090")).toBeDefined();
+	expect(variables.getByText(/Awaiting collection from Kubernetes/)).toBeDefined();
+	const secrets = within(screen.getByRole("region", { name: "Secrets" }));
+	expect(secrets.getByRole("listitem").textContent).toBe("API_TOKEN");
 });
 
 it.each([false, true])(

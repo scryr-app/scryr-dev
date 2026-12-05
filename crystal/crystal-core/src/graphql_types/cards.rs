@@ -90,13 +90,52 @@ pub struct VulnerabilitiesCard {
     pub reports: Vec<SecurityResult>,
 }
 
-/// Required secrets scoped to their environments.
+/// Setting card with grouped public values and names-only secrets.
 #[derive(SimpleObject)]
 pub struct SecretsCard {
     /// Category shared by the map's selectors.
     pub r#type: CardType,
     /// Declared secret names and their availability.
     pub requirements: Vec<SecretRequirementStatus>,
+    /// Configuration evidence grouped by the server.
+    pub settings: SettingEvidence,
+}
+
+/// Evidence for a block's public variables and secret names.
+#[derive(Default, Deserialize, Serialize, SimpleObject)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingEvidence {
+    /// Public variables grouped by name and target environment.
+    pub variables: Vec<SettingVariable>,
+    /// Unique secret names within the block.
+    pub secret_names: Vec<String>,
+    /// Declared layers for which no reports have been collected.
+    pub uncollected_layers: Vec<String>,
+}
+
+/// One logical variable in a single environment.
+#[derive(Deserialize, Serialize, SimpleObject)]
+pub struct SettingVariable {
+    /// Canonical, case-sensitive name of the environment variable.
+    pub name: String,
+    /// Target environment.
+    pub environment: String,
+    /// Values reported by the layers defining the variable.
+    pub sources: Vec<SettingSource>,
+}
+
+/// A public value observed in one configuration layer.
+#[derive(Deserialize, Serialize, SimpleObject)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingSource {
+    /// Name of the collector for the layer.
+    pub layer: String,
+    /// Variable name used at the source.
+    pub source_name: String,
+    /// Public value observed at that layer.
+    pub value: String,
+    /// Time the source report was produced.
+    pub observed_at: String,
 }
 
 /// A secret declaration with availability from the corresponding runner.
@@ -179,7 +218,10 @@ pub(crate) fn validate_card_declarations(
 ) -> Result<(), String> {
     explicit_cards(fields.get("cardTypes"))?;
     let requirements = secret_requirements(fields.get("secrets"))?;
-    if !requirements.is_empty() || has_health_collector(fields.get("collectors")) {
+    if !requirements.is_empty()
+        || has_health_collector(fields.get("collectors"))
+        || has_settings_collector(fields.get("collectors"))
+    {
         crate::reports::validate_manifest_id(
             fields
                 .get("manifestId")
@@ -202,6 +244,12 @@ fn has_health_collector(collectors: Option<&Value>) -> bool {
                 || (entry["provider"] == "junit" && entry["reportPath"].is_string())
         })
     })
+}
+
+fn has_settings_collector(collectors: Option<&Value>) -> bool {
+    collectors
+        .and_then(Value::as_array)
+        .is_some_and(|entries| entries.iter().any(|entry| entry["provider"] == "settings"))
 }
 
 /// Return the card types for a block, including cards inferred for older manifests.
@@ -232,7 +280,8 @@ pub(super) fn resolved_cards(value: &Value) -> Result<Vec<CardType>, String> {
         (
             value["secrets"]
                 .as_array()
-                .is_some_and(|items| !items.is_empty()),
+                .is_some_and(|items| !items.is_empty())
+                || has_settings_collector(value.get("collectors")),
             CardType::Secrets,
         ),
         (has_delivery, CardType::Artifacts),
