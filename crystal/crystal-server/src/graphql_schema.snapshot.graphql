@@ -186,7 +186,7 @@ type Block {
 """
 One typed card exposed by a block.
 """
-union Card = InfoCard | HealthCard | VulnerabilitiesCard | SecretsCard | ArtifactsCard | DeploymentsCard
+union Card = InfoCard | HealthCard | VulnerabilitiesCard | SecretsCard | ArtifactsCard | DeploymentsCard | RuntimeCard | MetricsCard
 
 """
 Presentation and evidence category selected by a manifest.
@@ -216,6 +216,14 @@ enum CardType {
 	Reported deployments and observed runtime identity.
 	"""
 	DEPLOYMENTS
+	"""
+	Live service status and controls on the local machine.
+	"""
+	RUNTIME
+	"""
+	Performance metrics and load-test observations.
+	"""
+	METRICS
 }
 
 """
@@ -1334,6 +1342,134 @@ type Link {
 }
 
 """
+A single evaluation of a metrics query.
+"""
+type MetricPoint {
+	"""
+	Seconds since the Unix epoch.
+	"""
+	timestamp: Float!
+	"""
+	A finite sample, or a gap.
+	"""
+	value: Float
+}
+
+"""
+Samples and definition of a named query within one collection window.
+"""
+type MetricSeries {
+	"""
+	Manifest-defined display name.
+	"""
+	name: String!
+	"""
+	Manifest-defined unit of measure.
+	"""
+	unit: String!
+	"""
+	Inclusive upper limit in the configured unit.
+	"""
+	upperLimit: Float
+	"""
+	Query outcome.
+	"""
+	status: MetricStatus!
+	"""
+	Samples in increasing timestamp order.
+	"""
+	points: [MetricPoint!]!
+}
+
+"""
+The outcome of one configured range query.
+"""
+enum MetricStatus {
+	"""
+	The backend returned numeric samples.
+	"""
+	AVAILABLE
+	"""
+	The backend returned no usable samples.
+	"""
+	MISSING
+	"""
+	The backend could not complete the query.
+	"""
+	FAILED
+}
+
+"""
+Live and synthetic performance evidence.
+"""
+type MetricsCard {
+	"""
+	Category shared by the map's selectors.
+	"""
+	type: CardType!
+	"""
+	Latest window for each declared live collector.
+	"""
+	reports: [MetricsResult!]!
+	"""
+	Load-test evidence for the selected diagram revision.
+	"""
+	performance: PerformanceResult
+}
+
+"""
+Normalized evidence for a single collection.
+"""
+type MetricsObservation {
+	"""
+	Capture time.
+	"""
+	observedAt: String!
+	"""
+	Stable identity for the collected window.
+	"""
+	runId: String!
+	"""
+	Inclusive start of the window in epoch seconds.
+	"""
+	windowStart: Float!
+	"""
+	Inclusive end of the window in epoch seconds.
+	"""
+	windowEnd: Float!
+	"""
+	Collected results in configuration order.
+	"""
+	series: [MetricSeries!]!
+}
+
+"""
+A configured live collector and the most recent matching collection.
+"""
+type MetricsResult {
+	"""
+	Collector name.
+	"""
+	name: String!
+	"""
+	Target environment.
+	"""
+	environment: String!
+	"""
+	Configured lookback in seconds.
+	"""
+	windowSeconds: Int!
+	"""
+	Configured interval between query evaluations.
+	"""
+	stepSeconds: Int!
+	"""
+	Most recent matching collection, if ever collected.
+	"""
+	observation: MetricsObservation
+}
+
+"""
 Load-test results for an identified code revision.
 """
 type PerformanceObservation {
@@ -1345,6 +1481,10 @@ type PerformanceObservation {
 	Time the test was observed.
 	"""
 	observedAt: String!
+	"""
+	Identity of the load-test run.
+	"""
+	runId: String
 	"""
 	Browser-safe link to the producing CI run, when available.
 	"""
@@ -1428,6 +1568,20 @@ type QueryRoot {
 	Pass `scry_identifier` to load an exact Scryr map, or `sample` for legacy lookup.
 	"""
 	blocks(scryIdentifier: String, sample: String): [Block!]!
+}
+
+"""
+Services referenced by this block's local runtime card.
+"""
+type RuntimeCard {
+	"""
+	Category shared by the map's selectors.
+	"""
+	type: CardType!
+	"""
+	IDs configured independently in the local runner.
+	"""
+	serviceIds: [String!]!
 }
 
 """
@@ -1517,7 +1671,7 @@ enum SecretStatus {
 }
 
 """
-Required secrets scoped to their environments.
+Setting card with grouped public values and names-only secrets.
 """
 type SecretsCard {
 	"""
@@ -1528,6 +1682,10 @@ type SecretsCard {
 	Declared secret names and their availability.
 	"""
 	requirements: [SecretRequirementStatus!]!
+	"""
+	Configuration evidence grouped by the server.
+	"""
+	settings: SettingEvidence!
 }
 
 """
@@ -1644,6 +1802,64 @@ enum SecuritySeverity {
 	Critical severity.
 	"""
 	CRITICAL
+}
+
+"""
+Evidence for a block's public variables and secret names.
+"""
+type SettingEvidence {
+	"""
+	Public variables grouped by name and target environment.
+	"""
+	variables: [SettingVariable!]!
+	"""
+	Unique secret names within the block.
+	"""
+	secretNames: [String!]!
+	"""
+	Declared layers for which no reports have been collected.
+	"""
+	uncollectedLayers: [String!]!
+}
+
+"""
+A public value observed in one configuration layer.
+"""
+type SettingSource {
+	"""
+	Name of the collector for the layer.
+	"""
+	layer: String!
+	"""
+	Variable name used at the source.
+	"""
+	sourceName: String!
+	"""
+	Public value observed at that layer.
+	"""
+	value: String!
+	"""
+	Time the source report was produced.
+	"""
+	observedAt: String!
+}
+
+"""
+One logical variable in a single environment.
+"""
+type SettingVariable {
+	"""
+	Canonical, case-sensitive name of the environment variable.
+	"""
+	name: String!
+	"""
+	Target environment.
+	"""
+	environment: String!
+	"""
+	Values reported by the layers defining the variable.
+	"""
+	sources: [SettingSource!]!
 }
 
 """

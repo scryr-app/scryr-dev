@@ -11,7 +11,7 @@ def test_card_types_distinguish_omitted_empty_and_explicit_lists() -> None:
     assert "cardTypes" not in Manifest().to_dict()
     assert Manifest(card_types=[]).to_dict()["cardTypes"] == []
     selected = list(CardType)
-    payload = Manifest(card_types=selected).to_dict()
+    payload = Manifest(card_types=selected, local_services=["sample-api"]).to_dict()
     assert payload["cardTypes"] == [
         "info",
         "health",
@@ -19,6 +19,8 @@ def test_card_types_distinguish_omitted_empty_and_explicit_lists() -> None:
         "secrets",
         "artifacts",
         "deployments",
+        "runtime",
+        "metrics",
     ]
     assert Manifest.model_validate(payload).card_types == selected
 
@@ -26,6 +28,22 @@ def test_card_types_distinguish_omitted_empty_and_explicit_lists() -> None:
         Manifest(card_types=[CardType.INFO, CardType.INFO])
     with pytest.raises(ValidationError, match="vulnerabilities"):
         Manifest.model_validate({"cardTypes": ["security"]})
+
+
+def test_local_runtime_card_declares_only_service_ids() -> None:
+    """Runtime cards serialize service references without executable configuration."""
+    manifest = Manifest(local_services=["example-api", "example-web"])
+    payload = manifest.to_dict()
+    assert "localServices" not in Manifest().to_dict()
+    assert payload["localServices"] == ["example-api", "example-web"]
+    assert Manifest.model_validate(payload).local_services == manifest.local_services
+
+    with pytest.raises(ValidationError, match="requires local_services"):
+        Manifest(card_types=[CardType.RUNTIME])
+    with pytest.raises(ValidationError, match="must be unique"):
+        Manifest(local_services=["example-api", "example-api"])
+    with pytest.raises(ValidationError, match="string_pattern_mismatch"):
+        Manifest(local_services=["https://example.com"])
 
 
 def test_health_and_secrets_configuration_round_trips() -> None:
@@ -115,3 +133,23 @@ def test_nested_secret_validation_errors_hide_rejected_values() -> None:
         Diagram.model_validate({"manifests": [manifest]})
     assert rejected not in str(manifest_error.value)
     assert rejected not in str(diagram_error.value)
+
+
+def test_setting_collector_round_trips_public_names() -> None:
+    """A Setting collector can map a source name to a canonical variable."""
+    collector = Collector(
+        name="api-helm",
+        provider="settings",
+        report_path="reports/helm.json",
+        public_env_vars={"HTTP_PORT": "PORT"},
+    )
+    manifest = Manifest(manifest_id="api", collectors=[collector], card_types=[CardType.SETTING])
+    payload = manifest.to_dict()
+    assert payload["cardTypes"] == ["secrets"]
+    assert payload["collectors"][0]["publicEnvVars"] == {"HTTP_PORT": "PORT"}
+    assert Manifest.model_validate(payload).collectors == [collector]
+
+    with pytest.raises(ValidationError, match="stable manifest_id"):
+        Manifest(collectors=[collector])
+    with pytest.raises(ValidationError, match="requires a settings collector"):
+        Collector(name="api-tests", provider="junit", public_env_vars={"PORT": "PORT"})

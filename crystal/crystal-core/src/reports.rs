@@ -7,7 +7,7 @@ use async_graphql::{Enum, SimpleObject};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 /// Resolve the report source for a manifest-declared security collector.
 #[must_use]
@@ -150,10 +150,34 @@ pub enum ReportData {
         /// Measured request performance and corresponding thresholds.
         metrics: PerformanceMetrics,
     },
+    /// A named live metrics collection for a bounded time window.
+    Metrics {
+        /// Target environment.
+        environment: String,
+        /// Digest of the authored collector configuration.
+        configuration_id: String,
+        /// Start of the window as epoch seconds.
+        window_start: f64,
+        /// End of the window as epoch seconds.
+        window_end: f64,
+        /// Distance between query evaluations in seconds.
+        step_seconds: u32,
+        /// Results of the configured range queries.
+        series: Vec<crate::metrics::MetricSeries>,
+    },
     /// CI lint, type-check, and test check outcomes for a Git revision.
     Health {
         /// Checks completed or skipped in this collection.
         checks: Vec<HealthCheck>,
+    },
+    /// Public values and secret names from one configuration layer.
+    Settings {
+        /// Target environment of this configuration.
+        environment: String,
+        /// Allowlisted values keyed by name at the source layer.
+        variables: BTreeMap<String, String>,
+        /// Secret references expressed as environment variable names only.
+        secrets: Vec<String>,
     },
     /// Presence of configured secret names in a single runner environment.
     SecretPresence {
@@ -281,7 +305,9 @@ impl Report {
             ReportData::Deployment { .. } => "deployment",
             ReportData::Security { .. } => "security",
             ReportData::Performance { .. } => "performance",
+            ReportData::Metrics { .. } => "metrics",
             ReportData::Health { .. } => "health",
+            ReportData::Settings { .. } => "settings",
             ReportData::SecretPresence { .. } => "secretPresence",
         }
     }
@@ -362,7 +388,13 @@ impl Report {
                 environment,
                 metrics,
             } => self.validate_performance(scenario, environment, metrics)?,
+            ReportData::Metrics { .. } => self.validate_metrics()?,
             ReportData::Health { checks } => self.validate_health(checks)?,
+            ReportData::Settings {
+                environment,
+                variables,
+                secrets,
+            } => self.validate_settings(environment, variables, secrets)?,
             ReportData::SecretPresence {
                 environment,
                 requirements,
@@ -373,23 +405,82 @@ impl Report {
                 environment,
                 status,
                 version,
-            } => {
-                if environment != &self.scope
-                    || version.is_empty()
-                    || !matches!(
-                        status.as_str(),
-                        "pending" | "in_progress" | "success" | "failure" | "inactive"
-                    )
-                {
-                    return Err(
-                        "deployment requires matching environment scope, version and valid status"
-                            .into(),
-                    );
-                }
-            }
+            } => self.validate_deployment(environment, status, version)?,
         }
         Ok(())
     }
+    fn validate_metrics(&self) -> Result<(), String> {
+        let ReportData::Metrics {
+            environment,
+            configuration_id,
+            window_start,
+            window_end,
+            step_seconds,
+            series,
+        } = &self.data
+        else {
+            return Err("expected a metrics report".into());
+        };
+        if self.source != "prometheus"
+            || self
+                .commit_sha
+                .as_deref()
+                .is_some_and(|sha| !is_full_commit_sha(sha))
+            || environment.trim().is_empty()
+            || environment.len() > 128
+            || configuration_id.len() != 64
+            || !configuration_id
+                .bytes()
+                .all(|byte| byte.is_ascii_hexdigit())
+        {
+            return Err("invalid metrics report source, environment, or configuration".into());
+        }
+        crate::metrics::validate_series(*window_start, *window_end, *step_seconds, series)
+    }
+
+    fn validate_settings(
+        &self,
+        environment: &str,
+        variables: &BTreeMap<String, String>,
+        secrets: &[String],
+    ) -> Result<(), String> {
+        let mut names = HashSet::new();
+        if self.source != "settings"
+            || !is_secret_environment(environment)
+            || variables.len() > 256
+            || secrets.len() > 256
+            || secrets
+                .iter()
+                .any(|name| !is_secret_name(name) || !names.insert(name))
+            || variables.iter().any(|(name, value)| {
+                !is_secret_name(name) || names.contains(name) || value.len() > 4096
+            })
+        {
+            return Err("invalid settings report".into());
+        }
+        Ok(())
+    }
+
+    fn validate_deployment(
+        &self,
+        environment: &str,
+        status: &str,
+        version: &str,
+    ) -> Result<(), String> {
+        if environment != self.scope
+            || version.is_empty()
+            || !matches!(
+                status,
+                "pending" | "in_progress" | "success" | "failure" | "inactive"
+            )
+        {
+            return Err(
+                "deployment requires matching environment scope, version and valid status".into(),
+            );
+        }
+        Ok(())
+    }
+
     fn validate_dependencies(
         repository: &str,
         manifest_path: &str,
@@ -568,7 +659,9 @@ impl Report {
             | ReportData::Delivery { .. }
             | ReportData::Security { .. }
             | ReportData::Performance { .. }
+            | ReportData::Metrics { .. }
             | ReportData::Health { .. }
+            | ReportData::Settings { .. }
             | ReportData::SecretPresence { .. } => json!({}),
         }
     }

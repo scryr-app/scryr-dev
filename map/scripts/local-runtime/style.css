@@ -1,0 +1,143 @@
+:root {
+	color-scheme: light dark;
+	font-family: system-ui, sans-serif;
+	--surface: light-dark(#ffffff, #202721);
+	--background: light-dark(#edf2eb, #141915);
+	--text: light-dark(#19291d, #eaf2e8);
+	--muted: light-dark(#4d6253, #b0c2b1);
+	--line: light-dark(#cfdbce, #435247);
+	--ready: light-dark(#215b32, #a8e1b3);
+}
+
+body {
+	margin: 0;
+	padding: 24px 16px;
+	background: var(--background);
+	color: var(--text);
+}
+
+main {
+	box-sizing: border-box;
+	width: min(100%, 600px);
+	margin-inline: auto;
+	padding: 20px;
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	background: var(--surface);
+}
+
+.embedded body {
+	padding: 0;
+	background: var(--surface);
+}
+
+.embedded main {
+	width: 100%;
+	padding: 0 10px;
+	border: 0;
+}
+
+.embedded h1 {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
+h1,
+h2,
+p {
+	margin: 0;
+}
+
+h1 {
+	font-size: 1.25rem;
+}
+
+h2 {
+	font-size: 0.95rem;
+	overflow-wrap: anywhere;
+}
+
+ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 12px;
+	padding-block: 10px;
+}
+
+li + li {
+	border-top: 1px solid var(--line);
+}
+
+.service-info {
+	display: grid;
+	grid-template-columns: auto auto;
+	justify-items: start;
+	align-items: center;
+	gap: 3px 8px;
+}
+
+.state {
+	color: var(--muted);
+	font-size: 0.75rem;
+	font-weight: 650;
+}
+
+.state[data-state="ready"] {
+	color: var(--ready);
+}
+
+.detail,
+.feedback,
+#connection {
+	color: var(--muted);
+	font-size: 0.8rem;
+}
+
+#connection {
+	padding-block: 8px;
+}
+
+.detail {
+	grid-column: 1 / -1;
+}
+
+.actions {
+	display: flex;
+	gap: 5px;
+}
+
+button {
+	padding: 5px 8px;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	background: var(--background);
+	color: var(--text);
+	font: inherit;
+	font-size: 0.8rem;
+	cursor: pointer;
+}
+
+button:disabled {
+	opacity: 0.55;
+	cursor: default;
+}
+
+button:focus-visible {
+	outline: 2px solid var(--ready);
+	outline-offset: 2px;
+}
+
+.feedback {
+	flex-basis: 100%;
+}

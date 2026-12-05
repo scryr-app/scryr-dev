@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Local runtime</title>
+		<link rel="stylesheet" href="/style.css" />
+		<script type="module" src="/browser.mjs"></script>
+	</head>
+	<body>
+		<main aria-labelledby="heading">
+			<h1 id="heading">Local runtime</h1>
+			<p id="connection" role="status">Checking services…</p>
+			<ul id="services" aria-label="Local services"></ul>
+		</main>
+		<template id="service-row">
+			<li>
+				<div class="service-info">
+					<h2></h2>
+					<span class="state"></span>
+					<span class="detail"></span>
+				</div>
+				<div class="actions">
+					<button type="button" data-action="start">Start</button>
+					<button type="button" data-action="restart">Restart</button>
+					<button type="button" data-action="check">Check</button>
+				</div>
+				<p class="feedback" role="status" hidden></p>
+			</li>
+		</template>
+	</body>
+</html>

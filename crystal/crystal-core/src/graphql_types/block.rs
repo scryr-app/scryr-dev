@@ -2,8 +2,8 @@
 #![allow(clippy::unused_async_trait_impl)] // async-graphql requires async field resolvers.
 
 use super::cards::{
-    ArtifactsCard, Card, CardType, DeploymentsCard, HealthCard, InfoCard, SecretsCard,
-    VulnerabilitiesCard, resolved_cards,
+    ArtifactsCard, Card, CardType, DeploymentsCard, HealthCard, InfoCard, MetricsCard, RuntimeCard,
+    SecretsCard, VulnerabilitiesCard, local_service_ids, resolved_cards,
 };
 use super::json_access::{section_string_or_top, section_value};
 use async_graphql::{Object, SimpleObject};
@@ -68,6 +68,7 @@ impl Block {
     /// Rejects malformed card declarations and observations.
     pub async fn cards(&self) -> async_graphql::Result<Vec<Card>> {
         let kinds = resolved_cards(&self.raw_json).map_err(async_graphql::Error::new)?;
+        let has_metrics = kinds.contains(&CardType::Metrics);
         let mut cards = Vec::with_capacity(kinds.len());
         for kind in kinds {
             let card = match kind {
@@ -92,7 +93,11 @@ impl Block {
                         } else {
                             self.card_data("verificationResult")?
                         },
-                        performance: self.card_data("performanceResult")?,
+                        performance: if has_metrics {
+                            None
+                        } else {
+                            self.card_data("performanceResult")?
+                        },
                         checks: self.card_data("healthChecks")?.unwrap_or_default(),
                         missing_collectors: self
                             .card_data("missingHealthCollectors")?
@@ -115,9 +120,20 @@ impl Block {
                 CardType::Secrets => Card::Secrets(SecretsCard {
                     r#type: kind,
                     requirements: self.card_data("secretStatuses")?.unwrap_or_default(),
+                    settings: self.card_data("settingEvidence")?.unwrap_or_default(),
                 }),
                 CardType::Artifacts => Card::Artifacts(ArtifactsCard { r#type: kind }),
                 CardType::Deployments => Card::Deployments(DeploymentsCard { r#type: kind }),
+                CardType::Metrics => Card::Metrics(MetricsCard {
+                    r#type: kind,
+                    reports: self.card_data("metricsResults")?.unwrap_or_default(),
+                    performance: self.card_data("performanceResult")?,
+                }),
+                CardType::Runtime => Card::Runtime(RuntimeCard {
+                    r#type: kind,
+                    service_ids: local_service_ids(self.raw_json.get("localServices"))
+                        .map_err(async_graphql::Error::new)?,
+                }),
             };
             cards.push(card);
         }
@@ -483,15 +499,36 @@ mod tests {
     impl InfoQuery {
         async fn block(&self) -> Block {
             Block {
-                raw_json: json!({"info": {
-                    "languages": ["python", "rust"],
-                    "deployments": ["ec2", "terraform"],
-                    "metricTools": ["datadog", "jaeger"], "owners": "Platform and Data",
-                    "docs": [{"site_name": "User guide", "http_url": "https://docs.example.com"}],
-                    "website": [{"site_name": "Project", "http_url": "https://example.com"}]
-                }}),
+                raw_json: json!({
+                    "info": {
+                        "languages": ["python", "rust"],
+                        "deployments": ["ec2", "terraform"],
+                        "metricTools": ["datadog", "jaeger"], "owners": "Platform and Data",
+                        "docs": [{"site_name": "User guide", "http_url": "https://docs.example.com"}],
+                        "website": [{"site_name": "Project", "http_url": "https://example.com"}]
+                    },
+                    "localServices": ["example-api", "example-web"]
+                }),
             }
         }
+    }
+
+    #[tokio::test]
+    async fn graphql_runtime_card_exposes_ordered_service_ids() -> Result<(), serde_json::Error> {
+        let schema = Schema::build(InfoQuery, EmptyMutation, EmptySubscription).finish();
+        let response = schema
+            .execute("{ block { cards { __typename ... on RuntimeCard { type serviceIds } } } }")
+            .await;
+        assert_eq!(response.errors, Vec::new());
+        assert_eq!(
+            response.data.into_json()?,
+            json!({"block": {"cards": [
+                {"__typename": "InfoCard"},
+                {"__typename": "RuntimeCard", "type": "RUNTIME",
+                 "serviceIds": ["example-api", "example-web"]}
+            ]}})
+        );
+        Ok(())
     }
 
     #[tokio::test]

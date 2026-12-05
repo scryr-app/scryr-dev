@@ -5,7 +5,8 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from enum import Enum, StrEnum
-from typing import TYPE_CHECKING, Any, ClassVar, Literal, Never, override
+from json import dumps
+from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal, Never, override
 
 from pydantic import (
     AliasChoices,
@@ -18,6 +19,7 @@ from pydantic import (
 )
 
 from .delivery import GitHubDelivery, GitHubRepository
+from .metrics import MetricQuery, MetricsConfiguration, PrometheusSource
 from .metrics_source import PostHogSource  # noqa: TC001
 from .performance import K6Performance
 from .report_path import validate_report_path
@@ -97,8 +99,21 @@ class CardType(StrEnum):
     HEALTH = "health"
     VULNERABILITIES = "vulnerabilities"
     SECRETS = "secrets"
+    SETTING = "secrets"
     ARTIFACTS = "artifacts"
     DEPLOYMENTS = "deployments"
+    RUNTIME = "runtime"
+    METRICS = "metrics"
+
+
+LocalServiceId = Annotated[
+    str, Field(min_length=1, max_length=128, pattern=r"^[a-z0-9][a-z0-9._-]*$")
+]
+
+
+EnvironmentVariableName = Annotated[
+    str, Field(min_length=1, max_length=256, pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")
+]
 
 
 class SecretRequirement(_Section):
@@ -106,7 +121,7 @@ class SecretRequirement(_Section):
 
     model_config = ConfigDict(hide_input_in_errors=True)
 
-    name: str = Field(min_length=1, max_length=256, pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")
+    name: EnvironmentVariableName
     environment: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
@@ -119,7 +134,9 @@ class Collector(_Section):
         "health",
         "junit",
         "k6",
+        "metrics",
         "secret-presence",
+        "settings",
         "trivy",
         "sarif",
         "cyclonedx",
@@ -148,6 +165,14 @@ class Collector(_Section):
         description="Suite label displayed on the Health card for this JUnit collector",
     )
 
+    public_env_vars: dict[EnvironmentVariableName, EnvironmentVariableName] | None = Field(
+        default=None,
+        alias="publicEnvVars",
+        max_length=256,
+        exclude_if=lambda value: value is None,
+        description="Map public source names to canonical names on the Setting card",
+    )
+
     github_repository: GitHubRepository | None = Field(
         default=None, alias="githubRepository", exclude_if=lambda value: value is None
     )
@@ -163,6 +188,9 @@ class Collector(_Section):
         exclude_if=lambda value: value is None,
         description="Optional repository-relative file or directory to scope GitHub alerts",
     )
+    metrics: MetricsConfiguration | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
     @field_validator("report_path", "github_path")
     @classmethod
@@ -171,13 +199,19 @@ class Collector(_Section):
 
     @model_validator(mode="after")
     def _validate_provider_settings(self) -> Collector:
+        if (self.provider == "metrics") != (self.metrics is not None):
+            msg = "The metrics configuration and metrics provider must be supplied together"
+            raise ValueError(msg)
         if (
             self.provider not in {"github-delivery", "github-vulnerabilities"}
             and self.token_env is not None
         ):
             msg = f"{self.provider} collector does not accept token_env"
             raise ValueError(msg)
-        report_providers = {"health", "sarif", "cyclonedx", "spdx"}
+        if self.public_env_vars is not None and self.provider != "settings":
+            msg = "public_env_vars requires a settings collector"
+            raise ValueError(msg)
+        report_providers = {"health", "sarif", "cyclonedx", "spdx", "settings"}
         if self.provider in report_providers and self.report_path is None:
             msg = f"{self.provider} collector requires report_path"
             raise ValueError(msg)
@@ -197,6 +231,68 @@ class Collector(_Section):
             msg = f"{self.provider} collector does not accept GitHub alert settings"
             raise ValueError(msg)
         return self
+
+
+class MetricsCollector(Collector):
+    """Read live performance metrics from a Prometheus-compatible backend."""
+
+    def __init__(  # noqa: PLR0913
+        self,
+        *,
+        name: str,
+        source: PrometheusSource,
+        environment: str,
+        queries: list[MetricQuery],
+        every_seconds: int | None = None,
+        window_seconds: int = 1800,
+        step_seconds: int = 60,
+        timeout_seconds: int = 10,
+    ) -> None:
+        """Define one or more queries that share a source, environment, and window."""
+        super().__init__(
+            name=name,
+            provider="metrics",
+            every_seconds=every_seconds,
+            metrics=MetricsConfiguration(
+                source=source,
+                environment=environment,
+                queries=queries,
+                window_seconds=window_seconds,
+                step_seconds=step_seconds,
+                timeout_seconds=timeout_seconds,
+            ),
+        )
+
+    @classmethod
+    def http(
+        cls, *, name: str, source: PrometheusSource, environment: str, job: str
+    ) -> MetricsCollector:
+        """Use the standard HTTP server histogram as translated by Prometheus."""
+        labels = f"job={dumps(job, ensure_ascii=False)}"
+        metric = "http_server_request_duration_seconds"
+        total = f"sum(rate({metric}_count{{{labels}}}[5m]))"
+        errors = f'sum(rate({metric}_count{{{labels},http_response_status_code=~"5.."}}[5m]))'
+        return cls(
+            name=name,
+            source=source,
+            environment=environment,
+            queries=[
+                MetricQuery(
+                    name="p95 latency",
+                    expression=(
+                        f"histogram_quantile(0.95, "
+                        f"sum by (le) (rate({metric}_bucket{{{labels}}}[5m])))"
+                    ),
+                    unit="s",
+                ),
+                MetricQuery(name="Request rate", expression=total, unit="{request}/s"),
+                MetricQuery(
+                    name="Server error rate",
+                    expression=f"100 * (({errors} or (0 * {total})) / {total})",
+                    unit="%",
+                ),
+            ],
+        )
 
 
 class Link(BaseModel):
@@ -548,6 +644,14 @@ class Manifest(BaseModel):
         exclude_if=lambda value: value is None,
         description="Select visible cards. Omit to infer the cards from existing configuration.",
     )
+    local_services: list[LocalServiceId] = Field(
+        default_factory=list,
+        max_length=32,
+        serialization_alias="localServices",
+        validation_alias=AliasChoices("local_services", "localServices"),
+        exclude_if=lambda value: not value,
+        description="Service IDs registered with the local runtime runner",
+    )
     info: Info = Field(default_factory=Info)
     analytics: PostHogSource | None = Field(default=None)
     delivery: GitHubDelivery | None = Field(default=None)
@@ -577,6 +681,7 @@ class Manifest(BaseModel):
         connections: list[Manifest] | None = None,
         forges: list[Label | str] | None = None,
         card_types: list[CardType] | None = None,
+        local_services: list[LocalServiceId] | None = None,
         info: Info | None = None,
         analytics: PostHogSource | None = None,
         delivery: GitHubDelivery | None = None,
@@ -610,6 +715,7 @@ class Manifest(BaseModel):
             "connections": connections,
             "forges": forges,
             "card_types": card_types,
+            "local_services": local_services,
             "analytics": analytics,
             "delivery": delivery,
             "verification": verification,
@@ -654,14 +760,25 @@ class Manifest(BaseModel):
         if self.card_types is not None and len(set(self.card_types)) != len(self.card_types):
             msg = "Card types must be unique within a manifest"
             raise ValueError(msg)
+        if len(set(self.local_services)) != len(self.local_services):
+            msg = "Local service IDs must be unique within a manifest"
+            raise ValueError(msg)
+        if self.card_types and CardType.RUNTIME in self.card_types and not self.local_services:
+            msg = "The Runtime card requires local_services"
+            raise ValueError(msg)
+        has_metrics = any(entry.provider == "metrics" for entry in self.collectors)
+        if has_metrics and self.manifest_id is None:
+            msg = "Metrics collectors require a stable manifest_id"
+            raise ValueError(msg)
         return self
 
     @model_validator(mode="after")
     def _validate_health_and_secrets(self) -> Manifest:
         if self.manifest_id is None and (
-            self.secrets or any(entry.provider == "health" for entry in self.collectors)
+            self.secrets
+            or any(entry.provider in {"health", "settings"} for entry in self.collectors)
         ):
-            msg = "Health collectors and secret requirements require a stable manifest_id"
+            msg = "Health, settings, and secret requirements need a stable manifest_id"
             raise ValueError(msg)
         if len({(entry.name, entry.environment) for entry in self.secrets}) != len(self.secrets):
             msg = "Secret names must be unique within an environment"

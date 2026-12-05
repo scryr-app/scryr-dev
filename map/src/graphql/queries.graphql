@@ -103,13 +103,62 @@ query GetBlocks($scryIdentifier: String, $sample: String) {
 					}
 				}
 			}
-			... on SecretsCard {
+			... on MetricsCard {
 				type
-				requirements {
+				reports {
 					name
 					environment
-					status
-					observedAt
+					windowSeconds
+					stepSeconds
+					observation {
+						observedAt
+						runId
+						windowStart
+						windowEnd
+						series {
+							name
+							unit
+							upperLimit
+							status
+							points {
+								timestamp
+								value
+							}
+						}
+					}
+				}
+				performance {
+					name
+					scenario
+					environment
+					result {
+						runId
+						commitSha
+						observedAt
+						reportUrl
+						requestsPerSecond
+						p95Ms
+						p95LimitMs
+						errorRate
+						errorRateLimit
+					}
+				}
+			}
+			... on SecretsCard {
+				type
+				settings {
+					secretNames
+					uncollectedLayers
+					variables {
+						name
+						environment
+						sources {
+							layer
+							sourceName
+							value
+							observedAt
+						}
+					}
 				}
 			}
 			... on ArtifactsCard {
@@ -117,6 +166,10 @@ query GetBlocks($scryIdentifier: String, $sample: String) {
 			}
 			... on DeploymentsCard {
 				type
+			}
+			... on RuntimeCard {
+				type
+				serviceIds
 			}
 		}
 		delivery {

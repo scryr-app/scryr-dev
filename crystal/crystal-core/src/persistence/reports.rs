@@ -276,6 +276,34 @@ pub async fn read_secret_presence_report(
     ).await
 }
 
+/// Read the latest settings snapshot in each environment for a declared layer.
+///
+/// # Errors
+/// Rejects missing organizations, malformed identities, and storage failures.
+pub async fn read_settings_reports(
+    pool: &DatabasePool,
+    org: &str,
+    id: &str,
+    collector_name: &str,
+) -> Result<Vec<Report>, String> {
+    crate::reports::validate_manifest_id(id)?;
+    if org.is_empty() {
+        return Err("active organization required".into());
+    }
+    query(
+        pool,
+        "SELECT content FROM (
+           SELECT content, row_number() OVER (
+             PARTITION BY json_extract(content, '$.data.environment')
+             ORDER BY observed_at DESC, CAST(json_extract(content, '$.attempt') AS INTEGER) DESC, fingerprint DESC
+           ) AS position
+           FROM manifest_reports
+           WHERE clerk_org_id=? AND manifest_id=? AND scope=? AND kind='settings'
+         ) WHERE position=1",
+        vec![org.into(), id.into(), collector_name.into()],
+    ).await
+}
+
 /// Apply the same tenant and manifest validation for the card evidence queries.
 async fn latest_card_report(
     pool: &DatabasePool,
@@ -297,6 +325,41 @@ async fn latest_card_report(
             id.into(),
             collector_name.into(),
             selector.into(),
+        ],
+    )
+    .await?
+    .into_iter()
+    .next())
+}
+
+/// Read the latest live metrics window for this collector and configuration.
+/// # Errors
+/// Rejects a missing organization, invalid manifest ID, or storage failure.
+pub async fn read_metrics_report(
+    pool: &DatabasePool,
+    org: &str,
+    id: &str,
+    collector_name: &str,
+    configuration_id: &str,
+) -> Result<Option<Report>, String> {
+    crate::reports::validate_manifest_id(id)?;
+    if org.is_empty() {
+        return Err("active organization required".into());
+    }
+    Ok(query(
+        pool,
+        "SELECT content FROM manifest_reports
+         WHERE clerk_org_id=? AND manifest_id=? AND kind='metrics' AND scope=?
+           AND json_extract(content, '$.data.configurationId')=?
+         ORDER BY observed_at DESC,
+           (SELECT count(*) FROM json_each(content, '$.data.series')
+            WHERE json_extract(value, '$.status')='failed') ASC,
+           recorded_at DESC, fingerprint DESC LIMIT 1",
+        vec![
+            org.into(),
+            id.into(),
+            collector_name.into(),
+            configuration_id.into(),
         ],
     )
     .await?

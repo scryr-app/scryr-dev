@@ -40,7 +40,9 @@ scryr_cli = Manifest(
         CardType.VULNERABILITIES,
         CardType.ARTIFACTS,
         CardType.DEPLOYMENTS,
+        CardType.RUNTIME,
     ],
+    local_services=["scryr-api", "scryr-map"],
     info=Info(
         description=Markdown(
             "The standalone Scryr CLI embeds the map and Python SDK. GitHub CI runs and "

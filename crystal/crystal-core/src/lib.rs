@@ -5,6 +5,8 @@
 pub mod action_history;
 /// Typed GitHub delivery configuration, evidence, and assessments.
 pub mod delivery;
+/// Time-series performance observations.
+pub mod metrics;
 /// Typed operational report observations.
 pub mod reports;
 

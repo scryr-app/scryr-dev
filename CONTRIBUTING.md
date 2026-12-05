@@ -70,6 +70,37 @@ For `contribute:cloud:remote-map`, set `CLOUD_GRAPHQL_URL` to an HTTPS Fly
 `/graphql` endpoint and allow the local Vite origin in Fly's CORS configuration.
 This mode does not start a local Rust server.
 
+### Local runtime controls
+
+Run `mise run contribute:oss:runtime` and open
+`http://127.0.0.1:4300`. The runner stays available while the API and Map are
+down. Use **Start**, **Restart**, and **Check** for each service. The Scryr
+diagram's Runtime card embeds the same controls. An existing stack started
+from a terminal can be checked from the card and restarted from its terminal.
+The runner builds and starts the API on Start or Restart. Map keeps Vite hot
+reload. When you close the runner with Ctrl+C, its managed services stop.
+
+Once the API is ready, upload the checkout's `index.scry` from a temporary
+directory to see the Runtime card on the Scryr CLI block. This keeps nested
+development projects and tool caches out of the uploaded source snapshot.
+
+```bash
+scryr_manifest_dir=$(mktemp -d)
+cp index.scry "$scryr_manifest_dir/index.scry"
+crystal/target/debug/scryr push --manifest-dir "$scryr_manifest_dir" \
+  --endpoint http://127.0.0.1:8000/graphql
+rm -r "$scryr_manifest_dir"
+```
+
+To use a different service set, copy
+[`services.json`](map/scripts/local-runtime/services.json), set
+`SCRYR_LOCAL_RUNTIME_CONFIG` to the copy's path, and run the same mise task.
+Each entry defines a service ID, display name, foreground command as an
+argument array, and HTTP health URL on `127.0.0.1`. Commands run from the
+checkout root. `frameOrigins` lists the local Scryr Map origins allowed to
+embed the controls. Reference the configured IDs in `Manifest.local_services`
+in your `index.scry`.
+
 ### Generation and builds
 
 ```bash

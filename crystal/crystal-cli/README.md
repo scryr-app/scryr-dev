@@ -499,6 +499,13 @@ choose **Export raw report** to download the original scanner JSON. For GitHub
 collectors the download contains the original alert objects matching the collector's
 path. Reports collected before export support require recollection for a download.
 
+### Setting evidence
+
+Declare a `settings` collector for each configuration layer and use
+`scryr collect <collector-name>` to import its projected CLI output. The
+[SDK's Setting card guide](../../manifest/scryr/README.md#setting-card) shows
+the report format and a Docker Compose and mise example.
+
 ### Secret availability
 
 Declare each required environment variable by name and environment, for example
@@ -513,7 +520,23 @@ scryr collect api-secrets --environment staging
 The collector checks only the selected environment's declared names. An unset or
 empty variable is marked missing. The report contains the names, environment,
 statuses, and observation time. Availability in the runner is reported as of
-that observation. Use `--dry-run` to inspect the presence-only payload.
+that observation. Use `--dry-run` to inspect the presence-only payload. The
+Setting card lists secret names.
+
+### Live metrics
+
+Declare a named [metrics collector](../../manifest/scryr/README.md#metrics-card)
+in `index.scry` and run `scryr collect <collector-name>` from a runner with
+access to the configured Prometheus-compatible query server. Point the source
+at the server's base URL. Scryr appends `/api/v1/query_range`. If the backend
+requires a bearer token, set the environment variable named by `token_env`
+on the runner.
+
+Send OpenTelemetry data to the backend separately. Scryr reads the configured
+range queries and uploads the bounded results. A failed query is recorded as
+failed even when other queries in the same collection succeed. To refresh live
+observations automatically, set the collector's `every_seconds` and run
+`scryr collect <collector-name> --watch`.
 
 ### Performance evidence (k6)
 

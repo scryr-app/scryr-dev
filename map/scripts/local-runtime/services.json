@@ -1,0 +1,17 @@
+{
+	"frameOrigins": ["http://127.0.0.1:3000", "http://localhost:3000", "http://127.0.0.1:8000"],
+	"services": [
+		{
+			"id": "scryr-api",
+			"name": "Scryr API",
+			"start": ["mise", "run", "internal:contribute:oss:serve"],
+			"health": "http://127.0.0.1:8000/ready"
+		},
+		{
+			"id": "scryr-map",
+			"name": "Scryr Map",
+			"start": ["mise", "run", "contribute:oss:map"],
+			"health": "http://127.0.0.1:3000/"
+		}
+	]
+}

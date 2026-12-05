@@ -36,6 +36,12 @@
 .empty {
 	color: var(--card-muted);
 }
+.runtimeFrame {
+	width: 100%;
+	height: 240px;
+	border: 0;
+	border-radius: 8px;
+}
 .sections {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
@@ -279,4 +285,119 @@ a.chip,
 .evidenceDetails {
 	margin: 4px 0 0;
 	color: var(--card-muted);
+}
+
+.traceDestination,
+.traceRoot,
+.sourceBranches li {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.traceDestination {
+	font-weight: 650;
+	color: var(--card-text);
+}
+.traceList,
+.valueBranches,
+.sourceBranches {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.traceList,
+.valueBranches,
+.sourceBranches {
+	margin-left: 7px;
+	padding-left: 13px;
+	border-left: 1px solid color-mix(in srgb, var(--card-link) 48%, transparent);
+}
+.traceList {
+	margin-top: 4px;
+}
+.variableTrace,
+.valueBranch,
+.sourceBranches li {
+	position: relative;
+	padding-top: 5px;
+}
+.variableTrace::before,
+.valueBranch::before,
+.sourceBranches li::before {
+	content: "";
+	position: absolute;
+	width: 12px;
+	left: -13px;
+	top: 17px;
+	border-top: 1px solid color-mix(in srgb, var(--card-link) 48%, transparent);
+}
+.traceRoot {
+	flex-wrap: wrap;
+	background: var(--card-inset);
+	border: 1px solid color-mix(in srgb, var(--card-link) 40%, transparent);
+	border-radius: 6px;
+	padding: 3px 7px;
+}
+.traceRoot svg,
+.sourceBranches svg {
+	flex: none;
+	color: var(--card-link);
+}
+.traceRoot span {
+	margin-left: auto;
+	font-size: 0.82em;
+	color: var(--card-muted);
+}
+.traceValue {
+	display: inline-block;
+	max-width: 100%;
+	box-sizing: border-box;
+	padding: 1px 6px;
+	border-radius: 4px;
+	background: color-mix(in srgb, var(--card-link) 14%, transparent);
+	white-space: pre-wrap;
+}
+.sourceBranches li {
+	font-size: 0.87em;
+	color: var(--card-muted);
+}
+.sourceBranches li::before {
+	top: 14px;
+}
+
+.blockBranches {
+	margin: 4px 0 0 7px;
+	border-left: 1px solid var(--card-muted);
+	padding-left: 13px;
+	display: grid;
+	gap: 8px;
+}
+.blockBranches > section {
+	position: relative;
+	min-width: 0;
+}
+.blockBranches > section::before {
+	content: "";
+	position: absolute;
+	width: 10px;
+	left: -13px;
+	top: 12px;
+	border-top: 1px solid var(--card-muted);
+}
+.blockBranches h3 {
+	margin: 0 0 3px;
+}
+.settingChips {
+	list-style: none;
+	padding: 0;
+	margin: 2px 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+.settingChips li {
+	padding: 1px 6px;
+	border: 1px solid color-mix(in srgb, var(--card-link) 35%, transparent);
+	border-radius: 5px;
+	font-size: 0.87em;
 }

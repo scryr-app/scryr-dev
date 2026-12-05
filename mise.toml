@@ -42,6 +42,7 @@ cat <<'GUIDE'
 Start contributing (run mise install first):
   mise run contribute:setup       Install locked dependencies
   mise run contribute:oss         Develop with local SQLite and auth
+  mise run contribute:oss:runtime Manage local service processes in a browser
   mise run contribute:cloud       Develop with configured Turso and Clerk
   mise run contribute:docs        Develop the documentation site
   mise run pre-commit             Apply fixes, then run all verification
@@ -104,6 +105,10 @@ PYTHON
 [tasks."contribute:oss"]
 description = "Contribute with Rust restart, Vite HMR, local SQLite and local auth"
 depends = ["contribute:oss:server", "contribute:oss:map"]
+
+[tasks."contribute:oss:runtime"]
+description = "Serve a loopback control panel for the local application services"
+run = 'exec node map/scripts/local-runtime/server.mjs "${SCRYR_LOCAL_RUNTIME_CONFIG:-map/scripts/local-runtime/services.json}"'
 
 [tasks."contribute:cloud"]
 description = "Contribute with Rust restart, Vite HMR, Turso and Clerk"
