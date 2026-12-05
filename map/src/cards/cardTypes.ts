@@ -1,10 +1,10 @@
-import { ClipboardCheck, Info, KeyRound, Package, Rocket, Shield } from "lucide-react";
+import { FlaskConical, Info, KeyRound, Package, Rocket, Shield } from "lucide-react";
 import type { GetBlocksQuery } from "@/graphql/generated";
 import { CardType } from "@/graphql/schema.generated";
 
 export const cardTypes = {
 	[CardType.Info]: { label: "Info", icon: Info },
-	[CardType.Health]: { label: "Health", icon: ClipboardCheck },
+	[CardType.Health]: { label: "Tests", icon: FlaskConical },
 	[CardType.Vulnerabilities]: { label: "Vulnerabilities", icon: Shield },
 	[CardType.Secrets]: { label: "Secrets", icon: KeyRound },
 	[CardType.Artifacts]: { label: "Artifacts", icon: Package },
@@ -21,7 +21,7 @@ export type DisplayCard =
 	| Exclude<ManifestCard, HealthCardData>
 	| { __typename: "HealthCard"; type: CardType.Health; evidence: HealthCardData[] };
 
-/** Keep the slot and focus picker in sync when several reports feed one Health card. */
+/** Keep the slot and focus picker in sync when several reports feed one Tests card. */
 export function identifyCards(cards: ManifestCard[]) {
 	const evidence = cards.filter((card) => card.__typename === "HealthCard");
 	const occurrences = new Map<string, number>();

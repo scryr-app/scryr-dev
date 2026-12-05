@@ -43,7 +43,6 @@ export interface BlockProps {
 	metricTools?: string[];
 	docs?: BlockLink[];
 	website?: BlockLink[];
-	diagrams?: string[];
 	blockData?: GetBlocksQuery["blocks"][number];
 	diagramCommitSha?: string | null;
 	testOutcomeScale?: TestOutcomeScale;
@@ -80,7 +79,6 @@ export function Block({
 	metricTools = [],
 	docs = [],
 	website = [],
-	diagrams = [],
 	blockData,
 	diagramCommitSha,
 	testOutcomeScale,
@@ -122,7 +120,6 @@ export function Block({
 			metricTools={metricTools}
 			docs={docs}
 			website={website}
-			diagrams={diagrams}
 		/>
 	);
 

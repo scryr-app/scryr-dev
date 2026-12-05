@@ -19,7 +19,7 @@ it("renders complete metadata and every resource without shortening the content"
 			frameworks={["react", "nextjs", "express", "angular"]}
 			deployments={["ec2", "terraform"]}
 			owners="Platform engineering"
-			metricTools={["prometheus", "jaeger", "loki", "prometheus"]}
+			metricTools={["datadog", "jaeger", "grafana", "datadog"]}
 			docs={[
 				{ siteName: "User guide", httpUrl: "https://example.com/guide" },
 				{ siteName: "API reference", httpUrl: "https://example.com/api" },
@@ -34,18 +34,21 @@ it("renders complete metadata and every resource without shortening the content"
 	expect(article.textContent).toContain(description.trim());
 	expect(screen.getByText("v2.3.4")).toBeTruthy();
 	expect(screen.getByText("Public API")).toBeTruthy();
-	expect(screen.getByText("Platform engineering")).toBeTruthy();
+	const metadata = screen.getByText("Version").parentElement?.parentElement;
+	expect(metadata?.contains(screen.getByText("Type"))).toBe(true);
+	expect(metadata?.contains(screen.getByText("Owner"))).toBe(true);
+	expect(metadata?.contains(screen.getByText("Platform engineering"))).toBe(true);
 	const stack = screen.getByRole("region", { name: "Stack" });
 	for (const name of ["Angular", "Python", "Terraform"]) {
 		const chip = within(stack).getByRole("link", { name });
 		expect(chip.getAttribute("title")).toBe(name);
 		expect(chip.textContent).toBe("");
 	}
-	expect(within(stack).getAllByRole("listitem")).toHaveLength(8);
+	expect(within(stack).getAllByRole("listitem")).toHaveLength(7);
 	expect(screen.queryByText("Auth")).toBeNull();
 	expect(
 		within(screen.getByRole("region", { name: "Metric tools" })).getAllByRole("listitem"),
-	).toHaveLength(3);
+	).toHaveLength(2);
 	const resources = within(screen.getByRole("navigation", { name: "Service resources" }));
 	const links = resources.getAllByRole("link");
 	expect(links).toHaveLength(4);
@@ -97,15 +100,21 @@ it("does not turn unsafe or malformed resource URLs into links", () => {
 	expect(screen.queryByRole("link", { name: "Unsafe" })).toBeNull();
 });
 
-it("renders empty cards and all unique diagram names as ordinary DOM", () => {
-	const view = render(<InfoCard />);
+it("renders an empty Info card when no details are provided", () => {
+	render(<InfoCard />);
 	expect(screen.getByText("No service details provided.")).toBeTruthy();
-	view.rerender(<InfoCard diagrams={["Services", "Data", "Services", "  "]} />);
-	expect(
-		within(screen.getByRole("region", { name: "Related diagrams" })).getAllByRole("listitem"),
-	).toHaveLength(2);
-	expect(screen.getByText("Services")).toBeTruthy();
-	expect(screen.getByText("Data")).toBeTruthy();
+});
+
+it("omits Stack entries without logos and hides the section when none remain", () => {
+	const view = render(<InfoCard languages={["typescript"]} deployments={["unknown"]} />);
+	const stack = screen.getByRole("region", { name: "Stack" });
+	expect(within(stack).getByRole("link", { name: "TypeScript" })).toBeTruthy();
+	expect(within(stack).getAllByRole("listitem")).toHaveLength(1);
+	expect(within(stack).queryByText("Unknown")).toBeNull();
+
+	view.rerender(<InfoCard deployments={["unknown"]} />);
+	expect(screen.queryByRole("region", { name: "Stack" })).toBeNull();
+	expect(screen.getByText("No service details provided.")).toBeTruthy();
 });
 
 it("keeps version-only metadata in the body and shows a working close button only in focus", () => {

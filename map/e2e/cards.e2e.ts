@@ -171,8 +171,7 @@ test("all cards use DOM, reflow in focus, compare, scroll, and return without re
 	await focus(page, orders);
 	await expect(orders).not.toHaveAttribute("inert", "");
 	await expect(orders.getByRole("article", { name: "Service information" })).toBeVisible();
-	const diagrams = orders.getByRole("region", { name: "Related diagrams" });
-	await expect(diagrams.getByText("Commerce", { exact: true })).toBeVisible();
+	await expect(orders.getByRole("region", { name: "Related diagrams" })).toHaveCount(0);
 	await expect
 		.poll(async () => Number(await orders.getAttribute("data-card-layout-width")))
 		.toBeGreaterThan(640);
@@ -501,7 +500,7 @@ test("security findings open through the map toolbar", async ({ page }) => {
 	await expect(card.getByText("1.0.1", { exact: true })).toBeVisible();
 });
 
-test("Health groups JUnit reports and reveals evidence details in focus", async ({ page }) => {
+test("Tests groups JUnit reports and reveals evidence details in focus", async ({ page }) => {
 	const commit = "a".repeat(40);
 	const junitCard = (name: string, total: number, hasFailure = false) => ({
 		__typename: "HealthCard",
@@ -618,10 +617,10 @@ test("Health groups JUnit reports and reveals evidence details in focus", async 
 	await page.getByRole("button", { name: "Hide terminal file" }).click();
 
 	const card = surface(page, "Orders API", "HEALTH");
-	await page.getByRole("button", { name: "Health", exact: true }).click();
+	await page.getByRole("button", { name: "Tests", exact: true }).click();
 	await settled(card);
 	await expect(card).toHaveAttribute("data-card-focused", "false");
-	await expect(card.getByRole("article", { name: "Health" })).toBeVisible();
+	await expect(card.getByRole("article", { name: "Tests" })).toBeVisible();
 	const chart = card.getByRole("figure", { name: "JUnit Test Summaries" });
 	const paymentsChart = surface(page, "Payments API", "HEALTH").getByRole("figure", {
 		name: "JUnit Test Summaries",
@@ -644,7 +643,7 @@ test("Health groups JUnit reports and reveals evidence details in focus", async 
 	await expect(chart.getByRole("tooltip")).toHaveText(/^40$/);
 
 	const box = await card.boundingBox();
-	if (!box) throw new Error("Health card has no projected bounds");
+	if (!box) throw new Error("Tests card has no projected bounds");
 	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 	await page.mouse.wheel(0, 1600);
 	await expect.poll(() => card.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
@@ -676,8 +675,8 @@ test("Health groups JUnit reports and reveals evidence details in focus", async 
 	await page.getByRole("button", { name: "Info", exact: true }).click();
 	await focus(page, surface(page, "Orders API"));
 	await page.getByRole("button", { name: "Add card", exact: true }).click();
-	await expect(page.getByRole("button", { name: "Orders API — Health" })).toHaveCount(1);
-	await page.getByRole("button", { name: "Orders API — Health", exact: true }).click();
+	await expect(page.getByRole("button", { name: "Orders API — Tests" })).toHaveCount(1);
+	await page.getByRole("button", { name: "Orders API — Tests", exact: true }).click();
 	await page.getByRole("button", { name: "Close card picker" }).click();
 	await expect(card).toHaveAttribute("data-card-focused", "true");
 	await expect(browser).toBeVisible();
