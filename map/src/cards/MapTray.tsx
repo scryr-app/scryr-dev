@@ -20,7 +20,7 @@ import { cameraStore } from "@/camera";
 import { Button } from "@/components/button";
 import { ThemeOptions } from "@/theme/ThemeSwitcher";
 import { cn } from "@/utils";
-import type { CardType } from "@/graphql/schema.generated";
+import { CardType } from "@/graphql/schema.generated";
 import { cardTypes } from "./cardTypes";
 import { useCardFocus } from "./CardFocusContext";
 import styles from "./MapTray.module.css";
@@ -58,6 +58,15 @@ function holdAction(action: () => void, onLeave?: () => void) {
 		onPointerCancel: stop,
 	};
 }
+
+const toolbarCards = [
+	CardType.Info,
+	CardType.Runtime,
+	CardType.Secrets,
+	CardType.Vulnerabilities,
+	CardType.Health,
+	CardType.Metrics,
+] as const;
 
 interface MapTrayProps {
 	isPyodideOpen: boolean;
@@ -358,7 +367,7 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 				{/* Vertical divider */}
 				<div className={styles.divider} />
 
-				{(Object.keys(cardTypes) as CardType[]).map((type) => {
+				{toolbarCards.map((type) => {
 					const { icon: Icon, label } = cardTypes[type];
 					return (
 						<div key={type} className={styles.control}>

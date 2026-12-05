@@ -18,7 +18,6 @@ const blocks = ["Orders API", "Payments API"].map((name, index) => ({
 	consumerType: "public_api",
 	languages: ["typescript"],
 	frameworks: ["react", "express"],
-	deployments: ["ec2", "terraform"],
 	owners: "Platform engineering",
 	metricTools: ["prometheus", "jaeger", "loki"],
 	connections: index === 0 ? ["Payments API"] : [],
@@ -273,175 +272,6 @@ test("all cards use DOM, reflow in focus, compare, scroll, and return without re
 		}),
 	).toBe(true);
 	await capture(page, testInfo, "returned-cards");
-	expect(errors).toEqual([]);
-});
-
-test("delivery card separates recorded deployment from runtime and rollback evidence", async ({
-	page,
-}, testInfo) => {
-	const errors: string[] = [];
-	const startupErrors: string[] = [];
-	let deliveryReady = false;
-	page.on("pageerror", (error) => (deliveryReady ? errors : startupErrors).push(error.message));
-	const deliveryBlock = {
-		...blocks[0],
-		description: "Order processing service.",
-		tags: [],
-		connections: [],
-		manifestId: "orders-api",
-		cards: [
-			infoCard,
-			{ __typename: "ArtifactsCard", type: "ARTIFACTS" },
-			{ __typename: "DeploymentsCard", type: "DEPLOYMENTS" },
-		],
-		delivery: {
-			kind: "GITHUB",
-			tasks: {
-				collect: { limit: 20, verifyAttestations: false },
-				verify: { limit: 20, verifyAttestations: true },
-			},
-			repository: { host: "github.com", owner: "example", name: "orders" },
-			builds: { workflow: ".github/workflows/build.yml", artifactNames: [] },
-			releases: { includeDrafts: false, includePrereleases: false },
-			environments: [
-				{
-					name: "production",
-					deployments: { environment: "production", task: "deploy" },
-					runtime: null,
-					compatibility: null,
-					rollback: {
-						requireArtifactAvailable: true,
-						requireVerifiedProvenance: true,
-						requireCompatibilityEvidence: true,
-					},
-				},
-			],
-		},
-		deliverySnapshot: {
-			host: "github.com",
-			repository: "example/orders",
-			observedAt: "2026-11-04T12:00:00Z",
-			sources: [
-				{
-					category: "RUNTIME",
-					environment: "production",
-					state: "MISSING",
-					message: "No runtime report configured",
-				},
-			],
-			builds: [],
-			artifacts: [
-				{
-					id: "archive-1",
-					kind: "ACTIONS_ARTIFACT",
-					name: "orders-cli.zip",
-					digestIdentity: "ARCHIVE",
-					digest: `sha256:${"b".repeat(64)}`,
-					runId: "91",
-					releaseId: null,
-					expired: false,
-					url: "https://github.com/example/orders/actions/runs/91/artifacts/1",
-					provenance: "UNKNOWN",
-				},
-			],
-			releases: [],
-			links: [],
-			runtime: [],
-			compatibility: [],
-			deployments: [
-				{
-					id: "184",
-					environment: "production",
-					commitSha: "a".repeat(40),
-					status: "SUCCESS",
-					createdAt: "2026-11-04T11:59:00Z",
-					updatedAt: "2026-11-04T12:00:00Z",
-					url: "https://github.com/example/orders/deployments",
-					statuses: [{ status: "SUCCESS", createdAt: "2026-11-04T12:00:00Z", url: null }],
-				},
-			],
-		},
-		deliveryAssessments: [
-			{
-				environment: "production",
-				runtimeState: "MISSING",
-				runningMatchesDeployment: null,
-				candidateDeploymentId: null,
-				candidateDigest: null,
-				eligibility: "UNKNOWN",
-				checks: [],
-			},
-		],
-	};
-	await page.route("**/graphql", async (route) => {
-		const query = route.request().postDataJSON().query as string;
-		const data = query.includes("GetBlocks")
-			? { blocks: [deliveryBlock] }
-			: query.includes("GetScryrMaps")
-				? { scryrMaps: [] }
-				: query.includes("HealthCheck")
-					? { health: { status: "ok", databaseOk: true } }
-					: { manifestDocument: null };
-		await route.fulfill({ json: { data } });
-	});
-	await page.goto(base);
-	await expect(page.locator("[data-card-id]")).toHaveCount(3, { timeout: 60_000 });
-	await page.getByRole("button", { name: "Hide terminal file" }).click();
-	// Scope this regression to delivery interactions; retain shared startup errors as evidence.
-	deliveryReady = true;
-	const front = surface(page, "Orders API");
-	await settled(front);
-	const docs = front.locator('a[href="https://example.com/docs"]');
-	const bounds = await docs.boundingBox();
-	if (!bounds) throw new Error("Docked card link has no projected bounds");
-	await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-	await expect(front.getByRole("link", { name: "API guide" })).toBeVisible();
-	await expect(front).toHaveAttribute("data-card-focused", "false");
-	for (const type of ["ARTIFACTS", "DEPLOYMENTS"]) {
-		await expect(surface(page, "Orders API", type)).toHaveAttribute("inert", "");
-	}
-	await page
-		.context()
-		.route("https://example.com/docs", (route) =>
-			route.fulfill({ contentType: "text/plain", body: "Docs" }),
-		);
-	const opened = page.waitForEvent("popup");
-	await docs.click();
-	const popup = await opened;
-	await expect(popup).toHaveURL("https://example.com/docs");
-	await popup.close();
-	await page.getByRole("button", { name: "Deployments", exact: true }).click();
-	const card = surface(page, "Orders API", "DEPLOYMENTS");
-	await focus(page, card);
-	await expect(card.getByRole("article", { name: "Deployments" })).toBeVisible();
-	await expect(card.getByText("Not verified · missing")).toBeVisible();
-	await expect(card.getByText("#184 · success reported", { exact: true }).first()).toBeVisible();
-	await expect(card.getByText("No runtime report configured")).toBeVisible();
-	await expect(card.getByText("Eligible under policy")).toHaveCount(0);
-	await card.getByText("Deployment history (1)", { exact: true }).click();
-	await expect(card.getByText("success · 2026-11-04 12:00:00 UTC", { exact: true })).toBeVisible();
-	await capture(page, testInfo, "delivery-card");
-	await page.getByRole("button", { name: "Back to diagram", exact: true }).click();
-	await expect(card).toHaveAttribute("data-card-focused", "false");
-	await expect(card.locator("article > div").first()).toHaveAttribute("inert", "");
-	await page.getByRole("button", { name: "Artifacts", exact: true }).click();
-	const artifacts = surface(page, "Orders API", "ARTIFACTS");
-	await focus(page, artifacts);
-	await expect(artifacts.getByRole("article", { name: "Artifacts" })).toBeVisible();
-	await expect(artifacts.getByRole("link", { name: "orders-cli.zip" })).toBeVisible();
-	await expect(artifacts.getByText("Archive checksum:")).toBeVisible();
-	await expect(artifacts.getByText("Contained output digest: unavailable")).toBeVisible();
-	await expect(artifacts.getByText("Latest deployment")).toHaveCount(0);
-	if (startupErrors.length) {
-		await testInfo.attach("shared-startup-errors", {
-			body: JSON.stringify(startupErrors),
-			contentType: "application/json",
-		});
-		testInfo.annotations.push({
-			type: "shared-startup-error",
-			description: startupErrors.join("; "),
-		});
-	}
 	expect(errors).toEqual([]);
 });
 
@@ -747,6 +577,17 @@ test("Tests groups JUnit reports and reveals evidence details in focus", async (
 		"href",
 		"https://example.com/runs/41",
 	);
+	const failure = browser
+		.locator("details")
+		.filter({ has: page.locator("summary").filter({ hasText: "Place order" }) })
+		.first();
+	const disclosure = failure.locator("summary");
+	await expect(disclosure.getByText("+", { exact: true })).toBeVisible();
+	await disclosure.press("Enter");
+	await expect(disclosure.getByText("−", { exact: true })).toBeVisible();
+	await expect(failure.getByText("No result output was recorded for this test.")).toBeVisible();
+	await disclosure.press("Enter");
+	await expect(disclosure.getByText("+", { exact: true })).toBeVisible();
 	const performance = card.getByRole("region", { name: "Performance" });
 	await expect(performance.getByRole("status")).toHaveText("Failed");
 	await expect(performance.getByText("20 requests/sec")).toBeVisible();
@@ -765,7 +606,7 @@ test("Tests groups JUnit reports and reveals evidence details in focus", async (
 	await expect(browser).toBeVisible();
 });
 
-test("shows layered settings and secret names and honors a block with no cards", async ({
+test("connects each variable to its sources and skips retired cards from older diagrams", async ({
 	page,
 }) => {
 	const secretBlocks = [
@@ -802,7 +643,10 @@ test("shows layered settings and secret names and honors a block with no cards",
 				},
 			],
 		},
-		{ ...blocks[1], cards: [] },
+		{
+			...blocks[1],
+			cards: [{ __typename: "DeploymentsCard" }, { __typename: "ArtifactsCard" }],
+		},
 	];
 	await page.route("**/graphql", async (route) => {
 		const query = route.request().postDataJSON().query as string;
@@ -823,9 +667,18 @@ test("shows layered settings and secret names and honors a block with no cards",
 	await focus(page, card);
 	await expect(card.getByRole("article", { name: "Setting" })).toBeVisible();
 	await expect(card.getByText("ORDERS_API_TOKEN")).toBeVisible();
-	await expect(card.getByRole("region", { name: "Env Vars" }).getByText("8080")).toBeVisible();
-	await expect(card.getByRole("region", { name: "Env Vars" }).getByText("9090")).toBeVisible();
-	await expect(surface(page, "Payments API")).toHaveCount(0);
+	const sources = card.getByRole("list", { name: "Sources setting PORT in production" });
+	await expect(sources.getByRole("listitem").filter({ hasText: "docker" })).toContainText("8080");
+	await expect(sources.getByRole("listitem").filter({ hasText: "helm" })).toContainText("9090");
+	await expect(card.getByRole("region", { name: "Deployments" })).toHaveCount(0);
+	await expect(page.getByRole("button", { name: "Deployments", exact: true })).toHaveCount(0);
+	await expect(page.getByRole("button", { name: "Artifacts", exact: true })).toHaveCount(0);
+	await expect(surface(page, "Payments API", "ARTIFACTS")).toHaveCount(0);
+	await expect(surface(page, "Payments API", "DEPLOYMENTS")).toHaveCount(0);
+	await page.getByRole("button", { name: "Add card", exact: true }).click();
+	await expect(
+		page.getByRole("button", { name: /Payments API — (Artifacts|Deployments)/ }),
+	).toHaveCount(0);
 });
 
 test("Runtime controls work directly on the docked card", async ({ page }) => {

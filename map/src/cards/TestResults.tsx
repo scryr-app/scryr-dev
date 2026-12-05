@@ -183,6 +183,10 @@ function TestCaseResult({ test, showSuite = false }: { test: TestCase; showSuite
 	return (
 		<details className={styles.testCase}>
 			<summary>
+				<span className={styles.disclosureIcon} aria-hidden="true">
+					<span>+</span>
+					<span>−</span>
+				</span>
 				{showSuite && test.suite && (
 					<>
 						<Path path={test.suite} /> ·{" "}
@@ -243,6 +247,10 @@ function SuiteResults({ cases }: { cases: TestCase[] }) {
 				return (
 					<details key={suite}>
 						<summary>
+							<span className={styles.disclosureIcon} aria-hidden="true">
+								<span>+</span>
+								<span>−</span>
+							</span>
 							{suite ? <Path path={suite} /> : "Test suite"}
 							<small className={styles.suiteCounts}>
 								{outcomes

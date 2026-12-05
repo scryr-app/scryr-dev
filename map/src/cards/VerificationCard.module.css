@@ -168,8 +168,28 @@
 	border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
 	padding: 4px 0;
 }
-.suites summary {
+.suites summary,
+.testCase summary {
+	display: block;
+	list-style: none;
 	cursor: pointer;
+}
+:is(.suites, .testCase) summary::-webkit-details-marker {
+	display: none;
+}
+.disclosureIcon {
+	display: inline-block;
+	width: 1em;
+	margin-inline-end: 5px;
+	text-align: center;
+	font-weight: 650;
+}
+.disclosureIcon > :last-child,
+details[open] > summary > .disclosureIcon > :first-child {
+	display: none;
+}
+details[open] > summary > .disclosureIcon > :last-child {
+	display: inline;
 }
 .suites ul {
 	margin: 4px 0;
@@ -217,9 +237,6 @@
 }
 .suites .testCase {
 	border: 0;
-}
-.testCase summary {
-	cursor: pointer;
 }
 .testCase summary > strong {
 	float: right;
