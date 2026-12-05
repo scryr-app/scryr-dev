@@ -186,7 +186,7 @@ type Block {
 """
 One typed card exposed by a block.
 """
-union Card = InfoCard | HealthCard | VulnerabilitiesCard | SecretsCard | ArtifactsCard | DeploymentsCard
+union Card = InfoCard | HealthCard | VulnerabilitiesCard | SecretsCard | ArtifactsCard | DeploymentsCard | RuntimeCard
 
 """
 Presentation and evidence category selected by a manifest.
@@ -216,6 +216,10 @@ enum CardType {
 	Reported deployments and observed runtime identity.
 	"""
 	DEPLOYMENTS
+	"""
+	Live service status and controls on the local machine.
+	"""
+	RUNTIME
 }
 
 """
@@ -1334,6 +1338,32 @@ type Link {
 }
 
 """
+One service's local startup command and readiness endpoint.
+"""
+type LocalService {
+	"""
+	Stable identifier used by the local runner.
+	"""
+	id: String!
+	"""
+	Name displayed on the Runtime card.
+	"""
+	name: String!
+	"""
+	Foreground startup command and arguments.
+	"""
+	start: [String!]!
+	"""
+	Local HTTP readiness URL, including the host port.
+	"""
+	health: String!
+	"""
+	Internal service port when it differs from the host port.
+	"""
+	servicePort: Int
+}
+
+"""
 Load-test results for an identified code revision.
 """
 type PerformanceObservation {
@@ -1428,6 +1458,24 @@ type QueryRoot {
 	Pass `scry_identifier` to load an exact Scryr map, or `sample` for legacy lookup.
 	"""
 	blocks(scryIdentifier: String, sample: String): [Block!]!
+}
+
+"""
+Services referenced by this block's local runtime card.
+"""
+type RuntimeCard {
+	"""
+	Category shared by the map's selectors.
+	"""
+	type: CardType!
+	"""
+	Service IDs in declaration order, including legacy references.
+	"""
+	serviceIds: [String!]!
+	"""
+	Service commands and ports declared in the manifest.
+	"""
+	services: [LocalService!]!
 }
 
 """

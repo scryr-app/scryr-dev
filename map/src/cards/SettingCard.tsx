@@ -76,10 +76,7 @@ export function SettingCard({
 	return (
 		<article className={styles.card} aria-label="Setting">
 			<header className={styles.header}>
-				<CardTitle>
-					<Settings2 aria-hidden="true" />
-					Setting
-				</CardTitle>
+				<CardTitle icon={<Settings2 aria-hidden="true" />}>Setting</CardTitle>
 				<CardCloseButton />
 			</header>
 			<div className={styles.sections} inert={!interactive}>

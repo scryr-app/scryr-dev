@@ -126,6 +126,10 @@ Each preset in `src/theme/theme.ts` owns its mode and palette. Its typed
 shapes, materials, lighting, floor, regions, connections, and view. Add a preset
 and appearance definition to extend the chooser; mode is never stored separately.
 
+Each `ThemeAppearance.cardPalette` defines foreground and background pairs for card
+status and actions. Card surfaces expose these as `--card-status-<tone>`,
+`--card-status-<tone>-text`, `--card-action`, and `--card-action-text`.
+
 Selection updates immediately and persists in `selectedTheme`. Legacy palette and
 `diagramMode` settings resolve to the corresponding complete theme. Changing themes
 rebuilds the 3D scene while keeping the editor, its draft, and map selection mounted.
