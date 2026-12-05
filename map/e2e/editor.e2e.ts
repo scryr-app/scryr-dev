@@ -129,6 +129,8 @@ test.beforeEach(async ({ page }) => {
 	initial = await readFile(resolve(root, "manifest/tests/samples/mern/index.scry"), "utf8");
 	await writeFile(resolve(directory, "index.scry"), initial);
 });
+// Playwright requires fixture arguments to be destructured, including an empty fixture list.
+// oxlint-disable-next-line eslint/no-empty-pattern
 test.afterEach(async ({}, info) => {
 	await stop();
 	if (info.status !== info.expectedStatus)

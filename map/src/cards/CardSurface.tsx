@@ -1,5 +1,4 @@
-import { useContextBridge } from "@react-three/drei/core/useContextBridge";
-import { QueryClientContext } from "@tanstack/react-query";
+import { QueryClientContext, useQueryClient } from "@tanstack/react-query";
 import { Html } from "@react-three/drei/web/Html";
 import { useFrame, useThree } from "@react-three/fiber";
 import { type CSSProperties, type ReactNode, useRef } from "react";
@@ -37,7 +36,7 @@ export function CardSurface({
 	children: ReactNode;
 }) {
 	// Html uses a separate DOM root; keep card data hooks on the app query cache.
-	const ContextBridge = useContextBridge(QueryClientContext);
+	const queryClient = useQueryClient();
 	const { focusedIds, expandedId, isSelecting, cards, focusCard, closeFocus } = useCardFocus();
 	const visibleIds = expandedId ? [expandedId] : focusedIds;
 	const focused = visibleIds.includes(focusId);
@@ -116,7 +115,7 @@ export function CardSurface({
 					/>
 				}
 			>
-				<ContextBridge>
+				<QueryClientContext.Provider value={queryClient}>
 					<div
 						className={styles.surface}
 						style={themeStyle}
@@ -154,7 +153,7 @@ export function CardSurface({
 							</CardContentInteractiveContext.Provider>
 						</CardTitleContext.Provider>
 					</div>
-				</ContextBridge>
+				</QueryClientContext.Provider>
 			</Html>
 		</group>
 	);

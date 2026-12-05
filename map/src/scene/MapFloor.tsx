@@ -1,13 +1,16 @@
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import type { MeshStandardMaterial } from "three";
 import { currentTheme } from "@/theme/theme";
 import { createFloorTexture } from "./floorTexture";
 
 export function MapFloor() {
 	const floor = currentTheme.appearance.floor;
+	const floorMaterial = useRef<MeshStandardMaterial>(null);
 	const texture = useMemo(() => createFloorTexture(...floor.tiles, floor.pattern), [floor]);
 	useEffect(() => () => texture?.dispose(), [texture]);
 	useFrame(({ clock }) => {
+		const texture = floorMaterial.current?.map;
 		if (!texture) return;
 		const elapsed = clock.getElapsedTime();
 		if (floor.pattern === "stars") {
@@ -23,6 +26,7 @@ export function MapFloor() {
 			<mesh rotation-x={-Math.PI / 2} position={[0, -0.025, 0]} receiveShadow>
 				<planeGeometry args={[52, 52]} />
 				<meshStandardMaterial
+					ref={floorMaterial}
 					map={texture}
 					color="#ffffff"
 					transparent

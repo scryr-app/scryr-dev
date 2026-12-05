@@ -139,8 +139,8 @@ export function Region({
 	quaternion.setFromUnitVectors(zAxis, normal);
 
 	// Calculate plane dimensions
-	const width = edge1.length();
-	const height = edge2.length();
+	const width = Math.sqrt(edge1.x ** 2 + edge1.y ** 2 + edge1.z ** 2);
+	const height = Math.sqrt(edge2.x ** 2 + edge2.y ** 2 + edge2.z ** 2);
 
 	// Build a plane geometry and (optionally) apply subtle vertex-color shading
 	const planeGeometry = useMemo(() => {

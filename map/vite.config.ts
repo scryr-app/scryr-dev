@@ -1,6 +1,7 @@
 import { defineConfig, lazyPlugins } from "vite-plus";
+import babel from "@rolldown/plugin-babel";
 import { devtools } from "@tanstack/devtools-vite";
-import viteReact from "@vitejs/plugin-react";
+import viteReact, { reactCompilerPreset } from "@vitejs/plugin-react";
 
 import { fileURLToPath, URL } from "node:url";
 // https://vitejs.dev/config/
@@ -28,7 +29,13 @@ export default defineConfig({
 			"src/icons/**/*.svg",
 		],
 		jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
-		rules: { "vite-plus/prefer-vite-plus-imports": "error" },
+		plugins: ["eslint", "typescript", "unicorn", "oxc", "react"],
+		categories: { correctness: "error" },
+		rules: {
+			"react/rules-of-hooks": "error",
+			"react/exhaustive-deps": "error",
+			"vite-plus/prefer-vite-plus-imports": "error",
+		},
 		options: { typeAware: true, typeCheck: true },
 	},
 	worker: { format: "es" },
@@ -39,6 +46,7 @@ export default defineConfig({
 			},
 		}),
 		viteReact(),
+		babel({ presets: [reactCompilerPreset()] }),
 	]),
 	resolve: {
 		alias: [
