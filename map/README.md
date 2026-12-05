@@ -231,7 +231,7 @@ cards. For the Python declarations, see the [Manifest SDK](../manifest/scryr/REA
   have no recorded output.
 - **Vulnerabilities** shows Trivy findings for the selected revision, including
   the scanned target and image digest when available.
-- **Secrets** shows required names and observed availability by environment.
+- **Setting** shows public environment variable values grouped by variable and environment, with each source layer labeled. The Secrets section lists names.
   A requirement without an observation displays **Unknown**.
 - **Artifacts** shows build, release, and runnable-output evidence. Actions
   archive checksums identify archive bytes. Release assets with unknown content

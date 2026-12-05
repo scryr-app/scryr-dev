@@ -14,10 +14,13 @@ export function getCardSurfaceLayout(
 	const pixelWidth = focused
 		? Math.max(240, Math.min(1440, Math.round(focused.width * (contentWidth / width) * 0.98)))
 		: 420;
+	// Enlarge docked DOM paint coordinates, then compensate in the world transform.
+	const paintScale = focusCount === 0 ? 4 / 3 : 1;
 	return {
+		paintScale,
 		pixelWidth,
 		pixelHeight: (pixelWidth * contentHeight) / contentWidth,
 		// Drei maps each CSS pixel to distanceFactor / 400 world units.
-		scale: (contentWidth * 40) / pixelWidth,
+		scale: (contentWidth * 40) / (pixelWidth * paintScale),
 	};
 }

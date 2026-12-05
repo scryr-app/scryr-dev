@@ -10,8 +10,8 @@ pub mod documents;
 mod reports;
 pub use reports::{
     read_delivery_snapshot, read_health_report, read_performance_report, read_raw_security_report,
-    read_reports, read_secret_presence_report, read_security_report, read_verification_report,
-    record_report,
+    read_reports, read_secret_presence_report, read_security_report, read_settings_reports,
+    read_verification_report, record_report,
 };
 mod action_history;
 pub use action_history::{read_action_history, record_action_run};

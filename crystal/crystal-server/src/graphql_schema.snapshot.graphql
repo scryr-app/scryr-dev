@@ -1517,7 +1517,7 @@ enum SecretStatus {
 }
 
 """
-Required secrets scoped to their environments.
+Setting card with grouped public values and names-only secrets.
 """
 type SecretsCard {
 	"""
@@ -1528,6 +1528,10 @@ type SecretsCard {
 	Declared secret names and their availability.
 	"""
 	requirements: [SecretRequirementStatus!]!
+	"""
+	Configuration evidence grouped by the server.
+	"""
+	settings: SettingEvidence!
 }
 
 """
@@ -1644,6 +1648,64 @@ enum SecuritySeverity {
 	Critical severity.
 	"""
 	CRITICAL
+}
+
+"""
+Evidence for a block's public variables and secret names.
+"""
+type SettingEvidence {
+	"""
+	Public variables grouped by name and target environment.
+	"""
+	variables: [SettingVariable!]!
+	"""
+	Unique secret names within the block.
+	"""
+	secretNames: [String!]!
+	"""
+	Declared layers for which no reports have been collected.
+	"""
+	uncollectedLayers: [String!]!
+}
+
+"""
+A public value observed in one configuration layer.
+"""
+type SettingSource {
+	"""
+	Name of the collector for the layer.
+	"""
+	layer: String!
+	"""
+	Variable name used at the source.
+	"""
+	sourceName: String!
+	"""
+	Public value observed at that layer.
+	"""
+	value: String!
+	"""
+	Time the source report was produced.
+	"""
+	observedAt: String!
+}
+
+"""
+One logical variable in a single environment.
+"""
+type SettingVariable {
+	"""
+	Canonical, case-sensitive name of the environment variable.
+	"""
+	name: String!
+	"""
+	Target environment.
+	"""
+	environment: String!
+	"""
+	Values reported by the layers defining the variable.
+	"""
+	sources: [SettingSource!]!
 }
 
 """

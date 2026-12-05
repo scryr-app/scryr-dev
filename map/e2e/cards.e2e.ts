@@ -765,7 +765,9 @@ test("Tests groups JUnit reports and reveals evidence details in focus", async (
 	await expect(browser).toBeVisible();
 });
 
-test("shows required secret availability and honors a block with no cards", async ({ page }) => {
+test("shows layered settings and secret names and honors a block with no cards", async ({
+	page,
+}) => {
 	const secretBlocks = [
 		{
 			...blocks[0],
@@ -773,14 +775,30 @@ test("shows required secret availability and honors a block with no cards", asyn
 				{
 					__typename: "SecretsCard",
 					type: "SECRETS",
-					requirements: [
-						{
-							name: "ORDERS_API_TOKEN",
-							environment: "production",
-							status: "UNKNOWN",
-							observedAt: null,
-						},
-					],
+					settings: {
+						secretNames: ["ORDERS_API_TOKEN"],
+						uncollectedLayers: [],
+						variables: [
+							{
+								name: "PORT",
+								environment: "production",
+								sources: [
+									{
+										layer: "docker",
+										sourceName: "PORT",
+										value: "8080",
+										observedAt: "2026-12-01T09:00:00Z",
+									},
+									{
+										layer: "helm",
+										sourceName: "HTTP_PORT",
+										value: "9090",
+										observedAt: "2026-12-01T09:00:00Z",
+									},
+								],
+							},
+						],
+					},
 				},
 			],
 		},
@@ -800,11 +818,12 @@ test("shows required secret availability and honors a block with no cards", asyn
 	await page.goto(base);
 	await expect(page.locator("[data-card-id]")).toHaveCount(1, { timeout: 60_000 });
 	await page.getByRole("button", { name: "Hide terminal file" }).click();
-	await page.getByRole("button", { name: "Secrets", exact: true }).click();
+	await page.getByRole("button", { name: "Setting", exact: true }).click();
 	const card = surface(page, "Orders API", "SECRETS");
 	await focus(page, card);
-	await expect(card.getByRole("article", { name: "Secrets" })).toBeVisible();
+	await expect(card.getByRole("article", { name: "Setting" })).toBeVisible();
 	await expect(card.getByText("ORDERS_API_TOKEN")).toBeVisible();
-	await expect(card.getByText("No observation collected")).toBeVisible();
+	await expect(card.getByRole("region", { name: "Env Vars" }).getByText("8080")).toBeVisible();
+	await expect(card.getByRole("region", { name: "Env Vars" }).getByText("9090")).toBeVisible();
 	await expect(surface(page, "Payments API")).toHaveCount(0);
 });

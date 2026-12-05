@@ -7,7 +7,7 @@ use async_graphql::{Enum, SimpleObject};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 /// Resolve the report source for a manifest-declared security collector.
 #[must_use]
@@ -155,6 +155,15 @@ pub enum ReportData {
         /// Checks completed or skipped in this collection.
         checks: Vec<HealthCheck>,
     },
+    /// Public values and secret names from one configuration layer.
+    Settings {
+        /// Target environment of this configuration.
+        environment: String,
+        /// Allowlisted values keyed by name at the source layer.
+        variables: BTreeMap<String, String>,
+        /// Secret references expressed as environment variable names only.
+        secrets: Vec<String>,
+    },
     /// Presence of configured secret names in a single runner environment.
     SecretPresence {
         /// Environment checked by the runner.
@@ -282,6 +291,7 @@ impl Report {
             ReportData::Security { .. } => "security",
             ReportData::Performance { .. } => "performance",
             ReportData::Health { .. } => "health",
+            ReportData::Settings { .. } => "settings",
             ReportData::SecretPresence { .. } => "secretPresence",
         }
     }
@@ -363,6 +373,11 @@ impl Report {
                 metrics,
             } => self.validate_performance(scenario, environment, metrics)?,
             ReportData::Health { checks } => self.validate_health(checks)?,
+            ReportData::Settings {
+                environment,
+                variables,
+                secrets,
+            } => self.validate_settings(environment, variables, secrets)?,
             ReportData::SecretPresence {
                 environment,
                 requirements,
@@ -373,23 +388,53 @@ impl Report {
                 environment,
                 status,
                 version,
-            } => {
-                if environment != &self.scope
-                    || version.is_empty()
-                    || !matches!(
-                        status.as_str(),
-                        "pending" | "in_progress" | "success" | "failure" | "inactive"
-                    )
-                {
-                    return Err(
-                        "deployment requires matching environment scope, version and valid status"
-                            .into(),
-                    );
-                }
-            }
+            } => self.validate_deployment(environment, status, version)?,
         }
         Ok(())
     }
+    fn validate_settings(
+        &self,
+        environment: &str,
+        variables: &BTreeMap<String, String>,
+        secrets: &[String],
+    ) -> Result<(), String> {
+        let mut names = HashSet::new();
+        if self.source != "settings"
+            || !is_secret_environment(environment)
+            || variables.len() > 256
+            || secrets.len() > 256
+            || secrets
+                .iter()
+                .any(|name| !is_secret_name(name) || !names.insert(name))
+            || variables.iter().any(|(name, value)| {
+                !is_secret_name(name) || names.contains(name) || value.len() > 4096
+            })
+        {
+            return Err("invalid settings report".into());
+        }
+        Ok(())
+    }
+
+    fn validate_deployment(
+        &self,
+        environment: &str,
+        status: &str,
+        version: &str,
+    ) -> Result<(), String> {
+        if environment != self.scope
+            || version.is_empty()
+            || !matches!(
+                status,
+                "pending" | "in_progress" | "success" | "failure" | "inactive"
+            )
+        {
+            return Err(
+                "deployment requires matching environment scope, version and valid status".into(),
+            );
+        }
+        Ok(())
+    }
+
     fn validate_dependencies(
         repository: &str,
         manifest_path: &str,
@@ -569,6 +614,7 @@ impl Report {
             | ReportData::Security { .. }
             | ReportData::Performance { .. }
             | ReportData::Health { .. }
+            | ReportData::Settings { .. }
             | ReportData::SecretPresence { .. } => json!({}),
         }
     }

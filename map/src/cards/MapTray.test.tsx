@@ -23,13 +23,13 @@ it.each([
 			<MapTray isPyodideOpen={false} onTogglePyodide={vi.fn()} />
 		</MapTrayProvider>,
 	);
-	const card = screen.getByRole("button", { name: "Secrets" });
+	const card = screen.getByRole("button", { name: "Setting" });
 	fireEvent.mouseEnter(card);
-	expect(screen.getByText("Secrets")).toBeDefined();
+	expect(screen.getByText("Setting")).toBeDefined();
 	fireEvent.mouseLeave(card);
 	const camera = screen.getByRole("button", { name: label });
 	fireEvent.mouseEnter(camera);
-	expect(screen.queryByText("Secrets")).toBeNull();
+	expect(screen.queryByText("Setting")).toBeNull();
 	expect(screen.getByText(label)).toBeDefined();
 	fireEvent.mouseLeave(camera);
 	fireEvent.mouseEnter(screen.getByRole("button", { name: "Select map view" }));
@@ -42,7 +42,7 @@ it("offers all six card types and keeps Enlarge Card at the end of the toolbar",
 			<MapTray isPyodideOpen={false} onTogglePyodide={vi.fn()} />
 		</MapTrayProvider>,
 	);
-	const types = ["Info", "Tests", "Vulnerabilities", "Secrets", "Artifacts", "Deployments"];
+	const types = ["Info", "Tests", "Vulnerabilities", "Setting", "Artifacts", "Deployments"];
 	const labels = screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
 	expect(labels.slice(labels.indexOf("Info"), labels.indexOf("Info") + types.length)).toEqual(
 		types,

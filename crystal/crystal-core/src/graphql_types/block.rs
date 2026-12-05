@@ -115,6 +115,7 @@ impl Block {
                 CardType::Secrets => Card::Secrets(SecretsCard {
                     r#type: kind,
                     requirements: self.card_data("secretStatuses")?.unwrap_or_default(),
+                    settings: self.card_data("settingEvidence")?.unwrap_or_default(),
                 }),
                 CardType::Artifacts => Card::Artifacts(ArtifactsCard { r#type: kind }),
                 CardType::Deployments => Card::Deployments(DeploymentsCard { r#type: kind }),

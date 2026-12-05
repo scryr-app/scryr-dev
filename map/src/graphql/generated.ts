@@ -30,7 +30,7 @@ export type GetBlocksQuery = { blocks: Array<{ manifestId: string | null, name: 
       | { __typename: 'DeploymentsCard', type: Schema.CardType }
       | { __typename: 'HealthCard', type: Schema.CardType, missingCollectors: Array<string>, verification: { name: string, connection: string | null, result: { passing: number, failing: number, errors: number, skipped: number, commitSha: string | null, observedAt: string, reportUrl: string | null, cases: Array<{ name: string, suite: string, status: string, durationSeconds: number | null, output: string | null }> } | null } | null, performance: { name: string, scenario: string, environment: string, result: { commitSha: string, observedAt: string, reportUrl: string | null, requestsPerSecond: number, p95Ms: number, p95LimitMs: number, errorRate: number, errorRateLimit: number } | null } | null, checks: Array<{ name: string, commitSha: string, observedAt: string, checks: Array<{ name: string, category: Schema.HealthCategory, status: Schema.HealthCheckStatus }> }> }
       | { __typename: 'InfoCard', type: Schema.CardType }
-      | { __typename: 'SecretsCard', type: Schema.CardType, requirements: Array<{ name: string, environment: string, status: Schema.SecretStatus, observedAt: string | null }> }
+      | { __typename: 'SecretsCard', type: Schema.CardType, settings: { secretNames: Array<string>, uncollectedLayers: Array<string>, variables: Array<{ name: string, environment: string, sources: Array<{ layer: string, sourceName: string, value: string, observedAt: string }> }> } }
       | { __typename: 'VulnerabilitiesCard', type: Schema.CardType, reports: Array<{ name: string, source: string, result: { commitSha: string | null, observedAt: string, reportUrl: string | null, target: string | null, imageDigest: string | null, rawReportId: string | null, findings: Array<{ id: string, target: string, packageName: string, installedVersion: string, fixedVersion: string | null, affectedVersions: string | null, message: string | null, severity: Schema.SecuritySeverity }> } | null }> }
     >, delivery: { kind: Schema.DeliveryProvider, tasks: { collect: { limit: number, verifyAttestations: boolean }, verify: { limit: number, verifyAttestations: boolean } }, repository: { host: string, owner: string, name: string }, builds: { workflow: string, artifactNames: Array<string> }, releases: { includeDrafts: boolean, includePrereleases: boolean }, environments: Array<{ name: string, deployments: { environment: string, task: string }, runtime: { workflow: string, artifactName: string, schema: string, maxAgeSeconds: number } | null, compatibility: { workflow: string, artifactName: string, schema: string, maxAgeSeconds: number } | null, rollback: { requireArtifactAvailable: boolean, requireVerifiedProvenance: boolean, requireCompatibilityEvidence: boolean } }> } | null, deliverySnapshot: { host: string, repository: string, observedAt: string, sources: Array<{ category: Schema.DeliverySourceCategory, environment: string | null, state: Schema.DeliveryEvidenceState, message: string | null }>, builds: Array<{ id: string, attempt: number, workflow: string, name: string, commitSha: string, status: Schema.DeliveryRunStatus, conclusion: Schema.DeliveryConclusion | null, createdAt: string, updatedAt: string, url: string, jobs: Array<{ id: string, name: string, status: Schema.DeliveryRunStatus, conclusion: Schema.DeliveryConclusion | null, url: string }> }>, artifacts: Array<{ id: string, kind: Schema.DeliveryArtifactKind, name: string, digestIdentity: Schema.DeliveryDigestIdentity, digest: string | null, runId: string | null, releaseId: string | null, expired: boolean, url: string | null, provenance: Schema.DeliveryVerification }>, releases: Array<{ id: string, tag: string, name: string | null, publishedAt: string | null, draft: boolean, prerelease: boolean, url: string, assetIds: Array<string> }>, deployments: Array<{ id: string, environment: string, commitSha: string, status: Schema.DeliveryDeploymentStatus, createdAt: string, updatedAt: string, url: string | null, statuses: Array<{ status: Schema.DeliveryDeploymentStatus, createdAt: string, url: string | null }> }>, links: Array<{ schema: string, manifestId: string, environment: string, deploymentId: string, buildRunId: string, buildAttempt: number, sourceRevision: string, artifactDigest: string, releaseId: string | null, configurationRevision: string }>, runtime: Array<{ schema: string, manifestId: string, environment: string, deploymentId: string, configurationRevision: string, schemaRevision: string, observedAt: string, workloads: Array<{ name: string, artifactDigest: string, replicas: number, readyReplicas: number }> }>, compatibility: Array<{ schema: string, manifestId: string, environment: string, candidateDigest: string, currentSchemaRevision: string, currentConfigurationRevision: string, candidateConfigurationRevision: string | null, suiteRevision: string, observedAt: string, checks: Array<{ name: string, outcome: Schema.DeliveryCheckOutcome, message: string | null }> }> } | null, deliveryAssessments: Array<{ environment: string, runtimeState: Schema.DeliveryEvidenceState, runningMatchesDeployment: boolean | null, candidateDeploymentId: string | null, candidateDigest: string | null, eligibility: Schema.DeliveryEligibility, checks: Array<{ name: string, outcome: Schema.DeliveryCheckOutcome, message: string | null }> }>, docs: Array<{ siteName: string | null, httpUrl: string | null }>, website: Array<{ siteName: string | null, httpUrl: string | null }> }> };
 
@@ -213,11 +213,19 @@ export const GetBlocksDocument = new TypedDocumentString(`
       }
       ... on SecretsCard {
         type
-        requirements {
-          name
-          environment
-          status
-          observedAt
+        settings {
+          secretNames
+          uncollectedLayers
+          variables {
+            name
+            environment
+            sources {
+              layer
+              sourceName
+              value
+              observedAt
+            }
+          }
         }
       }
       ... on ArtifactsCard {

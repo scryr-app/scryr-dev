@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from enum import Enum, StrEnum
-from typing import TYPE_CHECKING, Any, ClassVar, Literal, Never, override
+from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal, Never, override
 
 from pydantic import (
     AliasChoices,
@@ -97,8 +97,14 @@ class CardType(StrEnum):
     HEALTH = "health"
     VULNERABILITIES = "vulnerabilities"
     SECRETS = "secrets"
+    SETTING = "secrets"
     ARTIFACTS = "artifacts"
     DEPLOYMENTS = "deployments"
+
+
+EnvironmentVariableName = Annotated[
+    str, Field(min_length=1, max_length=256, pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")
+]
 
 
 class SecretRequirement(_Section):
@@ -106,7 +112,7 @@ class SecretRequirement(_Section):
 
     model_config = ConfigDict(hide_input_in_errors=True)
 
-    name: str = Field(min_length=1, max_length=256, pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")
+    name: EnvironmentVariableName
     environment: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
@@ -120,6 +126,7 @@ class Collector(_Section):
         "junit",
         "k6",
         "secret-presence",
+        "settings",
         "trivy",
         "sarif",
         "cyclonedx",
@@ -146,6 +153,14 @@ class Collector(_Section):
         pattern=r"\S",
         exclude_if=lambda value: value is None,
         description="Suite label displayed on the Health card for this JUnit collector",
+    )
+
+    public_env_vars: dict[EnvironmentVariableName, EnvironmentVariableName] | None = Field(
+        default=None,
+        alias="publicEnvVars",
+        max_length=256,
+        exclude_if=lambda value: value is None,
+        description="Map public source names to canonical names on the Setting card",
     )
 
     github_repository: GitHubRepository | None = Field(
@@ -177,7 +192,10 @@ class Collector(_Section):
         ):
             msg = f"{self.provider} collector does not accept token_env"
             raise ValueError(msg)
-        report_providers = {"health", "sarif", "cyclonedx", "spdx"}
+        if self.public_env_vars is not None and self.provider != "settings":
+            msg = "public_env_vars requires a settings collector"
+            raise ValueError(msg)
+        report_providers = {"health", "sarif", "cyclonedx", "spdx", "settings"}
         if self.provider in report_providers and self.report_path is None:
             msg = f"{self.provider} collector requires report_path"
             raise ValueError(msg)
@@ -659,9 +677,10 @@ class Manifest(BaseModel):
     @model_validator(mode="after")
     def _validate_health_and_secrets(self) -> Manifest:
         if self.manifest_id is None and (
-            self.secrets or any(entry.provider == "health" for entry in self.collectors)
+            self.secrets
+            or any(entry.provider in {"health", "settings"} for entry in self.collectors)
         ):
-            msg = "Health collectors and secret requirements require a stable manifest_id"
+            msg = "Health, settings, and secret requirements need a stable manifest_id"
             raise ValueError(msg)
         if len({(entry.name, entry.environment) for entry in self.secrets}) != len(self.secrets):
             msg = "Secret names must be unique within an environment"

@@ -80,6 +80,7 @@ export function CardSurface({
 		"--card-inset": content.inset,
 		"--card-background": color,
 		backgroundColor: color,
+		zoom: layout.paintScale,
 		width: layout.pixelWidth,
 		height: layout.pixelHeight,
 		pointerEvents: canScroll ? "auto" : "none",

@@ -12,6 +12,7 @@ mod local_report;
 mod parsers;
 pub(super) mod secret_presence;
 pub(super) mod security;
+pub(super) mod settings;
 pub(super) mod trivy;
 
 fn required<'a>(v: Option<&'a str>, name: &str) -> Result<&'a str, String> {
