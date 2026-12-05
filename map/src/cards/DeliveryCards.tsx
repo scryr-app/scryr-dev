@@ -391,10 +391,7 @@ function DeliveryCard({
 	return (
 		<article className={styles.card} aria-label={title}>
 			<header className={styles.header}>
-				<CardTitle>
-					<Icon aria-hidden="true" />
-					{title}
-				</CardTitle>
+				<CardTitle icon={<Icon aria-hidden="true" />}>{title}</CardTitle>
 				<div className={styles.headerActions}>
 					{delivery && (
 						<span className={styles.provider} aria-label="Provided by GitHub">

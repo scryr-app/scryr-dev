@@ -170,6 +170,13 @@ query GetBlocks($scryIdentifier: String, $sample: String) {
 			... on RuntimeCard {
 				type
 				serviceIds
+				services {
+					id
+					name
+					start
+					health
+					servicePort
+				}
 			}
 		}
 		delivery {

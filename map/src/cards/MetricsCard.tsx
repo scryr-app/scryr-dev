@@ -198,10 +198,7 @@ export function MetricsCard({
 	return (
 		<article className={sharedStyles.card} aria-label={label}>
 			<header className={sharedStyles.header}>
-				<CardTitle>
-					<MetricsIcon aria-hidden="true" />
-					{label}
-				</CardTitle>
+				<CardTitle icon={<MetricsIcon aria-hidden="true" />}>{label}</CardTitle>
 				<CardCloseButton />
 			</header>
 			<div

@@ -1342,6 +1342,32 @@ type Link {
 }
 
 """
+One service's local startup command and readiness endpoint.
+"""
+type LocalService {
+	"""
+	Stable identifier used by the local runner.
+	"""
+	id: String!
+	"""
+	Name displayed on the Runtime card.
+	"""
+	name: String!
+	"""
+	Foreground startup command and arguments.
+	"""
+	start: [String!]!
+	"""
+	Local HTTP readiness URL, including the host port.
+	"""
+	health: String!
+	"""
+	Internal service port when it differs from the host port.
+	"""
+	servicePort: Int
+}
+
+"""
 A single evaluation of a metrics query.
 """
 type MetricPoint {
@@ -1579,9 +1605,13 @@ type RuntimeCard {
 	"""
 	type: CardType!
 	"""
-	IDs configured independently in the local runner.
+	Service IDs in declaration order, including legacy references.
 	"""
 	serviceIds: [String!]!
+	"""
+	Service commands and ports declared in the manifest.
+	"""
+	services: [LocalService!]!
 }
 
 """

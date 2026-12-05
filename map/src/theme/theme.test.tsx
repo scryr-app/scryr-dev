@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { ThemeOptions } from "./ThemeSwitcher";
-import { getTheme, resolveThemeId, setThemePreset, useTheme } from "./theme";
+import { getTheme, resolveThemeId, setThemePreset, ThemePresets, useTheme } from "./theme";
 
 beforeEach(() => {
 	localStorage.clear();
@@ -94,3 +94,24 @@ it("still switches when persistent storage is unavailable", () => {
 	expect(getTheme().diagramMode).toBe("dark");
 	expect(getTheme().appearance.lighting.reflections.length).toBeGreaterThan(0);
 });
+
+function relativeLuminance(color: string) {
+	const [red, green, blue] = [1, 3, 5].map((offset) => {
+		const channel = Number.parseInt(color.slice(offset, offset + 2), 16) / 255;
+		return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+	});
+	return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+it.each(Object.values(ThemePresets))(
+	"$name keeps every card status and action tone readable",
+	({ appearance }) => {
+		for (const [tone, pair] of Object.entries(appearance.cardPalette)) {
+			const background = relativeLuminance(pair.background);
+			const foreground = relativeLuminance(pair.foreground);
+			const contrast =
+				(Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05);
+			expect(contrast, tone).toBeGreaterThanOrEqual(4.5);
+		}
+	},
+);

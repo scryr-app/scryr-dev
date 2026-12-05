@@ -59,10 +59,7 @@ export function VulnerabilitiesCard({ reports, diagramCommitSha }: Vulnerabiliti
 	return (
 		<article className={contentStyles.card} aria-label="Vulnerabilities">
 			<header className={contentStyles.header}>
-				<CardTitle>
-					<Shield aria-hidden="true" />
-					Vulnerabilities
-				</CardTitle>
+				<CardTitle icon={<Shield aria-hidden="true" />}>Vulnerabilities</CardTitle>
 				<CardCloseButton />
 			</header>
 			{current.length > 0 && (

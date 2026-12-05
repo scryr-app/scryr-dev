@@ -222,30 +222,92 @@ pub struct DeploymentsCard {
 pub struct RuntimeCard {
     /// Category shared by the map's selectors.
     pub r#type: CardType,
-    /// IDs configured independently in the local runner.
+    /// Service IDs in declaration order, including legacy references.
     pub service_ids: Vec<String>,
+    /// Service commands and ports declared in the manifest.
+    pub services: Vec<LocalService>,
 }
 
-/// Bind a card to a small, ordered list of distinct local service IDs.
-pub(super) fn local_service_ids(value: Option<&Value>) -> Result<Vec<String>, String> {
-    let ids = value
-        .map(parse::<Vec<String>>)
+/// One service's local startup command and readiness endpoint.
+#[derive(Deserialize, SimpleObject)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LocalService {
+    /// Stable identifier used by the local runner.
+    pub id: String,
+    /// Name displayed on the Runtime card.
+    pub name: String,
+    /// Foreground startup command and arguments.
+    pub start: Vec<String>,
+    /// Local HTTP readiness URL, including the host port.
+    pub health: String,
+    /// Internal service port when it differs from the host port.
+    pub service_port: Option<u16>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum LocalServiceRef {
+    Legacy(String),
+    Declared(LocalService),
+}
+
+impl LocalServiceRef {
+    fn id(&self) -> &str {
+        match self {
+            Self::Legacy(id) => id,
+            Self::Declared(service) => &service.id,
+        }
+    }
+}
+
+impl RuntimeCard {
+    pub(super) fn from_manifest(value: Option<&Value>) -> Result<Self, String> {
+        let definitions = local_service_definitions(value)?;
+        let service_ids = definitions
+            .iter()
+            .map(|service| service.id().to_owned())
+            .collect();
+        let services = definitions
+            .into_iter()
+            .filter_map(|service| match service {
+                LocalServiceRef::Legacy(_) => None,
+                LocalServiceRef::Declared(definition) => Some(definition),
+            })
+            .collect();
+        Ok(Self {
+            r#type: CardType::Runtime,
+            service_ids,
+            services,
+        })
+    }
+}
+
+fn local_service_definitions(value: Option<&Value>) -> Result<Vec<LocalServiceRef>, String> {
+    let services = value
+        .map(parse::<Vec<LocalServiceRef>>)
         .transpose()?
         .unwrap_or_default();
     let mut seen = HashSet::new();
-    if ids.len() > 32
-        || ids.iter().any(|id| {
+    if services.len() > 32
+        || services.iter().any(|service| {
+            let id = service.id();
             let mut bytes = id.bytes();
             let alphanumeric = |byte: u8| byte.is_ascii_lowercase() || byte.is_ascii_digit();
             id.len() > 128
                 || !bytes.next().is_some_and(alphanumeric)
                 || !bytes.all(|byte| alphanumeric(byte) || b"._-".contains(&byte))
                 || !seen.insert(id)
+                || matches!(service, LocalServiceRef::Declared(definition) if
+                    definition.name.trim().is_empty()
+                    || definition.start.first().is_none_or(|arg| arg.trim().is_empty())
+                    || definition.start.iter().any(|arg| arg.contains('\0'))
+                    || definition.health.trim().is_empty()
+                    || definition.service_port == Some(0))
         })
     {
-        return Err("invalid or duplicate local service ID".into());
+        return Err("invalid or duplicate local service declaration".into());
     }
-    Ok(ids)
+    Ok(services)
 }
 
 /// A manifest's declaration contains only an environment variable name and scope.
@@ -299,8 +361,8 @@ pub(crate) fn validate_card_declarations(
     fields: &serde_json::Map<String, Value>,
 ) -> Result<(), String> {
     let cards = explicit_cards(fields.get("cardTypes"))?;
-    let service_ids = local_service_ids(fields.get("localServices"))?;
-    if service_ids.is_empty() && cards.is_some_and(|kinds| kinds.contains(&CardType::Runtime)) {
+    let services = local_service_definitions(fields.get("localServices"))?;
+    if services.is_empty() && cards.is_some_and(|kinds| kinds.contains(&CardType::Runtime)) {
         return Err("Runtime card requires localServices".into());
     }
     let has_metrics = has_metrics_collector(fields.get("collectors"));
@@ -381,13 +443,13 @@ pub(super) fn resolved_cards(value: &Value) -> Result<Vec<CardType>, String> {
         ),
         (has_delivery, CardType::Artifacts),
         (has_delivery, CardType::Deployments),
-        (has_metrics, CardType::Metrics),
         (
             value["localServices"]
                 .as_array()
                 .is_some_and(|ids| !ids.is_empty()),
             CardType::Runtime,
         ),
+        (has_metrics, CardType::Metrics),
     ]
     .into_iter()
     .filter_map(|(enabled, kind)| enabled.then_some(kind))

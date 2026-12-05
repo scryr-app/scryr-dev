@@ -1,8 +1,10 @@
 import { spawn } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createConnection } from "node:net";
+import { isAbsolute } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { stripVTControlCharacters } from "node:util";
 
 const host = "127.0.0.1";
 const port = 4300;
@@ -10,6 +12,7 @@ const authority = `${host}:${port}`;
 const origin = `http://${authority}`;
 const serviceId = /^[a-z0-9][a-z0-9._-]{0,127}$/u;
 const loopbackHosts = new Set([host, "[::1]"]);
+const logLimit = 16 * 1024;
 
 function loadServices(config) {
 	if (!Array.isArray(config.services) || config.services.length === 0) {
@@ -17,13 +20,15 @@ function loadServices(config) {
 	}
 	const services = new Map();
 	const addresses = new Set();
-	for (const { id, name, start, health } of config.services) {
+	for (const { id, name, start, health, projectDir = process.cwd() } of config.services) {
 		if (
 			typeof id !== "string" ||
 			!serviceId.test(id) ||
 			services.has(id) ||
 			typeof name !== "string" ||
 			!name.trim() ||
+			typeof projectDir !== "string" ||
+			!isAbsolute(projectDir) ||
 			!Array.isArray(start) ||
 			!start[0] ||
 			start.some((argument) => typeof argument !== "string" || argument.includes("\0"))
@@ -31,41 +36,51 @@ function loadServices(config) {
 			throw new Error("Each service needs a unique ID, a name, and a start argument vector.");
 		}
 		const probe = new URL(health);
-		const address = probe.host;
+		const tcp = probe.protocol === "tcp:";
+		const address = `${probe.hostname}:${probe.port || 80}`;
 		if (
-			probe.protocol !== "http:" ||
+			(!tcp && probe.protocol !== "http:") ||
+			(tcp && (!probe.port || !["", "/"].includes(probe.pathname) || probe.search || probe.hash)) ||
+			probe.port === "0" ||
 			!loopbackHosts.has(probe.hostname) ||
 			probe.username ||
 			probe.password ||
 			addresses.has(address) ||
 			address === authority
 		) {
-			throw new Error(`Service ${id} needs a dedicated loopback HTTP probe address.`);
+			throw new Error(`Service ${id} needs a dedicated loopback HTTP or TCP probe address.`);
 		}
 		addresses.add(address);
-		services.set(id, { id, name, start, probe });
+		services.set(id, { id, name, start, probe, projectDir });
 	}
 	return services;
 }
 
-function loadFrameOrigins(value) {
-	if (!Array.isArray(value)) throw new Error("frameOrigins must be an array of loopback origins.");
-	for (const entry of value) {
-		const frame = new URL(entry);
+function permittedOrigins(controlOrigins) {
+	if (!Array.isArray(controlOrigins)) throw new Error("Expected a list of local control origins.");
+	const allowed = new Set([origin]);
+	for (const entry of controlOrigins) {
+		const endpoint = new URL(entry);
 		if (
-			frame.origin !== entry ||
-			frame.protocol !== "http:" ||
-			!(loopbackHosts.has(frame.hostname) || frame.hostname === "localhost")
+			endpoint.protocol !== "http:" ||
+			!loopbackHosts.has(endpoint.hostname) ||
+			endpoint.href !== `${endpoint.origin}/`
 		) {
-			throw new Error("Embedded runtime controls require exact loopback HTTP frame origins.");
+			throw new Error("Runtime controls need a loopback HTTP origin.");
 		}
+		allowed.add(endpoint.origin);
+		endpoint.hostname = "localhost";
+		allowed.add(endpoint.origin);
 	}
-	return value;
+	return allowed;
 }
 
 function probePort({ hostname, port }) {
 	return new Promise((resolve) => {
-		const socket = createConnection({ host: hostname.replace(/^\[|\]$/gu, ""), port: +port || 80 });
+		const socket = createConnection({
+			host: hostname.replace(/^\[|\]$/gu, ""),
+			port: Number(port || 80),
+		});
 		const finish = (bound) => {
 			socket.destroy();
 			resolve(bound);
@@ -77,6 +92,10 @@ function probePort({ hostname, port }) {
 }
 
 async function probeService(url) {
+	if (url.protocol === "tcp:") {
+		const listening = await probePort(url);
+		return { ready: listening, listening, detail: listening ? "TCP port open" : "No listener" };
+	}
 	try {
 		const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(1500) });
 		await response.body?.cancel();
@@ -121,13 +140,36 @@ async function stopService(service) {
 	}
 }
 
-async function startService(service, isClosing) {
-	if (await probePort(service.probe)) {
-		throw new Error("The service port is occupied by a process outside this runner.");
+function captureOutput(stream, destination, logs) {
+	stream.on("data", (chunk) => {
+		const previousBytes = logLimit - chunk.length;
+		logs.output =
+			previousBytes > 0
+				? Buffer.concat([logs.output.subarray(-previousBytes), chunk])
+				: Buffer.from(chunk.subarray(-logLimit));
+	});
+	stream.pipe(destination, { end: false });
+}
+
+async function startService(service, isClosing, restarting) {
+	// A terminating process can release its group before its listening socket disappears.
+	const deadline = Date.now() + (restarting ? 1000 : 0);
+	while (await probePort(service.probe)) {
+		if (Date.now() >= deadline || isClosing()) {
+			throw new Error("The service port is occupied by a process outside this runner.");
+		}
+		await delay(50);
 	}
 	if (isClosing()) throw new Error("The runner is shutting down.");
 	const [command, ...args] = service.start;
-	const child = spawn(command, args, { detached: true, stdio: ["ignore", "inherit", "inherit"] });
+	const child = spawn(command, args, {
+		cwd: service.projectDir,
+		detached: true,
+		stdio: ["ignore", "pipe", "pipe"],
+	});
+	const logs = { output: Buffer.alloc(0) };
+	captureOutput(child.stdout, process.stdout, logs);
+	captureOutput(child.stderr, process.stderr, logs);
 	const processGroup = { pid: child.pid, startedAt: Date.now() };
 	service.processGroup = processGroup;
 	service.error = undefined;
@@ -138,7 +180,10 @@ async function startService(service, isClosing) {
 		void stopService(service).catch((error) => console.error(`${service.name}: ${error.message}`));
 	});
 	await new Promise((resolve, reject) => {
-		child.once("spawn", resolve);
+		child.once("spawn", () => {
+			service.logs = logs;
+			resolve();
+		});
 		child.once("error", (error) => {
 			if (!processGroup.pid) service.processGroup = undefined;
 			reject(new Error(`Could not start the command (${error.code ?? "spawn failure"}).`));
@@ -146,7 +191,7 @@ async function startService(service, isClosing) {
 	});
 }
 
-async function observe(service) {
+async function observe(service, includeLogs) {
 	const { id, name, probe } = service;
 	const check = await probeService(probe);
 	const managed = signalGroup(service.processGroup, 0);
@@ -157,6 +202,7 @@ async function observe(service) {
 	else if (check.listening) state = managed ? "Unhealthy" : "Unhealthy · external";
 	else if (service.error) state = "Failed";
 	else if (managed) state = starting ? "Starting" : "Unhealthy";
+	const logs = includeLogs && (managed || !check.listening) ? service.logs?.output : undefined;
 	return {
 		id,
 		name,
@@ -165,6 +211,7 @@ async function observe(service) {
 		checkedAt: new Date().toISOString(),
 		canStart: !service.operation && !managed && !check.listening,
 		canRestart: !service.operation && managed,
+		logs: logs?.length ? stripVTControlCharacters(logs.toString("utf8")) : undefined,
 	};
 }
 
@@ -175,25 +222,17 @@ function selectServices(services, url) {
 	return [...new Set(ids)].map((id) => services.get(id) ?? { id, name: id });
 }
 
-function send(
-	response,
-	status,
-	body,
-	type = "application/json; charset=utf-8",
-	ancestors = "'none'",
-) {
+function send(response, status, body) {
 	response.writeHead(status, {
-		"Content-Type": type,
+		"Content-Type": "application/json; charset=utf-8",
 		"Cache-Control": "no-store",
 		"X-Content-Type-Options": "nosniff",
-		"Referrer-Policy": "no-referrer",
-		"Content-Security-Policy": `default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors ${ancestors}`,
 	});
-	response.end(type.startsWith("application/json") ? JSON.stringify(body) : body);
+	response.end(JSON.stringify(body));
 }
 
 async function actionRequest(request, response, services, isClosing) {
-	if (request.headers.origin !== origin) return send(response, 403, { error: "Origin rejected." });
+	if (!request.headers.origin) return send(response, 403, { error: "Origin required." });
 	if (
 		request.headers["content-type"] !== "application/json" ||
 		!/^\d{1,4}$/u.test(request.headers["content-length"] ?? "") ||
@@ -211,7 +250,7 @@ async function actionRequest(request, response, services, isClosing) {
 		return send(response, 400, { error: "Invalid action request." });
 	}
 	if (!service) return send(response, 404, { error: "Unknown service." });
-	if (action === "check") return send(response, 200, await observe(service));
+	if (action === "check") return send(response, 200, await observe(service, true));
 	if (action !== "start" && action !== "restart") {
 		return send(response, 400, { error: "Unknown action." });
 	}
@@ -226,68 +265,59 @@ async function actionRequest(request, response, services, isClosing) {
 	service.operation = action;
 	try {
 		if (action === "restart") await stopService(service);
-		await startService(service, isClosing);
+		await startService(service, isClosing, action === "restart");
 	} catch (error) {
 		return send(response, 409, { error: error.message });
 	} finally {
 		service.operation = undefined;
 	}
-	return send(response, 200, await observe(service));
+	return send(response, 200, await observe(service, true));
 }
 
-const config = JSON.parse(
-	await readFile(process.argv[2] ?? new URL("services.json", import.meta.url), "utf8"),
-);
+const config = JSON.parse(readFileSync(0, "utf8"));
 const services = loadServices(config);
-const frameOrigins = loadFrameOrigins(config.frameOrigins ?? []);
-const [html, css, javascript] = await Promise.all(
-	["index.html", "style.css", "browser.mjs"].map((path) =>
-		readFile(new URL(path, import.meta.url), "utf8"),
-	),
-);
+const allowedOrigins = permittedOrigins(config.controlOrigins);
 let closing = false;
+
 const server = createServer(
 	{ requestTimeout: 5000, headersTimeout: 5000 },
 	async (request, response) => {
 		try {
 			if (request.headers.host !== authority)
 				return send(response, 403, { error: "Host rejected." });
+			const requestOrigin = request.headers.origin;
+			response.setHeader("Vary", "Origin");
+			if (requestOrigin) {
+				if (!allowedOrigins.has(requestOrigin))
+					return send(response, 403, { error: "Origin rejected." });
+				response.setHeader("Access-Control-Allow-Origin", requestOrigin);
+			}
 			const url = new URL(request.url, origin);
-			if (request.method === "GET") {
-				switch (url.pathname) {
-					case "/":
-						return send(response, 200, html, "text/html; charset=utf-8");
-					case "/services":
-						return send(
-							response,
-							200,
-							html,
-							"text/html; charset=utf-8",
-							frameOrigins.join(" ") || "'none'",
-						);
-					case "/style.css":
-						return send(response, 200, css, "text/css; charset=utf-8");
-					case "/browser.mjs":
-						return send(response, 200, javascript, "text/javascript; charset=utf-8");
-					case "/api/services": {
-						const selected = selectServices(services, url);
-						if (!selected?.length)
-							return send(response, 400, { error: "Invalid service selection." });
-						const states = await Promise.all(
-							selected.map(async (service) =>
-								service.probe
-									? observe(service)
-									: {
-											id: service.id,
-											name: service.name,
-											state: "Unconfigured",
-											detail: "Add this service to the runner configuration.",
-										},
-							),
-						);
-						return send(response, 200, states);
-					}
-				}
+			if (request.method === "OPTIONS" && url.pathname === "/api/action") {
+				if (!requestOrigin || request.headers["access-control-request-method"] !== "POST")
+					return send(response, 403, { error: "Preflight rejected." });
+				response.writeHead(204, {
+					"Access-Control-Allow-Methods": "POST",
+					"Access-Control-Allow-Headers": "Content-Type",
+				});
+				return response.end();
+			}
+			if (request.method === "GET" && url.pathname === "/api/services") {
+				const selected = selectServices(services, url);
+				if (!selected?.length) return send(response, 400, { error: "Invalid service selection." });
+				const states = await Promise.all(
+					selected.map(async (service) =>
+						service.probe
+							? observe(service, Boolean(requestOrigin))
+							: {
+									id: service.id,
+									name: service.name,
+									state: "Unconfigured",
+									detail: "Declare this service in the local index.scry.",
+								},
+					),
+				);
+				return send(response, 200, states);
 			}
 			if (request.method === "POST" && url.pathname === "/api/action") {
 				return await actionRequest(request, response, services, () => closing);

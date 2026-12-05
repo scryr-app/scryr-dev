@@ -72,13 +72,18 @@ This mode does not start a local Rust server.
 
 ### Local runtime controls
 
-Run `mise run contribute:oss:runtime` and open
-`http://127.0.0.1:4300`. The runner stays available while the API and Map are
-down. Use **Start**, **Restart**, and **Check** for each service. The Scryr
-diagram's Runtime card embeds the same controls. An existing stack started
-from a terminal can be checked from the card and restarted from its terminal.
-The runner builds and starts the API on Start or Restart. Map keeps Vite hot
-reload. When you close the runner with Ctrl+C, its managed services stop.
+Run `mise run contribute:oss:runtime` from the checkout root to enable actions
+for services declared in the local `index.scry`. Open Map and select **Runtime**
+in the Scryr diagram to view startup commands and ports and to **Start**,
+**Restart**, or **Check** a service. The card shows the last check beneath each
+service name and recent output from managed services in **Logs**. Start Map
+from the terminal with `mise run contribute:oss:map` if it is down. A service started in another
+terminal can be checked on the card and restarted from its original terminal.
+
+Each `LocalService` declares the foreground command, loopback readiness URL,
+and optional internal service port in Python. The runner loads the local
+checkout's declarations at startup. Restart the runner to pick up changes to
+those declarations. When you stop the runner, its managed services stop.
 
 Once the API is ready, upload the checkout's `index.scry` from a temporary
 directory to see the Runtime card on the Scryr CLI block. This keeps nested
@@ -92,14 +97,12 @@ crystal/target/debug/scryr push --manifest-dir "$scryr_manifest_dir" \
 rm -r "$scryr_manifest_dir"
 ```
 
-To use a different service set, copy
-[`services.json`](map/scripts/local-runtime/services.json), set
-`SCRYR_LOCAL_RUNTIME_CONFIG` to the copy's path, and run the same mise task.
-Each entry defines a service ID, display name, foreground command as an
-argument array, and HTTP health URL on `127.0.0.1`. Commands run from the
-checkout root. `frameOrigins` lists the local Scryr Map origins allowed to
-embed the controls. Reference the configured IDs in `Manifest.local_services`
-in your `index.scry`.
+For an isolated OSS worktree, set `SCRYR_LOCAL_API_PORT`, `SCRYR_LOCAL_MAP_PORT`,
+and `SCRYR_LOCAL_STATE_DIR` before starting the runner and Map. Use the same port
+variables when uploading the diagram so its declared ports match the services.
+Set `SCRYR_LOCAL_RUNTIME_MANIFESTS` to a colon-separated list of additional
+trusted local `index.scry` paths to enable actions for diagrams from other
+checkouts. Those commands run from their own manifest directory.
 
 ### Generation and builds
 

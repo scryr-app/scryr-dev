@@ -1,4 +1,13 @@
-import { Activity, FlaskConical, Info, Settings2, Package, Rocket, Shield } from "lucide-react";
+import {
+	Activity,
+	FlaskConical,
+	Info,
+	Package,
+	Power,
+	Rocket,
+	Settings2,
+	Shield,
+} from "lucide-react";
 import type { GetBlocksQuery } from "@/graphql/generated";
 import { CardType } from "@/graphql/schema.generated";
 
@@ -9,7 +18,7 @@ export const cardTypes = {
 	[CardType.Secrets]: { label: "Setting", icon: Settings2 },
 	[CardType.Artifacts]: { label: "Artifacts", icon: Package },
 	[CardType.Deployments]: { label: "Deployments", icon: Rocket },
-	[CardType.Runtime]: { label: "Runtime", icon: Activity },
+	[CardType.Runtime]: { label: "Runtime", icon: Power },
 	[CardType.Metrics]: { label: "Metrics", icon: Activity },
 } satisfies Record<CardType, { label: string; icon: typeof Info }>;
 

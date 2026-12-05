@@ -107,8 +107,49 @@ description = "Contribute with Rust restart, Vite HMR, local SQLite and local au
 depends = ["contribute:oss:server", "contribute:oss:map"]
 
 [tasks."contribute:oss:runtime"]
-description = "Serve a loopback control panel for the local application services"
-run = 'exec node map/scripts/local-runtime/server.mjs "${SCRYR_LOCAL_RUNTIME_CONFIG:-map/scripts/local-runtime/services.json}"'
+description = "Serve local Runtime card actions declared in index.scry"
+run = '''
+#!/usr/bin/env bash
+set -eu
+config="$(uv run --project manifest --locked python - <<'PYTHON'
+import json
+import os
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from scryr import emit_manifest_values, load_manifest_module
+
+
+def local_services(path: Path) -> list[dict[str, object]]:
+    manifest = path.expanduser().resolve()
+    records = emit_manifest_values(load_manifest_module(manifest))
+    return [
+        {**service, "projectDir": str(manifest.parent)}
+        for record in records
+        for service in record["manifest"].get("localServices", [])
+    ]
+
+
+root_services = local_services(Path("index.scry"))
+control_origins = [
+    f"{endpoint.scheme}://{endpoint.netloc}"
+    for service in root_services
+    if (endpoint := urlsplit(str(service["health"]))).scheme == "http"
+]
+services = [
+    *root_services,
+    *(
+        service
+        for extra in os.environ.get("SCRYR_LOCAL_RUNTIME_MANIFESTS", "").split(os.pathsep)
+        if extra
+        for service in local_services(Path(extra))
+    ),
+]
+print(json.dumps({"services": services, "controlOrigins": control_origins}))
+PYTHON
+)"
+exec node map/scripts/local-runtime/server.mjs <<< "$config"
+'''
 
 [tasks."contribute:cloud"]
 description = "Contribute with Rust restart, Vite HMR, Turso and Clerk"
@@ -1065,18 +1106,34 @@ def require(*keys):
         )
 
 
+def local_port(key, default):
+    value = os.environ.get(key, default)
+    if not value.isascii() or not value.isdecimal() or not 1 <= int(value) <= 65535:
+        raise SystemExit(f"{key} must be a port between 1 and 65535")
+    return str(int(value))
+
+
 def environment(mode):
     env = os.environ.copy()
+    api_port = "8000"
+    map_port = "3000"
+    state_dir = ROOT / ".cache" / mode
+    if mode == "oss":
+        api_port = local_port("SCRYR_LOCAL_API_PORT", api_port)
+        map_port = local_port("SCRYR_LOCAL_MAP_PORT", map_port)
+        if env.get("SCRYR_LOCAL_STATE_DIR"):
+            state_dir = ROOT / env["SCRYR_LOCAL_STATE_DIR"]
+    endpoint = f"http://127.0.0.1:{api_port}/graphql"
     env.update(
         HOST="127.0.0.1",
-        PORT="8000",
-        SCRYR_DIR=str(ROOT / ".cache" / mode),
-        SCRYR_SQLITE_PATH=str(ROOT / ".cache" / mode / "scryr.db"),
-        SCRYR_GRAPHQL_URL="http://127.0.0.1:8000/graphql",
-        VITE_GRAPHQL_ENDPOINT="http://127.0.0.1:8000/graphql",
+        PORT=api_port,
+        SCRYR_DIR=str(state_dir),
+        SCRYR_SQLITE_PATH=str(state_dir / "scryr.db"),
+        SCRYR_GRAPHQL_URL=endpoint,
+        VITE_GRAPHQL_ENDPOINT=endpoint,
         VITE_DEBUG="true",
         RUST_BACKTRACE="1",
-        CORS_ALLOWED_ORIGINS="http://127.0.0.1:3000,http://localhost:3000",
+        CORS_ALLOWED_ORIGINS=f"http://127.0.0.1:{map_port},http://localhost:{map_port}",
     )
     if mode == "oss":
         for key in CLOUD_KEYS:
@@ -1166,6 +1223,8 @@ def main():
             "127.0.0.1",
             "--strictPort",
         ]
+        if mode == "oss" and "SCRYR_LOCAL_MAP_PORT" in env:
+            cmd.extend(("--port", local_port("SCRYR_LOCAL_MAP_PORT", "3000")))
     elif action == "watch":
         # Watch sources explicitly: regenerating embedded assets must not
         # trigger another restart while a build is still preparing those assets.
@@ -2071,6 +2130,18 @@ class AutomationTests(unittest.TestCase):
         self.assertTrue(all(key not in env for key in dev.CLOUD_KEYS))
         self.assertEqual(env["AUTH_MODE"], "local")
         self.assertEqual(env["VITE_GRAPHQL_ENDPOINT"], "http://127.0.0.1:8000/graphql")
+
+    def test_oss_accepts_isolated_runtime_ports_and_state(self):
+        with patch.dict(os.environ, {
+            "SCRYR_LOCAL_API_PORT": "18000",
+            "SCRYR_LOCAL_MAP_PORT": "13000",
+            "SCRYR_LOCAL_STATE_DIR": ".cache/local-runtime",
+        }):
+            env = dev.environment("oss")
+        self.assertEqual(env["PORT"], "18000")
+        self.assertEqual(env["VITE_GRAPHQL_ENDPOINT"], "http://127.0.0.1:18000/graphql")
+        self.assertEqual(env["CORS_ALLOWED_ORIGINS"], "http://127.0.0.1:13000,http://localhost:13000")
+        self.assertEqual(Path(env["SCRYR_SQLITE_PATH"]), dev.ROOT / ".cache/local-runtime/scryr.db")
 
     def test_debug_writes_private_runtime_environment(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -171,7 +171,7 @@ export function Block({
 					/>
 				);
 			case "RuntimeCard":
-				return <RuntimeCard serviceIds={card.serviceIds} />;
+				return <RuntimeCard serviceIds={card.serviceIds} services={card.services} />;
 		}
 	};
 	const allCards = blockData

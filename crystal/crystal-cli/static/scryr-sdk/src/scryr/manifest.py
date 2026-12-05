@@ -7,12 +7,14 @@ from collections.abc import Mapping, Sequence
 from enum import Enum, StrEnum
 from json import dumps
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal, Never, override
+from urllib.parse import urlsplit
 
 from pydantic import (
     AliasChoices,
     BaseModel,
     ConfigDict,
     Field,
+    StringConstraints,
     field_serializer,
     field_validator,
     model_validator,
@@ -109,6 +111,65 @@ class CardType(StrEnum):
 LocalServiceId = Annotated[
     str, Field(min_length=1, max_length=128, pattern=r"^[a-z0-9][a-z0-9._-]*$")
 ]
+
+
+class LocalService(_Section):
+    """Declare a foreground command and its local health endpoint."""
+
+    model_config = ConfigDict(hide_input_in_errors=True)
+
+    id: LocalServiceId = Field(description="Stable ID used by the Runtime card actions")
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] = Field(
+        description="Display name of the service"
+    )
+    start: list[str] = Field(min_length=1, description="Executable and its arguments")
+    health: Url | str = Field(description="Loopback HTTP or TCP endpoint used to check readiness")
+    service_port: int | None = Field(
+        default=None,
+        strict=True,
+        ge=1,
+        le=65535,
+        serialization_alias="servicePort",
+        validation_alias=AliasChoices("service_port", "servicePort"),
+        exclude_if=lambda value: value is None,
+        description="Port inside the service when it differs from the health URL port",
+    )
+
+    @field_validator("start")
+    @classmethod
+    def _validate_start(cls, start: list[str]) -> list[str]:
+        if not start[0].strip() or any("\0" in arg for arg in start):
+            msg = "Start needs an executable and arguments without NUL characters"
+            raise ValueError(msg)
+        return start
+
+    @field_validator("health")
+    @classmethod
+    def _validate_health(cls, health: Url | str) -> Url:
+        message = "Health must be a loopback HTTP URL or a TCP endpoint with an explicit port"
+        try:
+            endpoint = urlsplit(health)
+            port = endpoint.port
+        except ValueError as error:
+            raise ValueError(message) from error
+        if (
+            endpoint.scheme not in {"http", "tcp"}
+            or endpoint.hostname not in {"127.0.0.1", "::1"}
+            or endpoint.username is not None
+            or endpoint.password is not None
+            or port == 0
+            or (
+                endpoint.scheme == "tcp"
+                and (
+                    port is None
+                    or endpoint.path not in {"", "/"}
+                    or endpoint.query
+                    or endpoint.fragment
+                )
+            )
+        ):
+            raise ValueError(message)
+        return Url(health)
 
 
 EnvironmentVariableName = Annotated[
@@ -644,13 +705,13 @@ class Manifest(BaseModel):
         exclude_if=lambda value: value is None,
         description="Select visible cards. Omit to infer the cards from existing configuration.",
     )
-    local_services: list[LocalServiceId] = Field(
+    local_services: list[LocalService] = Field(
         default_factory=list,
         max_length=32,
         serialization_alias="localServices",
         validation_alias=AliasChoices("local_services", "localServices"),
         exclude_if=lambda value: not value,
-        description="Service IDs registered with the local runtime runner",
+        description="Local commands, ports, and health endpoints for the Runtime card",
     )
     info: Info = Field(default_factory=Info)
     analytics: PostHogSource | None = Field(default=None)
@@ -681,7 +742,7 @@ class Manifest(BaseModel):
         connections: list[Manifest] | None = None,
         forges: list[Label | str] | None = None,
         card_types: list[CardType] | None = None,
-        local_services: list[LocalServiceId] | None = None,
+        local_services: list[LocalService] | None = None,
         info: Info | None = None,
         analytics: PostHogSource | None = None,
         delivery: GitHubDelivery | None = None,
@@ -760,7 +821,7 @@ class Manifest(BaseModel):
         if self.card_types is not None and len(set(self.card_types)) != len(self.card_types):
             msg = "Card types must be unique within a manifest"
             raise ValueError(msg)
-        if len(set(self.local_services)) != len(self.local_services):
+        if len({service.id for service in self.local_services}) != len(self.local_services):
             msg = "Local service IDs must be unique within a manifest"
             raise ValueError(msg)
         if self.card_types and CardType.RUNTIME in self.card_types and not self.local_services:

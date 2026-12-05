@@ -121,8 +121,15 @@
 }
 .matrix td[data-severity="CRITICAL"] button,
 .matrix td[data-severity="HIGH"] button {
-	background: color-mix(in srgb, #e66e39 27%, transparent);
 	font-weight: 700;
+}
+.matrix td[data-severity="CRITICAL"] button {
+	background: var(--card-status-critical);
+	color: var(--card-status-critical-text);
+}
+.matrix td[data-severity="HIGH"] button {
+	background: var(--card-status-error);
+	color: var(--card-status-error-text);
 }
 
 .summaryPanel {

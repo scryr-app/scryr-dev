@@ -71,6 +71,7 @@ ForgeTaskConfirm = _manifest.ForgeTaskConfirm
 ForgeTool = _manifest.ForgeTool
 Info = _manifest.Info
 Link = _manifest.Link
+LocalService = _manifest.LocalService
 Manifest = _manifest.Manifest
 ManifestQuery = _manifest.ManifestQuery
 MetricsCollector = _manifest.MetricsCollector
@@ -119,6 +120,7 @@ __all__ = [
     "K6Performance",
     "Label",
     "Link",
+    "LocalService",
     "LogAggregationType",
     "Manifest",
     "ManifestQuery",
