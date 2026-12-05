@@ -17,6 +17,13 @@ const outcomes = [
 	{ key: "skipped", label: "Skipped", status: "skipped" },
 ] as const;
 
+const testStatusOrder = new Map([
+	["failed", 0],
+	["error", 1],
+	["passed", 2],
+	["skipped", 3],
+]);
+
 type Counts = Pick<Observation, (typeof outcomes)[number]["key"]>;
 const TESTS_PER_BLOCK = [10, 100, 1_000, 10_000] as const;
 const DEFAULT_AXIS_BLOCKS = 10;
@@ -277,8 +284,14 @@ export function TestResults({
 	const { name, connection } = verification;
 	const result = currentResult(verification, diagramCommitSha);
 	const failed = !!result && (result.failing > 0 || result.errors > 0);
-	const failures =
-		result?.cases.filter((test) => test.status === "failed" || test.status === "error") ?? [];
+	const orderedCases = [...(result?.cases ?? [])].sort(
+		(a, b) =>
+			(testStatusOrder.get(a.status) ?? testStatusOrder.size) -
+			(testStatusOrder.get(b.status) ?? testStatusOrder.size),
+	);
+	const failures = orderedCases.filter(
+		(test) => test.status === "failed" || test.status === "error",
+	);
 	const total = result ? totalTests(result) : 0;
 	const testsPerBlock =
 		scale?.testsPerBlock ??
@@ -327,7 +340,7 @@ export function TestResults({
 							</ul>
 						</div>
 					)}
-					<SuiteResults cases={result.cases} />
+					<SuiteResults cases={orderedCases} />
 					<div className={styles.actions}>
 						{result.reportUrl && <EvidenceLink url={result.reportUrl}>Open run</EvidenceLink>}
 						{failed && connection && onShowConnection && (

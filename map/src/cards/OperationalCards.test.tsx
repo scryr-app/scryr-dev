@@ -28,7 +28,7 @@ it("shows a missing health state and hides stale evidence by collector", () => {
 			<HealthCard health={[emptyHealth]} />
 		</CardContentFocusedContext.Provider>,
 	);
-	expect(screen.getByRole("status").textContent).toContain("No health evidence");
+	expect(screen.getByRole("status").textContent).toContain("No test evidence");
 
 	const commit = "a".repeat(40);
 	const card = (

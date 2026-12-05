@@ -181,6 +181,42 @@ it("counts file segments in tens and moves the count with the pointer", () => {
 	expect(screen.queryByRole("tooltip")).toBeNull();
 });
 
+it("orders test details by failure, error, pass, and skip", () => {
+	const statuses = ["passed", "skipped", "error", "failed", "failed"];
+	const cases = statuses.map((status, index) => ({
+		...observation.cases[0],
+		name: `${status} case ${index}`,
+		status,
+	}));
+	render(
+		<TestResults
+			verification={{
+				...verification,
+				result: { ...observation, cases, failing: 2, errors: 1, skipped: 1 },
+			}}
+			diagramCommitSha={commitSha}
+		/>,
+	);
+	const names = (list: Element | null | undefined) =>
+		Array.from(
+			list?.querySelectorAll("summary") ?? [],
+			(summary) => summary.querySelector(":scope > span:last-of-type")?.textContent,
+		);
+	expect(names(screen.getByText("Needs attention").nextElementSibling)).toEqual([
+		"failed case 3",
+		"failed case 4",
+		"error case 2",
+	]);
+	const suite = screen.getAllByText("Catalog").at(-1)?.closest("details");
+	expect(names(suite?.querySelector("ul"))).toEqual([
+		"failed case 3",
+		"failed case 4",
+		"error case 2",
+		"passed case 0",
+		"skipped case 1",
+	]);
+});
+
 it("copies an individual subtest name", async () => {
 	const writeText = vi.fn().mockResolvedValue(undefined);
 	Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });

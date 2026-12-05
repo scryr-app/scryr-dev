@@ -42,7 +42,7 @@ it("offers all six card types and keeps Enlarge Card at the end of the toolbar",
 			<MapTray isPyodideOpen={false} onTogglePyodide={vi.fn()} />
 		</MapTrayProvider>,
 	);
-	const types = ["Info", "Health", "Vulnerabilities", "Secrets", "Artifacts", "Deployments"];
+	const types = ["Info", "Tests", "Vulnerabilities", "Secrets", "Artifacts", "Deployments"];
 	const labels = screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
 	expect(labels.slice(labels.indexOf("Info"), labels.indexOf("Info") + types.length)).toEqual(
 		types,

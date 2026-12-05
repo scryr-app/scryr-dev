@@ -23,7 +23,7 @@
 }
 
 .trigger[aria-expanded="true"] {
-	background: rgb(255 255 255 / 0.09);
+	background: rgb(255 255 255 / 20%);
 }
 
 .triggerLabels {
@@ -177,7 +177,10 @@
 }
 
 @media (hover: hover) {
-	.trigger:hover,
+	.trigger:hover:not([aria-expanded="true"]) {
+		background: rgb(255 255 255 / 15%);
+	}
+
 	.option:hover:not([aria-current="true"]) {
 		background: rgb(255 255 255 / 0.09);
 	}

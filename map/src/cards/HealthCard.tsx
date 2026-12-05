@@ -1,6 +1,5 @@
-import { ClipboardCheck } from "lucide-react";
 import { useContext } from "react";
-import { HealthCategory, HealthCheckStatus } from "@/graphql/schema.generated";
+import { CardType, HealthCategory, HealthCheckStatus } from "@/graphql/schema.generated";
 import styles from "./CardContent.module.css";
 import {
 	CardCloseButton,
@@ -8,7 +7,7 @@ import {
 	CardContentInteractiveContext,
 	CardTitle,
 } from "./CardTitle";
-import { matchesDiagramCommit, type HealthCardData } from "./cardTypes";
+import { cardTypes, matchesDiagramCommit, type HealthCardData } from "./cardTypes";
 import { PerformanceResults } from "./PerformanceResults";
 import {
 	getTestOutcomeScale,
@@ -16,6 +15,8 @@ import {
 	TestOutcomeChart,
 	TestResults,
 } from "./TestResults";
+
+const { label, icon: TestsIcon } = cardTypes[CardType.Health];
 
 const categoryLabels = {
 	[HealthCategory.Lint]: "Lint",
@@ -60,11 +61,11 @@ export function HealthCard({
 	const hasDetails = checks.length > 0 || missing.size > 0 || performance.length > 0;
 
 	return (
-		<article className={styles.card} aria-label="Health">
+		<article className={styles.card} aria-label={label}>
 			<header className={styles.header}>
 				<CardTitle>
-					<ClipboardCheck aria-hidden="true" />
-					Health
+					<TestsIcon aria-hidden="true" />
+					{label}
 				</CardTitle>
 				<CardCloseButton />
 			</header>
@@ -76,14 +77,14 @@ export function HealthCard({
 				/>
 			) : verifications.length === 0 ? (
 				<p className={styles.empty} hidden={focused}>
-					{hasDetails ? "Enlarge to view health evidence." : "No JUnit reports to chart."}
+					{hasDetails ? "Enlarge to view test evidence." : "No JUnit reports to chart."}
 				</p>
 			) : null}
 			<div hidden={!focused && verifications.length !== 1} inert={!interactive}>
 				<div className={styles.sections}>
 					{verifications.length === 0 && !hasDetails && (
 						<p className={styles.empty} role="status">
-							No health evidence collected yet.
+							No test evidence collected yet.
 						</p>
 					)}
 					{currentChecks.map((report) => (

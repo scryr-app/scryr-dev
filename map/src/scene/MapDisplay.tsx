@@ -168,19 +168,6 @@ function MapBlocks({
 			),
 		[blocks, nodeById, diagramCommitSha],
 	);
-	const diagramTagsByBlockName = useMemo(() => {
-		const tagsByBlockName = new Map<string, string[]>();
-
-		for (const group of layout.groups) {
-			for (const nodeId of group.nodeIds) {
-				const tags = tagsByBlockName.get(nodeId) ?? [];
-				tags.push(group.tag);
-				tagsByBlockName.set(nodeId, tags);
-			}
-		}
-
-		return tagsByBlockName;
-	}, [layout.groups]);
 
 	const { registerCards } = useCardFocus();
 	const focusCards = useMemo(
@@ -214,7 +201,6 @@ function MapBlocks({
 					layoutNode.y + layoutNode.height / 2,
 				);
 				const blockHeight = getBlockHeight(blockName, layout);
-				const blockDiagrams = diagramTagsByBlockName.get(blockName) ?? [];
 				const verificationConnections = new Set(
 					layout.edges
 						.filter((edge) => edge.source === blockName && edge.sections?.length)
@@ -238,7 +224,6 @@ function MapBlocks({
 						metricTools={block.metricTools}
 						docs={block.docs}
 						website={block.website}
-						diagrams={blockDiagrams}
 						blockData={block}
 						diagramCommitSha={diagramCommitSha}
 						testOutcomeScale={testOutcomeScale}

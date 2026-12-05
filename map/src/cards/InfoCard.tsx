@@ -1,5 +1,5 @@
 import { CardCloseButton, CardContentInteractiveContext, CardTitle } from "./CardTitle";
-import { Activity, Code, Info, Layers, Users } from "lucide-react";
+import { Activity, Info, Users } from "lucide-react";
 import { type ReactNode, useContext } from "react";
 import type { BlockLink } from "@/block/Block";
 import { getClassificationMetadata } from "./ClassificationIcons";
@@ -31,31 +31,35 @@ function safeUrl(value: string | null | undefined): string | undefined {
 	}
 }
 
-function enumLabel(value: string) {
-	const key = normalize(value);
-	return (
-		LogosDictionary[key]?.label ??
-		LogosDictionary[`iac_${key}`]?.label ??
-		key
-			.replace(/^(auth|iac)_/, "")
-			.split("_")
-			.filter(Boolean)
-			.map((part) => part[0].toUpperCase() + part.slice(1))
-			.join(" ")
-	);
+type TechnologyLogo = {
+	value: string;
+	label: string;
+	source: string;
+	url?: string;
+};
+
+function technologyLogos(values: string[]): TechnologyLogo[] {
+	const unique = new Set(values.map((value) => value.trim()).filter(Boolean));
+	return Array.from(unique).flatMap((value) => {
+		const key = normalize(value);
+		const metadata = LogosDictionary[key] ?? LogosDictionary[`iac_${key}`];
+		const source = metadata?.iconFile ? assets[`../icons/${metadata.iconFile}`] : undefined;
+		if (!source) return [];
+
+		const label =
+			metadata.label ??
+			key
+				.replace(/^(auth|iac)_/, "")
+				.split("_")
+				.filter(Boolean)
+				.map((part) => part[0].toUpperCase() + part.slice(1))
+				.join(" ");
+		return [{ value, label, source, url: safeUrl(metadata.docUrl) }];
+	});
 }
 
-function Technology({ value }: { value: string }) {
-	const key = normalize(value);
-	const metadata = LogosDictionary[key] ?? LogosDictionary[`iac_${key}`];
-	const source = metadata?.iconFile ? assets[`../icons/${metadata.iconFile}`] : undefined;
-	const label = enumLabel(value);
-	const url = safeUrl(metadata?.docUrl);
-	const content = source ? (
-		<img src={source} alt="" className={styles.technologyIcon} />
-	) : (
-		<Code className={styles.technologyIcon} aria-hidden="true" />
-	);
+function Technology({ label, source, url }: TechnologyLogo) {
+	const logo = <img src={source} alt="" className={styles.technologyIcon} />;
 	return url ? (
 		<a
 			className={styles.chip}
@@ -65,29 +69,36 @@ function Technology({ value }: { value: string }) {
 			target="_blank"
 			rel="noopener noreferrer"
 		>
-			{content}
+			{logo}
 		</a>
 	) : (
 		<span className={styles.chip} title={label} role="img" aria-label={label}>
-			{content}
+			{logo}
 		</span>
 	);
 }
 
-function TechnologyList({ values }: { values: string[] }) {
-	const unique = [...new Set(values.map((value) => value.trim()).filter(Boolean))];
+function TechnologyList({ logos }: { logos: TechnologyLogo[] }) {
 	return (
 		<ul className={styles.chips}>
-			{unique.map((value) => (
-				<li key={value}>
-					<Technology value={value} />
+			{logos.map((logo) => (
+				<li key={logo.value}>
+					<Technology {...logo} />
 				</li>
 			))}
 		</ul>
 	);
 }
 
-function Panel({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
+function Panel({
+	title,
+	icon,
+	children,
+}: {
+	title: string;
+	icon?: ReactNode;
+	children: ReactNode;
+}) {
 	return (
 		<section className={styles.panel} aria-label={title}>
 			<h3>
@@ -120,7 +131,6 @@ export interface InfoCardProps {
 	docs?: BlockLink[];
 	/** Named links to websites */
 	website?: BlockLink[];
-	diagrams?: string[];
 }
 
 /** Ordinary React content; CardSurface owns its size, theme and 3D placement. */
@@ -135,13 +145,11 @@ export function InfoCard({
 	metricTools = [],
 	docs = [],
 	website = [],
-	diagrams = [],
 }: InfoCardProps) {
 	const info = classification ? getClassificationMetadata(classification) : undefined;
 	const ClassificationIcon = info?.icon;
-	const stack = [...languages, ...frameworks, ...deployments];
-	const operations = metricTools;
-	const diagramNames = [...new Set(diagrams.map((name) => name.trim()).filter(Boolean))];
+	const stack = technologyLogos([...languages, ...frameworks, ...deployments]);
+	const operations = technologyLogos(metricTools);
 	const externalLinks = [
 		...docs.map((link) => ({
 			label: link.siteName?.trim() || "Docs",
@@ -168,38 +176,43 @@ export function InfoCard({
 			<div
 				inert={!useContext(CardContentInteractiveContext)}
 				className={styles.sections}
-				data-columns={
-					hasDetails && (stack.length > 0 || operations.length > 0 || diagramNames.length > 0)
-						? "two"
-						: "one"
-				}
+				data-columns={hasDetails && (stack.length > 0 || operations.length > 0) ? "two" : "one"}
 			>
 				{hasDetails && (
-					<section className={styles.panel} aria-label="Service details">
+					<section
+						className={`${styles.panel} ${styles.serviceDetails}`}
+						aria-label="Service details"
+					>
 						{description?.trim() && (
 							<MarkdownDescription key={description} source={description.trim()} />
 						)}
-						{(info || version) && (
-							<div className={styles.metadata}>
+						{(info || version || owners) && (
+							<dl className={styles.metadata}>
 								{version && (
-									<span className={styles.chip}>
-										<span className={styles.caption}>Version</span>v{version}
-									</span>
+									<div className={styles.chip}>
+										<dt className={styles.caption}>Version</dt>
+										<dd className={styles.metadataValue}>v{version}</dd>
+									</div>
 								)}
 								{info && ClassificationIcon && (
-									<span className={styles.chip}>
-										<span className={styles.caption}>Type</span>
-										<ClassificationIcon width={info.iconWidth ?? 24} />
-										<span>{info.label}</span>
-									</span>
+									<div className={styles.chip}>
+										<dt className={styles.caption}>Type</dt>
+										<dd className={styles.metadataValue}>
+											<ClassificationIcon style={{ width: "1em", height: "1em" }} />
+											<span>{info.label}</span>
+										</dd>
+									</div>
 								)}
-							</div>
-						)}
-						{owners && (
-							<p className={styles.owner}>
-								<Users aria-hidden="true" />
-								<span>{owners}</span>
-							</p>
+								{owners && (
+									<div className={styles.chip}>
+										<dt className={styles.caption}>Owner</dt>
+										<dd className={styles.metadataValue}>
+											<Users size="1em" aria-hidden="true" />
+											<span>{owners}</span>
+										</dd>
+									</div>
+								)}
+							</dl>
 						)}
 						{externalLinks.length > 0 && (
 							<nav className={styles.links} aria-label="Service resources">
@@ -212,34 +225,24 @@ export function InfoCard({
 						)}
 					</section>
 				)}
-				{(stack.length > 0 || operations.length > 0 || diagramNames.length > 0) && (
+				{(stack.length > 0 || operations.length > 0) && (
 					<div className={styles.technicalPanels}>
 						{stack.length > 0 && (
-							<Panel title="Stack" icon={<Code aria-hidden="true" />}>
-								<TechnologyList values={stack} />
+							<Panel title="Stack">
+								<TechnologyList logos={stack} />
 							</Panel>
 						)}
 						{operations.length > 0 && (
 							<Panel title="Metric tools" icon={<Activity aria-hidden="true" />}>
-								<TechnologyList values={operations} />
-							</Panel>
-						)}
-						{diagramNames.length > 0 && (
-							<Panel title="Related diagrams" icon={<Layers aria-hidden="true" />}>
-								<ul className={styles.diagrams}>
-									{diagramNames.map((name) => (
-										<li key={name}>{name}</li>
-									))}
-								</ul>
+								<TechnologyList logos={operations} />
 							</Panel>
 						)}
 					</div>
 				)}
 			</div>
-			{!hasDetails &&
-				stack.length === 0 &&
-				operations.length === 0 &&
-				diagramNames.length === 0 && <p className={styles.empty}>No service details provided.</p>}
+			{!hasDetails && stack.length === 0 && operations.length === 0 && (
+				<p className={styles.empty}>No service details provided.</p>
+			)}
 		</article>
 	);
 }
