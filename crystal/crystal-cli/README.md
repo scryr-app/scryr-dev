@@ -523,6 +523,21 @@ statuses, and observation time. Availability in the runner is reported as of
 that observation. Use `--dry-run` to inspect the presence-only payload. The
 Setting card lists secret names.
 
+### Live metrics
+
+Declare a named [metrics collector](../../manifest/scryr/README.md#metrics-card)
+in `index.scry` and run `scryr collect <collector-name>` from a runner with
+access to the configured Prometheus-compatible query server. Point the source
+at the server's base URL. Scryr appends `/api/v1/query_range`. If the backend
+requires a bearer token, set the environment variable named by `token_env`
+on the runner.
+
+Send OpenTelemetry data to the backend separately. Scryr reads the configured
+range queries and uploads the bounded results. A failed query is recorded as
+failed even when other queries in the same collection succeed. To refresh live
+observations automatically, set the collector's `every_seconds` and run
+`scryr collect <collector-name> --watch`.
+
 ### Performance evidence (k6)
 
 Add a stable manifest ID and declare one named k6 collector on the block

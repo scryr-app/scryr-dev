@@ -12,8 +12,8 @@ mod verification;
 pub use block::{Block, Link};
 pub(crate) use cards::validate_card_declarations;
 pub use cards::{
-    Card, CardType, HealthChecksObservation, SecretRequirement, SecretRequirementStatus,
-    SettingEvidence, SettingSource, SettingVariable, secret_requirements,
+    Card, CardType, HealthChecksObservation, MetricsObservation, MetricsResult, SecretRequirement,
+    SecretRequirementStatus, SettingEvidence, SettingSource, SettingVariable, secret_requirements,
 };
 pub use health::HealthStatus;
 pub use map::ScryrMap;

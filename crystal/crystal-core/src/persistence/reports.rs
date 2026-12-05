@@ -332,6 +332,41 @@ async fn latest_card_report(
     .next())
 }
 
+/// Read the latest live metrics window for this collector and configuration.
+/// # Errors
+/// Rejects a missing organization, invalid manifest ID, or storage failure.
+pub async fn read_metrics_report(
+    pool: &DatabasePool,
+    org: &str,
+    id: &str,
+    collector_name: &str,
+    configuration_id: &str,
+) -> Result<Option<Report>, String> {
+    crate::reports::validate_manifest_id(id)?;
+    if org.is_empty() {
+        return Err("active organization required".into());
+    }
+    Ok(query(
+        pool,
+        "SELECT content FROM manifest_reports
+         WHERE clerk_org_id=? AND manifest_id=? AND kind='metrics' AND scope=?
+           AND json_extract(content, '$.data.configurationId')=?
+         ORDER BY observed_at DESC,
+           (SELECT count(*) FROM json_each(content, '$.data.series')
+            WHERE json_extract(value, '$.status')='failed') ASC,
+           recorded_at DESC, fingerprint DESC LIMIT 1",
+        vec![
+            org.into(),
+            id.into(),
+            collector_name.into(),
+            configuration_id.into(),
+        ],
+    )
+    .await?
+    .into_iter()
+    .next())
+}
+
 /// Read the latest k6 evidence for this collector, scenario, environment, and commit.
 /// # Errors
 /// Rejects missing organization, malformed identity, and storage failures.

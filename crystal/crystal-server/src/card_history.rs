@@ -1,8 +1,8 @@
 //! Attach organization-scoped evidence while retaining the authored declarations.
 
 use crystal_core::graphql_types::{
-    HealthChecksObservation, SecretRequirementStatus, SettingEvidence, SettingSource,
-    SettingVariable, secret_requirements,
+    HealthChecksObservation, MetricsObservation, MetricsResult, SecretRequirementStatus,
+    SettingEvidence, SettingSource, SettingVariable, secret_requirements,
 };
 use crystal_core::persistence::{self, DatabasePool};
 use crystal_core::reports::{ReportData, SecretStatus};
@@ -23,8 +23,10 @@ pub(crate) async fn attach_card_history(
     block.remove("missingHealthCollectors");
     block.remove("secretStatuses");
     block.remove("settingEvidence");
+    block.remove("metricsResults");
 
     let (health, missing) = attach_health_checks(pool, org, block, revision).await?;
+    let metrics = metrics_history(pool, org, block).await?;
     let secrets = attach_secret_statuses(pool, org, block).await?;
     if !health.is_empty() {
         block.insert(
@@ -34,6 +36,12 @@ pub(crate) async fn attach_card_history(
     }
     if !missing.is_empty() {
         block.insert("missingHealthCollectors".into(), Value::from(missing));
+    }
+    if !metrics.is_empty() {
+        block.insert(
+            "metricsResults".into(),
+            serde_json::to_value(metrics).map_err(|error| error.to_string())?,
+        );
     }
     let settings = attach_setting_evidence(pool, org, block, &secrets).await?;
     block.insert(
@@ -47,6 +55,76 @@ pub(crate) async fn attach_card_history(
         );
     }
     Ok(())
+}
+
+async fn metrics_history(
+    pool: &DatabasePool,
+    org: &str,
+    block: &Map<String, Value>,
+) -> Result<Vec<MetricsResult>, String> {
+    let collectors = block
+        .get("collectors")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|entry| entry["provider"] == "metrics");
+    let mut reports = Vec::new();
+    for collector in collectors {
+        let name = collector["name"]
+            .as_str()
+            .ok_or("metrics requires a collector name")?;
+        let id = block
+            .get("manifestId")
+            .and_then(Value::as_str)
+            .ok_or("metrics requires a stable manifestId")?;
+        let config = &collector["metrics"];
+        let environment = config["environment"]
+            .as_str()
+            .ok_or("metrics requires an environment")?;
+        let seconds = |field: &str| {
+            config[field]
+                .as_u64()
+                .and_then(|value| u32::try_from(value).ok())
+                .filter(|value| *value != 0)
+                .ok_or_else(|| format!("metrics requires positive {field}"))
+        };
+        let window_seconds = seconds("windowSeconds")?;
+        let step_seconds = seconds("stepSeconds")?;
+        let digest = crystal_core::metrics::configuration_id(config);
+        let observation = persistence::read_metrics_report(pool, org, id, name, &digest)
+            .await?
+            .and_then(|report| {
+                let ReportData::Metrics {
+                    environment: target,
+                    window_start,
+                    window_end,
+                    step_seconds: observed_step,
+                    series,
+                    ..
+                } = report.data
+                else {
+                    return None;
+                };
+                if target != environment || observed_step != step_seconds {
+                    return None;
+                }
+                Some(MetricsObservation {
+                    observed_at: report.observed_at.to_rfc3339(),
+                    run_id: report.run_id,
+                    window_start,
+                    window_end,
+                    series,
+                })
+            });
+        reports.push(MetricsResult {
+            name: name.into(),
+            environment: environment.into(),
+            window_seconds,
+            step_seconds,
+            observation,
+        });
+    }
+    Ok(reports)
 }
 
 fn collector_names<'a>(
@@ -258,6 +336,68 @@ mod tests {
                 raw_json: self.0.clone(),
             }
         }
+    }
+
+    #[tokio::test]
+    async fn metrics_history_matches_organization_and_configuration()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let sqlite = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await?;
+        let pool = DatabasePool::Sqlite(sqlite);
+        let principal = ManifestRequestContext {
+            clerk_user_id: "user".into(),
+            clerk_org_id: "org".into(),
+            clerk_org_slug: None,
+            clerk_org_role: Some("org:admin".into()),
+            clerk_org_permissions: vec![],
+        };
+        let mut block = json!({
+            "manifestId": "api",
+            "collectors": [{
+                "name": "live", "provider": "metrics", "metrics": {
+                    "environment": "staging", "windowSeconds": 60, "stepSeconds": 30,
+                    "queries": [{"name": "rate", "unit": "1", "expression": "rate(requests_total[1m])"}]
+                }
+            }],
+            "metricsResults": [{"name": "untrusted"}]
+        });
+        let digest = crystal_core::metrics::configuration_id(&block["collectors"][0]["metrics"]);
+        let report: Report = serde_json::from_value(json!({
+            "schemaVersion": 1, "source": "prometheus", "scope": "live",
+            "runId": "window-60", "attempt": 1, "observedAt": "1970-01-01T00:01:00Z",
+            "data": {
+                "kind": "metrics", "environment": "staging", "configurationId": digest,
+                "windowStart": 0, "windowEnd": 60, "stepSeconds": 30,
+                "series": [{
+                    "name": "rate", "unit": "1", "status": "available",
+                    "points": [{"timestamp": 60, "value": 0}]
+                }]
+            }
+        }))?;
+        assert!(persistence::record_report(&pool, &principal, "api", report.clone()).await?);
+        assert!(!persistence::record_report(&pool, &principal, "api", report).await?);
+        attach_card_history(&pool, "other-org", &mut block, None).await?;
+        assert!(block["metricsResults"][0]["observation"].is_null());
+        attach_card_history(&pool, "org", &mut block, None).await?;
+
+        let schema =
+            Schema::build(CardQuery(block.clone()), EmptyMutation, EmptySubscription).finish();
+        let result = schema
+            .execute("{ block { cards { ... on MetricsCard { reports { observation { series { status points { value } } } } } } } }")
+            .await;
+        assert!(result.errors.is_empty(), "{:?}", result.errors);
+        let data = result.data.into_json()?;
+        assert_eq!(
+            data["block"]["cards"][1]["reports"][0]["observation"]["series"][0]["points"][0]["value"],
+            json!(0.0)
+        );
+
+        block["collectors"][0]["metrics"]["queries"][0]["expression"] = json!("up");
+        attach_card_history(&pool, "org", &mut block, None).await?;
+        assert!(block["metricsResults"][0]["observation"].is_null());
+        Ok(())
     }
 
     #[tokio::test]

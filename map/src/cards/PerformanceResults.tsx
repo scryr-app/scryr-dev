@@ -8,6 +8,8 @@ type Performance = NonNullable<HealthCardData["performance"]>;
 interface PerformanceResultsProps {
 	performance: Performance;
 	diagramCommitSha?: string | null;
+	runId?: string | null;
+	title?: string;
 }
 
 const number = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 6 });
@@ -16,7 +18,12 @@ const percent = new Intl.NumberFormat(undefined, {
 	maximumSignificantDigits: 6,
 });
 
-export function PerformanceResults({ performance, diagramCommitSha }: PerformanceResultsProps) {
+export function PerformanceResults({
+	performance,
+	diagramCommitSha,
+	runId,
+	title = "Performance",
+}: PerformanceResultsProps) {
 	const { name, scenario, environment, result } = performance;
 	const currentResult = matchesDiagramCommit(result?.commitSha, diagramCommitSha) ? result : null;
 
@@ -30,8 +37,8 @@ export function PerformanceResults({ performance, diagramCommitSha }: Performanc
 	}
 
 	return (
-		<section className={contentStyles.panel} aria-label="Performance">
-			<h3>Performance</h3>
+		<section className={contentStyles.panel} aria-label={title}>
+			<h3>{title}</h3>
 			<p className={styles.summary}>
 				<span>
 					<strong>{scenario}</strong> · {environment}
@@ -65,6 +72,14 @@ export function PerformanceResults({ performance, diagramCommitSha }: Performanc
 					<dd>
 						<code>{currentResult.commitSha}</code>
 					</dd>
+					{runId && (
+						<>
+							<dt>Run</dt>
+							<dd>
+								<code>{runId}</code>
+							</dd>
+						</>
+					)}
 					<dt>Tested at</dt>
 					<dd>
 						<time dateTime={currentResult.observedAt}>{currentResult.observedAt}</time>

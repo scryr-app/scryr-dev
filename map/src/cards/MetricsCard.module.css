@@ -1,0 +1,58 @@
+.metadata,
+.note {
+	color: var(--card-muted);
+}
+
+.metadata {
+	margin: 0;
+	font-size: 0.9em;
+}
+
+.metrics {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+	gap: 4px 12px;
+	margin: 6px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.metric {
+	display: grid;
+	min-width: 0;
+	gap: 2px;
+	align-content: start;
+	padding-block: 4px;
+	border-top: 1px solid color-mix(in srgb, var(--card-muted) 30%, transparent);
+}
+
+.metricHeading {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 2px 5px;
+	font-variant-numeric: tabular-nums;
+}
+
+.note {
+	font-size: 0.85em;
+}
+
+.trend {
+	width: 100%;
+	height: 1.65rem;
+	color: var(--chart-2);
+}
+
+.trend polyline {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	vector-effect: non-scaling-stroke;
+}
+
+.trend circle {
+	fill: currentColor;
+}

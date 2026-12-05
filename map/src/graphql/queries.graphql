@@ -103,6 +103,47 @@ query GetBlocks($scryIdentifier: String, $sample: String) {
 					}
 				}
 			}
+			... on MetricsCard {
+				type
+				reports {
+					name
+					environment
+					windowSeconds
+					stepSeconds
+					observation {
+						observedAt
+						runId
+						windowStart
+						windowEnd
+						series {
+							name
+							unit
+							upperLimit
+							status
+							points {
+								timestamp
+								value
+							}
+						}
+					}
+				}
+				performance {
+					name
+					scenario
+					environment
+					result {
+						runId
+						commitSha
+						observedAt
+						reportUrl
+						requestsPerSecond
+						p95Ms
+						p95LimitMs
+						errorRate
+						errorRateLimit
+					}
+				}
+			}
 			... on SecretsCard {
 				type
 				settings {

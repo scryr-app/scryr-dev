@@ -19,6 +19,7 @@ def test_card_types_distinguish_omitted_empty_and_explicit_lists() -> None:
         "secrets",
         "artifacts",
         "deployments",
+        "metrics",
     ]
     assert Manifest.model_validate(payload).card_types == selected
 

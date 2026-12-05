@@ -5,6 +5,7 @@ import {
 	DeploymentsCard,
 	HealthCard,
 	InfoCard,
+	MetricsCard,
 	SettingCard,
 	VulnerabilitiesCard,
 } from "@/cards";
@@ -139,6 +140,14 @@ export function Block({
 				);
 			case "VulnerabilitiesCard":
 				return <VulnerabilitiesCard reports={card.reports} diagramCommitSha={diagramCommitSha} />;
+			case "MetricsCard":
+				return (
+					<MetricsCard
+						reports={card.reports}
+						performance={card.performance}
+						diagramCommitSha={diagramCommitSha}
+					/>
+				);
 			case "SecretsCard":
 				return (
 					<SettingCard
