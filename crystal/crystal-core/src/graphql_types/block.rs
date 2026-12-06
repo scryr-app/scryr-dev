@@ -6,8 +6,42 @@ use super::cards::{
     SecretsCard, VulnerabilitiesCard, resolved_cards,
 };
 use super::json_access::{section_string_or_top, section_value};
-use async_graphql::{Object, SimpleObject};
+use async_graphql::{Enum, Object, SimpleObject};
+use serde::Deserialize;
 use serde_json::Value;
+
+/// How a block relates to the target of a connection.
+#[derive(Clone, Copy, Debug, Enum, Eq, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConnectionType {
+    /// API or RPC call.
+    Calls,
+    /// Build or runtime dependency.
+    DependsOn,
+    /// Polls, fetches, or reads data.
+    PullsFrom,
+    /// Writes data or sends a webhook.
+    PushesTo,
+    /// Publishes events to a topic or queue.
+    PublishesTo,
+    /// Receives events from a topic or stream.
+    SubscribesTo,
+    /// Copies state to a replica.
+    ReplicatesTo,
+    /// Synchronizes in both directions.
+    SyncsWith,
+}
+
+/// A declared relationship to another diagram block.
+#[derive(SimpleObject)]
+pub struct BlockConnection {
+    /// The target block's name.
+    pub target: String,
+    /// How the declaring block interacts with the target.
+    pub kind: Option<ConnectionType>,
+    /// Markdown explaining what the connection does.
+    pub description: Option<String>,
+}
 
 /// `ScryrComponent` represents a parsed Pydantic model from Python.
 /// The actual data is stored as JSON and exposed via GraphQL fields.
@@ -348,6 +382,13 @@ impl Block {
     /// Named connections to other components in the graph.
     pub async fn connections(&self) -> Vec<String> {
         block_connections(&self.raw_json)
+            .map(|connection| connection.target)
+            .collect()
+    }
+
+    /// Typed relationships and descriptions for the block's connections.
+    pub async fn connection_details(&self) -> Vec<BlockConnection> {
+        block_connections(&self.raw_json).collect()
     }
 }
 
@@ -463,23 +504,32 @@ fn block_icon(raw_json: &Value) -> Option<String> {
         .map(str::to_owned)
 }
 
-fn block_connections(raw_json: &Value) -> Vec<String> {
+fn block_connections(raw_json: &Value) -> impl Iterator<Item = BlockConnection> + '_ {
     raw_json
         .get("connections")
         .and_then(Value::as_array)
-        .map(|connections| {
-            connections
-                .iter()
-                .filter_map(|connection| {
-                    connection
-                        .as_str()
-                        .or_else(|| connection.get("name").and_then(Value::as_str))
-                        .filter(|name| !name.trim().is_empty())
-                        .map(str::to_owned)
-                })
-                .collect()
+        .into_iter()
+        .flatten()
+        .filter_map(|connection| {
+            let typed_target = connection.get("target").and_then(Value::as_str);
+            let target = typed_target
+                .or_else(|| connection.as_str())
+                .or_else(|| connection.get("name").and_then(Value::as_str))
+                .filter(|name| !name.trim().is_empty())?;
+            let kind = typed_target
+                .and_then(|_| connection.get("kind"))
+                .and_then(|value| ConnectionType::deserialize(value).ok());
+            let description = typed_target
+                .and_then(|_| connection.get("description"))
+                .and_then(Value::as_str)
+                .filter(|value| !value.trim().is_empty())
+                .map(str::to_owned);
+            Some(BlockConnection {
+                target: target.to_owned(),
+                kind,
+                description,
+            })
         })
-        .unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -488,7 +538,7 @@ mod tests {
     use serde_json::json;
 
     use super::{
-        Block, block_connections, block_deployments, block_icon, block_languages,
+        Block, ConnectionType, block_connections, block_deployments, block_icon, block_languages,
         block_metric_tools, block_owners,
     };
 
@@ -691,14 +741,26 @@ mod tests {
     fn block_connections_support_manifest_references_and_legacy_names() {
         let block = json!({
             "connections": [
-                { "name": "Database", "connections": [] },
-                "Legacy Queue"
+                { "name": "Database", "description": "Block description", "connections": [] },
+                "Legacy Queue",
+                { "target": "Events", "kind": "subscribes_to", "description": "**Order events**" },
+                { "target": "Untyped" },
+                { "target": "Old generic", "kind": "connects_to" }
             ]
         });
 
+        let connections: Vec<_> = block_connections(&block).collect();
+        assert_eq!(connections[0].target, "Database");
+        assert!(connections[0].kind.is_none());
+        assert!(connections[0].description.is_none());
+        assert_eq!(connections[1].target, "Legacy Queue");
+        assert_eq!(connections[2].target, "Events");
+        assert_eq!(connections[2].kind, Some(ConnectionType::SubscribesTo));
+        assert!(connections[3].kind.is_none());
+        assert!(connections[4].kind.is_none());
         assert_eq!(
-            block_connections(&block),
-            vec!["Database".to_string(), "Legacy Queue".to_string()]
+            connections[2].description.as_deref(),
+            Some("**Order events**")
         );
     }
 
@@ -708,7 +770,7 @@ mod tests {
             "connections": [{ "name": "" }, {}, null, 42]
         });
 
-        assert_eq!(block_connections(&block), Vec::<String>::new());
+        assert!(block_connections(&block).next().is_none());
     }
 
     #[test]

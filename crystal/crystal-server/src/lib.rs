@@ -4,6 +4,7 @@
 
 mod auth;
 mod card_history;
+mod collector_activity;
 /// Source editing and explicit local workspace registration.
 pub mod editor;
 mod generated_manifest_graphql;

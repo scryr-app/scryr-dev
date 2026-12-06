@@ -341,6 +341,18 @@ pub(crate) struct QueryRoot;
 
 #[Object]
 impl QueryRoot {
+    /// Stable manifest IDs with collectors currently running in the active organization.
+    async fn active_collector_manifest_ids(
+        &self,
+        ctx: &async_graphql::Context<'_>,
+    ) -> async_graphql::Result<Vec<String>> {
+        let context = ctx.data::<crystal_core::manifest::ManifestRequestContext>()?;
+        let pool = crate::collector_activity::pool(ctx).await?;
+        persistence::active_collector_manifest_ids(pool, &context.clerk_org_id)
+            .await
+            .map_err(async_graphql::Error::new)
+    }
+
     /// Read the selected diagram's complete source document.
     async fn manifest_document(
         &self,

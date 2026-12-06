@@ -87,6 +87,8 @@ fn request_requires_manifest_context(query: &str) -> bool {
         || query.contains("manifestDocument")
         || query.contains("saveManifestDocument")
         || query.contains("actionHistory")
+        || query.contains("activeCollectorManifestIds")
+        || query.contains("recordCollectorActivity")
         || query.contains("upsertGeneratedManifest")
         || query.contains("scryrMaps")
         || query.contains("blocks")

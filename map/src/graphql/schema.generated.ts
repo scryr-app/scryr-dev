@@ -75,6 +75,8 @@ export type Block = {
   cards: Array<Card>;
   /** CI/CD pipeline platform (`github_actions`, `jenkins`, `circleci`, etc.). */
   cicdTool?: Maybe<Scalars['String']['output']>;
+  /** Typed relationships and descriptions for the block's connections. */
+  connectionDetails: Array<BlockConnection>;
   /** Named connections to other components in the graph. */
   connections: Array<Scalars['String']['output']>;
   /** Service classification (e.g. `public_api`, `worker`, `database`). */
@@ -151,6 +153,17 @@ export type Block = {
   website: Array<Link>;
 };
 
+/** A declared relationship to another diagram block. */
+export type BlockConnection = {
+  __typename?: 'BlockConnection';
+  /** Markdown explaining what the connection does. */
+  description?: Maybe<Scalars['String']['output']>;
+  /** How the declaring block interacts with the target. */
+  kind?: Maybe<ConnectionType>;
+  /** The target block's name. */
+  target: Scalars['String']['output'];
+};
+
 /** One typed card exposed by a block. */
 export type Card = ArtifactsCard | DeploymentsCard | HealthCard | InfoCard | MetricsCard | RuntimeCard | SecretsCard | VulnerabilitiesCard;
 
@@ -172,6 +185,36 @@ export enum CardType {
   Secrets = 'SECRETS',
   /** Dependency or image vulnerabilities. */
   Vulnerabilities = 'VULNERABILITIES'
+}
+
+/** Event in a collector run's lifecycle. */
+export enum CollectorActivityPhase {
+  /** Close the lease after success or failure. */
+  Finished = 'FINISHED',
+  /** Extend a lease while its collector keeps running. */
+  Heartbeat = 'HEARTBEAT',
+  /** Open the lease before calling the collector. */
+  Started = 'STARTED'
+}
+
+/** How a block relates to the target of a connection. */
+export enum ConnectionType {
+  /** API or RPC call. */
+  Calls = 'CALLS',
+  /** Build or runtime dependency. */
+  DependsOn = 'DEPENDS_ON',
+  /** Publishes events to a topic or queue. */
+  PublishesTo = 'PUBLISHES_TO',
+  /** Polls, fetches, or reads data. */
+  PullsFrom = 'PULLS_FROM',
+  /** Writes data or sends a webhook. */
+  PushesTo = 'PUSHES_TO',
+  /** Copies state to a replica. */
+  ReplicatesTo = 'REPLICATES_TO',
+  /** Receives events from a topic or stream. */
+  SubscribesTo = 'SUBSCRIBES_TO',
+  /** Synchronizes in both directions. */
+  SyncsWith = 'SYNCS_WITH'
 }
 
 /** Typed `DeliveryArtifact` record. */
@@ -659,6 +702,8 @@ export type GeneratedManifestMutationRoot = {
   __typename?: 'GeneratedManifestMutationRoot';
   /** Record one GitHub Actions observation without rewriting a generated Manifest. */
   recordActionRun: Scalars['Boolean']['output'];
+  /** Start, renew, or finish a collector run's short-lived activity lease. */
+  recordCollectorActivity: Scalars['Boolean']['output'];
   /** Append a typed operational observation for the active organization. */
   recordReport: Scalars['Boolean']['output'];
   /** Save source and all its diagram artifacts with optimistic concurrency. */
@@ -673,6 +718,13 @@ export type GeneratedManifestMutationRootRecordActionRunArgs = {
   manifestId: Scalars['String']['input'];
   run: Scalars['JSON']['input'];
   source?: Scalars['String']['input'];
+};
+
+
+export type GeneratedManifestMutationRootRecordCollectorActivityArgs = {
+  manifestId: Scalars['String']['input'];
+  phase: CollectorActivityPhase;
+  runId: Scalars['UUID']['input'];
 };
 
 
@@ -955,6 +1007,8 @@ export type QueryRoot = {
   __typename?: 'QueryRoot';
   /** Read complete workflow attempts, newest first, scoped to the active organization. */
   actionHistory: Scalars['JSON']['output'];
+  /** Stable manifest IDs with collectors currently running in the active organization. */
+  activeCollectorManifestIds: Array<Scalars['String']['output']>;
   /**
    * Loads and returns blocks from generated manifest artifacts in the configured database.
    * Pass `scry_identifier` to load an exact Scryr map, or `sample` for legacy lookup.

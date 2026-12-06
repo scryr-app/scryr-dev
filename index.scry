@@ -7,6 +7,8 @@ from scryr import (
     CardType,
     Classification,
     Collector,
+    Connection,
+    ConnectionType,
     DeliveryEnvironment,
     Diagram,
     Forge,
@@ -39,6 +41,13 @@ scryr_cli = Manifest(
     icon="📦",
     classification=Classification.sdk,
     tags=["Standalone CLI"],
+    connections=[
+        Connection(
+            target="Scryr server",
+            kind=ConnectionType.pushes_to,
+            description="Uploads **manifests** and collector evidence to the GraphQL API.",
+        ),
+    ],
     forges=[scryr_forge.name],
     card_types=[
         CardType.INFO,
@@ -101,7 +110,6 @@ scryr_server = Manifest(
     classification=Classification.internal_api,
     tags=["Standalone CLI"],
     card_types=[CardType.INFO],
-    connections=[scryr_cli],
     info=Info(
         description=Markdown(
             "GraphQL API, authentication, and persistence for Scryr diagrams.",
@@ -117,7 +125,13 @@ scryr_map = Manifest(
     classification=Classification.public_ui,
     tags=["Standalone CLI"],
     card_types=[CardType.INFO],
-    connections=[scryr_server],
+    connections=[
+        Connection(
+            target=scryr_server,
+            kind=ConnectionType.pulls_from,
+            description="Loads diagrams and collector reports from the server over **GraphQL**.",
+        ),
+    ],
     info=Info(
         description=Markdown(
             "Interactive architecture map embedded in the CLI release.",

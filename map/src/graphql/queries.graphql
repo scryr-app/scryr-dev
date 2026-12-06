@@ -183,6 +183,11 @@ query GetBlocks($scryIdentifier: String, $sample: String) {
 		frameworks
 		sourceCodeUrl
 		connections
+		connectionDetails {
+			target
+			kind
+			description
+		}
 		docs {
 			siteName
 			httpUrl
@@ -197,6 +202,10 @@ query GetBlocks($scryIdentifier: String, $sample: String) {
 		}
 		rawJsonString
 	}
+}
+
+query GetActiveCollectorManifestIds {
+	activeCollectorManifestIds
 }
 
 query ExportSecurityReport($id: String!) {

@@ -61,6 +61,8 @@ from .verification import JUnitVerification
 
 CardType = _manifest.CardType
 Collector = _manifest.Collector
+Connection = _manifest.Connection
+ConnectionType = _manifest.ConnectionType
 Diagram = _manifest.Diagram
 Forge = _manifest.Forge
 ForgeEnvDirective = _manifest.ForgeEnvDirective
@@ -88,6 +90,8 @@ __all__ = [
     "CardType",
     "Classification",
     "Collector",
+    "Connection",
+    "ConnectionType",
     "CredentialRef",
     "DeliveryEnvironment",
     "DeliveryReportSchema",

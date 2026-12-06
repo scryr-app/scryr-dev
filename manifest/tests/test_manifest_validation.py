@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
+from scryr import Connection, ConnectionType, Markdown
 from scryr.manifest import Forge, Info, Link, Manifest
 
 
@@ -46,6 +47,38 @@ def test_manifest_default_list_fields_are_isolated_per_instance() -> None:
     assert second.tags == []
     assert second.info.docs == []
     assert second.forges == []
+
+
+def test_manifest_serializes_typed_connections_as_name_references() -> None:
+    """Typed connections retain their metadata without embedding the target manifest."""
+    queue = Manifest(name="Orders queue", description="Queue details")
+    worker = Manifest(
+        name="Worker",
+        connections=[
+            Connection(
+                target=queue,
+                kind=ConnectionType.pulls_from,
+                description=Markdown("Read **orders**."),
+            ),
+            Connection(target="API"),
+            queue,
+        ],
+    )
+
+    connections = worker.to_dict()["connections"]
+    assert connections[:2] == [
+        {"target": "Orders queue", "kind": "pulls_from", "description": "Read **orders**."},
+        {"target": "API", "kind": None, "description": None},
+    ]
+    assert connections[2]["name"] == "Orders queue"
+    assert Manifest.model_validate_json(worker.model_dump_json()).to_dict() == worker.to_dict()
+
+    with pytest.raises(ValidationError, match="Connection target must have a block name"):
+        Connection(target=" ")
+    assert Connection(target="API").kind is None
+    for kind in ("other", "connects_to", "typo"):
+        with pytest.raises(ValidationError, match="kind"):
+            Connection.model_validate({"target": "API", "kind": kind})
 
 
 def test_manifest_accepts_typed_documentation_and_website_links() -> None:

@@ -18,6 +18,7 @@ const blocks: Block[] = [
 	{
 		name: "a",
 		connections: [],
+		connectionDetails: [],
 		tags: [],
 		docs: [],
 		frameworks: [],

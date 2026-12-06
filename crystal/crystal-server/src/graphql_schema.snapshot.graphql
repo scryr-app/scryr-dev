@@ -181,6 +181,28 @@ type Block {
 	Named connections to other components in the graph.
 	"""
 	connections: [String!]!
+	"""
+	Typed relationships and descriptions for the block's connections.
+	"""
+	connectionDetails: [BlockConnection!]!
+}
+
+"""
+A declared relationship to another diagram block.
+"""
+type BlockConnection {
+	"""
+	The target block's name.
+	"""
+	target: String!
+	"""
+	How the declaring block interacts with the target.
+	"""
+	kind: ConnectionType
+	"""
+	Markdown explaining what the connection does.
+	"""
+	description: String
 }
 
 """
@@ -224,6 +246,62 @@ enum CardType {
 	Performance metrics and load-test observations.
 	"""
 	METRICS
+}
+
+"""
+Event in a collector run's lifecycle.
+"""
+enum CollectorActivityPhase {
+	"""
+	Open the lease before calling the collector.
+	"""
+	STARTED
+	"""
+	Extend a lease while its collector keeps running.
+	"""
+	HEARTBEAT
+	"""
+	Close the lease after success or failure.
+	"""
+	FINISHED
+}
+
+"""
+How a block relates to the target of a connection.
+"""
+enum ConnectionType {
+	"""
+	API or RPC call.
+	"""
+	CALLS
+	"""
+	Build or runtime dependency.
+	"""
+	DEPENDS_ON
+	"""
+	Polls, fetches, or reads data.
+	"""
+	PULLS_FROM
+	"""
+	Writes data or sends a webhook.
+	"""
+	PUSHES_TO
+	"""
+	Publishes events to a topic or queue.
+	"""
+	PUBLISHES_TO
+	"""
+	Receives events from a topic or stream.
+	"""
+	SUBSCRIBES_TO
+	"""
+	Copies state to a replica.
+	"""
+	REPLICATES_TO
+	"""
+	Synchronizes in both directions.
+	"""
+	SYNCS_WITH
 }
 
 """
@@ -1099,6 +1177,10 @@ type DeploymentsCard {
 
 type GeneratedManifestMutationRoot {
 	"""
+	Start, renew, or finish a collector run's short-lived activity lease.
+	"""
+	recordCollectorActivity(manifestId: String!, runId: UUID!, phase: CollectorActivityPhase!): Boolean!
+	"""
 	Save source and all its diagram artifacts with optimistic concurrency.
 	"""
 	saveManifestDocument(identifier: String!, revision: String!, envelope: JSON!): JSON!
@@ -1560,6 +1642,10 @@ type PerformanceResult {
 }
 
 type QueryRoot {
+	"""
+	Stable manifest IDs with collectors currently running in the active organization.
+	"""
+	activeCollectorManifestIds: [String!]!
 	"""
 	Read the selected diagram's complete source document.
 	"""

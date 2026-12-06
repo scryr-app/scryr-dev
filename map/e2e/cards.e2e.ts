@@ -831,3 +831,109 @@ test("Runtime controls work directly on the docked card", async ({ page }) => {
 	await expect(title).toBeVisible();
 	await expect(title.locator("svg.lucide-power")).toHaveCount(1);
 });
+
+test("connection hover shows typed Markdown and tracks collector activity", async ({ page }) => {
+	let collecting = false;
+	const shaderErrors: string[] = [];
+	page.on("console", (message) => {
+		if (message.type() === "error" && message.text().includes("Shader Error"))
+			shaderErrors.push(message.text());
+	});
+	await page.setViewportSize({ width: 1000, height: 650 });
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await page.route("**/graphql", async (route) => {
+		const query = route.request().postDataJSON().query as string;
+		const data = query.includes("GetBlocks")
+			? {
+					blocks: [
+						{
+							...blocks[0],
+							manifestId: "orders-api",
+							connectionDetails: [
+								{
+									target: "Payments API",
+									kind: "PULLS_FROM",
+									description: "Reads **settlement reports**.",
+								},
+							],
+						},
+						blocks[1],
+					],
+				}
+			: query.includes("GetActiveCollectorManifestIds")
+				? { activeCollectorManifestIds: collecting ? ["orders-api"] : [] }
+				: query.includes("GetScryrMaps")
+					? { scryrMaps: [] }
+					: { health: { status: "ok", databaseOk: true } };
+		await route.fulfill({ json: { data } });
+	});
+	await page.goto(base);
+	await page.getByRole("button", { name: "Hide terminal file" }).click();
+	await expect(page.locator("[data-card-id]")).toHaveCount(2, { timeout: 60_000 });
+	await expect
+		.poll(async () => (await surface(page, "Orders API").boundingBox())?.width ?? 0, {
+			timeout: 45_000,
+		})
+		.toBeGreaterThan(20);
+
+	const canvas = await page.locator("canvas").first().boundingBox();
+	if (!canvas) throw new Error("Map canvas has no projected bounds");
+	const tooltip = page.getByRole("tooltip");
+	// The two equal-height blocks have a centered route. Scan along its projected
+	// midpoint to account for the route height and the selected camera angle.
+	const x = canvas.x + canvas.width / 2;
+	const y = canvas.y + canvas.height * 0.6;
+	let edgeY = y - 44;
+	for (; edgeY <= y + 80; edgeY += 4) {
+		await page.mouse.move(x, edgeY);
+		if (await tooltip.isVisible()) break;
+	}
+	await expect(tooltip).toContainText("Orders API pulls from Payments API");
+	await expect(tooltip.locator("strong").getByText("settlement reports")).toBeVisible();
+	await expect(tooltip.getByText("Collector running")).toHaveCount(0);
+
+	collecting = true;
+	await expect(tooltip.getByText("Collector running")).toBeVisible();
+	collecting = false;
+	await expect(tooltip.getByText("Collector running")).toHaveCount(0);
+	const ordersCard = surface(page, "Orders API");
+	await focus(page, ordersCard);
+	await page.mouse.move(canvas.x + 5, canvas.y + 5);
+	await expect(tooltip).toHaveCount(0);
+	const actualOverlap = await page.evaluate(
+		({ x, y }) =>
+			document
+				.elementFromPoint(x, y)
+				?.closest("[data-card-focused]")
+				?.getAttribute("data-card-focused"),
+		{ x, y: edgeY },
+	);
+	expect(actualOverlap).toBe("true");
+	await page.mouse.move(x, edgeY);
+	await expect(tooltip).toContainText("Orders API pulls from Payments API");
+
+	await page.mouse.move(canvas.x + 5, canvas.y + 5);
+	await expect(tooltip).toHaveCount(0);
+	// An overlay outside the canvas subtree can also stop pointer events.
+	const cardCoversLine = await page
+		.locator("canvas")
+		.first()
+		.evaluate(
+			(_surface, point) => {
+				const card = document.createElement("div");
+				card.style.cssText = `position:fixed;left:${point.x - 18}px;top:${point.y - 18}px;width:36px;height:36px;z-index:1000002`;
+				card.addEventListener("pointermove", (event) => event.stopPropagation());
+				document.body.append(card);
+				return document.elementFromPoint(point.x, point.y) === card;
+			},
+			{ x, y: edgeY },
+		);
+	expect(cardCoversLine).toBe(true);
+	await page.emulateMedia({ reducedMotion: "no-preference" });
+	await page.mouse.move(x, edgeY);
+	await expect(tooltip).toContainText("Orders API pulls from Payments API");
+	await page.evaluate(
+		() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+	);
+	expect(shaderErrors).toEqual([]);
+});

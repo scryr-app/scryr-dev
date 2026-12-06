@@ -15,6 +15,11 @@ pub use reports::{
 };
 mod action_history;
 pub use action_history::{read_action_history, record_action_run};
+mod collector_activity;
+pub use collector_activity::{
+    CollectorActivityPhase, active_collector_manifest_ids, ensure_collector_activity_table,
+    record_collector_activity,
+};
 
 mod connection;
 mod metadata;

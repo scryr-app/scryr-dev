@@ -1,4 +1,6 @@
 //! Run manifest-declared collectors on demand or at intervals.
+mod activity;
+
 use super::observations::{
     delivery, health, junit, k6, metrics, secret_presence, security, settings, trivy,
 };
@@ -274,7 +276,12 @@ pub(super) async fn run(args: CollectArgs) -> Result<(), String> {
             if job.due > Instant::now() {
                 continue;
             }
-            let result = collect_job(&args, &project.file, job).await;
+            let result = activity::track(
+                &args,
+                job.manifest["manifestId"].as_str(),
+                collect_job(&args, &project.file, job),
+            )
+            .await;
             if let Err(error) = result {
                 let message = format!("{}: {error}", job.collector.name);
                 if args.watch {

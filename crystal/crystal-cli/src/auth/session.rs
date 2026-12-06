@@ -110,6 +110,12 @@ pub(crate) async fn access_token() -> Result<String, String> {
         .map(|auth| auth.access_token)
 }
 
+/// Read an unexpired token without changing the cached login or initiating a refresh.
+pub(crate) fn cached_access_token() -> Option<String> {
+    let stored = read_auth_from_file(&auth_file_path().ok()?).ok()?;
+    (stored.expires_at_epoch_seconds > unix_timestamp_now()).then_some(stored.access_token)
+}
+
 pub(super) async fn load_or_refresh_auth_from_file(auth_file: &Path) -> Result<StoredAuth, String> {
     let stored = read_auth_from_file(auth_file)?;
 
