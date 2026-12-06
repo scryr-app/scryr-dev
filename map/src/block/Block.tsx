@@ -1,8 +1,6 @@
 import { type ReactNode, useEffect } from "react";
 import { cameraStore } from "@/camera";
 import {
-	ArtifactsCard,
-	DeploymentsCard,
 	HealthCard,
 	InfoCard,
 	MetricsCard,
@@ -40,7 +38,6 @@ export interface BlockProps {
 	version?: string;
 	languages?: string[];
 	frameworks?: string[];
-	deployments?: string[];
 	owners?: string;
 	metricTools?: string[];
 	docs?: BlockLink[];
@@ -76,7 +73,6 @@ export function Block({
 	version,
 	languages = [],
 	frameworks = [],
-	deployments = [],
 	owners,
 	metricTools = [],
 	docs = [],
@@ -117,7 +113,6 @@ export function Block({
 			version={version}
 			languages={languages}
 			frameworks={frameworks}
-			deployments={deployments}
 			owners={owners}
 			metricTools={metricTools}
 			docs={docs}
@@ -150,26 +145,7 @@ export function Block({
 					/>
 				);
 			case "SecretsCard":
-				return (
-					<SettingCard
-						blockName={blockFocusId}
-						settings={card.settings}
-						targets={blockData?.deployments}
-						deployments={blockData?.deliverySnapshot?.deployments}
-					/>
-				);
-			case "ArtifactsCard":
-				return (
-					<ArtifactsCard delivery={blockData?.delivery} snapshot={blockData?.deliverySnapshot} />
-				);
-			case "DeploymentsCard":
-				return (
-					<DeploymentsCard
-						delivery={blockData?.delivery}
-						snapshot={blockData?.deliverySnapshot}
-						assessments={blockData?.deliveryAssessments ?? []}
-					/>
-				);
+				return <SettingCard settings={card.settings} />;
 			case "RuntimeCard":
 				return <RuntimeCard serviceIds={card.serviceIds} services={card.services} />;
 		}

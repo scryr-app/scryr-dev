@@ -119,7 +119,6 @@ it("charts current JUnit reports and marks missing or stale reports", () => {
 it("shows layered values and only names in the Secrets section", () => {
 	render(
 		<SettingCard
-			blockName="Orders API"
 			settings={{
 				variables: [
 					{
@@ -138,6 +137,12 @@ it("shows layered values and only names in the Secrets section", () => {
 								value: "9090",
 								observedAt: "2026-12-01T09:00:00Z",
 							},
+							{
+								layer: "Dockerfile",
+								sourceName: "PORT",
+								value: "",
+								observedAt: "2026-12-01T09:00:00Z",
+							},
 						],
 					},
 				],
@@ -148,8 +153,12 @@ it("shows layered values and only names in the Secrets section", () => {
 	);
 	const variables = within(screen.getByRole("region", { name: "Env Vars" }));
 	expect(variables.getByText("PORT")).toBeDefined();
-	expect(variables.getByText("8080")).toBeDefined();
-	expect(variables.getByText("9090")).toBeDefined();
+	const sources = within(variables.getByRole("list", { name: "Sources setting PORT in staging" }));
+	expect(sources.getAllByRole("listitem").map((source) => source.textContent)).toEqual([
+		"Docker8080",
+		"HelmHTTP_PORT9090",
+		"DockerfileEmpty string",
+	]);
 	expect(variables.getByText(/Awaiting collection from Kubernetes/)).toBeDefined();
 	const secrets = within(screen.getByRole("region", { name: "Secrets" }));
 	expect(secrets.getByRole("listitem").textContent).toBe("API_TOKEN");

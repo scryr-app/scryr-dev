@@ -104,7 +104,15 @@ it("uses the suite label and shows failures and the failing connection", () => {
 	expect(screen.getByRole("heading", { name: `${verification.name} JUnit` })).toBeDefined();
 	expect(screen.getByRole("status").textContent).toBe("Failed");
 	expect(screen.queryByText("Slowest tests")).toBeNull();
-	expect(screen.getAllByText("Submit order")[0]).toBeDefined();
+	const disclosure = screen.getAllByText("Submit order")[0].closest("summary");
+	const details = disclosure?.closest("details");
+	expect(disclosure?.querySelector('[aria-hidden="true"]')?.textContent).toBe("+−");
+	expect(details?.open).toBe(false);
+	if (!disclosure) throw new Error("Missing native test disclosure");
+	fireEvent.click(disclosure);
+	expect(details?.open).toBe(true);
+	fireEvent.click(disclosure);
+	expect(details?.open).toBe(false);
 	expect(screen.getByRole("link", { name: "Open run" }).getAttribute("href")).toBe(
 		observation.reportUrl,
 	);

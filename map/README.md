@@ -205,17 +205,17 @@ Use **Enlarge Card** to read, select text, and scroll through the full card.
 Run `mise run verify:cards` for browser checks of card focus, layout reflow,
 comparison, scrolling, and return to the diagram using isolated fixture data.
 
-Info cards consume `languages`, `frameworks`, `deployments`, and `metricTools`
-arrays. Deployment chips include IaC tools; metric chips combine monitoring,
-tracing, and logging tools. Ownership uses the single `owners` string.
+Info cards consume `languages`, `frameworks`, and `metricTools` arrays. Metric
+chips combine monitoring, tracing, and logging tools. Ownership uses the single
+`owners` string.
 Authentication is not an Info card field.
 
 ## Manifest card types
 
-`Manifest.card_types` controls the cards each block exposes. The block slots, toolbar,
-and focus picker use the same six card types. Existing manifests infer their cards
-from configured evidence sources. An explicit empty list creates a block with no
-cards. For the Python declarations, see the [Manifest SDK](../manifest/scryr/README.md).
+`Manifest.card_types` controls the cards each block exposes. The bottom toolbar
+shows Info, Runtime, Setting, Vulnerabilities, Tests, and Metrics in that order.
+Existing manifests infer their cards from configured evidence sources. An
+explicit empty list creates a block with no cards. For the Python declarations, see the [Manifest SDK](../manifest/scryr/README.md).
 
 - **Info** shows the description, technology logos, and named documentation and website links.
 - **Tests** shows evidence for the diagram's exact Git revision. One card per
@@ -229,24 +229,12 @@ cards. For the Python declarations, see the [Manifest SDK](../manifest/scryr/REA
   10 tests per segment. Hover a test path or individual test name to copy it. Reporter titles end in
   JUnit; the JUnit Test Summaries overview appears only for multiple reporters.
   Each test suite lists failures, errors, passed tests, and skipped tests in that order.
-  Expand an individual test (including under Needs attention) to see its duration
-  and up to three lines of runner output. Newly collected JUnit reports preserve
+  Use **+** to expand an individual test and **−** to collapse it, including under
+  Needs attention. Expanded tests show their duration and up to three lines of
+  runner output. Newly collected JUnit reports preserve
   failure messages, skip reasons, and per-test stdout/stderr; older reports may
   have no recorded output.
 - **Vulnerabilities** shows Trivy findings for the selected revision, including
   the scanned target and image digest when available.
-- **Setting** shows public environment variable values grouped by variable and environment, with each source layer labeled. The Secrets section lists names.
-  A requirement without an observation displays **Unknown**.
-- **Artifacts** shows build, release, and runnable-output evidence. Actions
-  archive checksums identify archive bytes. Release assets with unknown content
-  types show their checksum separately. The map connects a deployment to an
-  inventory entry when its runnable digest matches the delivery link.
-- **Deployments** shows recorded deployment outcomes, runtime evidence, and
-  rollback assessments. A successful deployment is reported as such. Running
-  image digests and replica readiness come from runtime observations. Stale
-  observations remain inspectable with their timestamps.
-
-Artifacts and Deployments share the GitHub delivery snapshot. Evidence-source
-errors and missing permissions appear in the relevant card. A configured card
-without observations shows its empty state. Opening a card reads stored evidence.
-Run collectors through the CLI or in CI.
+- **Setting** connects each public environment variable to its sources. Each
+  source shows the value it sets in that environment. The Secrets section lists names.

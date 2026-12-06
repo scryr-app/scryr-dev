@@ -121,8 +121,6 @@ export interface InfoCardProps {
 	languages?: string[];
 	/** Web frameworks in use */
 	frameworks?: string[];
-	/** Deployment targets and infrastructure tooling */
-	deployments?: string[];
 	/** Owners responsible for this service */
 	owners?: string;
 	/** Monitoring, tracing, and log aggregation tools */
@@ -140,7 +138,6 @@ export function InfoCard({
 	version,
 	languages = [],
 	frameworks = [],
-	deployments = [],
 	owners,
 	metricTools = [],
 	docs = [],
@@ -148,7 +145,7 @@ export function InfoCard({
 }: InfoCardProps) {
 	const info = classification ? getClassificationMetadata(classification) : undefined;
 	const ClassificationIcon = info?.icon;
-	const stack = technologyLogos([...languages, ...frameworks, ...deployments]);
+	const stack = technologyLogos([...languages, ...frameworks]);
 	const operations = technologyLogos(metricTools);
 	const externalLinks = [
 		...docs.map((link) => ({

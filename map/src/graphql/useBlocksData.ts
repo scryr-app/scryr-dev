@@ -119,9 +119,6 @@ export function normalizeBlock(block: Block): Block {
 			asStringArray(sanitizedBlock.frameworks).length > 0
 				? asStringArray(sanitizedBlock.frameworks)
 				: firstStringArray(raw, [["info", "frameworks"], ["frameworks"]]),
-		deployments: Array.isArray(sanitizedBlock.deployments)
-			? asStringArray(sanitizedBlock.deployments)
-			: firstStringArray(raw, [["info", "deployments"], ["deployments"]]),
 		docs: normalizeLinks(sanitizedBlock.docs?.length ? sanitizedBlock.docs : rawDocs),
 		owners: sanitizedBlock.owners ?? firstString(raw, [["info", "owners"], ["owners"]]),
 		metricTools: Array.isArray(sanitizedBlock.metricTools)

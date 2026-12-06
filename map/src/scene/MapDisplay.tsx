@@ -219,7 +219,6 @@ function MapBlocks({
 						version={block.version || undefined}
 						languages={block.languages}
 						frameworks={block.frameworks}
-						deployments={block.deployments}
 						owners={block.owners || undefined}
 						metricTools={block.metricTools}
 						docs={block.docs}
