@@ -1,16 +1,20 @@
 import { Text } from "@react-three/drei/core/Text";
 import { useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { Block } from "@/block";
 import { CameraController } from "@/camera";
 import { identifyCards, matchesDiagramCommit } from "@/cards/cardTypes";
 import { getFocusCardId, useCardFocus } from "@/cards/CardFocusContext";
 import { getTestOutcomeScale } from "@/cards/TestResults";
-import { type GetBlocksQuery, useGetScryrMapsQuery } from "@/graphql/generated";
+import {
+	type GetBlocksQuery,
+	useGetActiveCollectorManifestIdsQuery,
+	useGetScryrMapsQuery,
+} from "@/graphql/generated";
 import { useSelectedMap } from "@/graphql/sampleStore";
 import { useBlocksData } from "@/graphql/useBlocksData";
+import { EditorScope } from "@/graphql/useManifestEditor";
 import { currentTheme } from "@/theme/theme";
-import { Line } from "./Line";
 import {
 	calculateRegionCorners,
 	getBlockHeight,
@@ -20,10 +24,12 @@ import {
 	type LayoutResult,
 	toWorldCoordinates,
 } from "./layout";
+import { MapConnection, useReducedConnectionMotion } from "./MapConnection";
 import { MapFloor } from "./MapFloor";
 import { MapOverview } from "./MapOverview";
 import { darkenHexColor, getRegionColor } from "./mapColors";
 import { Region, Sign } from "./Region";
+import { useConnectionHover } from "./useConnectionHover";
 import { useMapLayout } from "./useMapLayout";
 
 interface MapStatusTextProps {
@@ -92,53 +98,83 @@ function MapRegionSigns({ layout }: { layout: LayoutResult }) {
 
 type Connection = Pick<LayoutEdge, "source" | "target">;
 
-function MapEdges({
+function MapConnections({
 	layout,
+	blocks,
 	highlightedConnection,
 }: {
 	layout: LayoutResult;
+	blocks: GetBlocksQuery["blocks"];
 	highlightedConnection?: Connection;
 }) {
-	return (
-		<>
-			{layout.edges.map((edge) => {
-				const pathPoints = getEdgeWorldPath(edge.id, layout);
-				if (!pathPoints || pathPoints.length < 2) {
-					return null;
-				}
-
-				const sourceHeight = edge.source ? getEdgeHeight(edge.source, layout) : 0.1;
-				const targetHeight = edge.target ? getEdgeHeight(edge.target, layout) : 0.1;
-				const highlighted =
-					edge.source === highlightedConnection?.source &&
-					edge.target === highlightedConnection.target;
-
-				return pathPoints.slice(0, -1).map((start, index) => {
-					const end = pathPoints[index + 1];
-					if (!end) {
-						return null;
-					}
-
-					const startLifted: [number, number, number] = [
-						start[0],
-						start[1] + sourceHeight,
-						start[2],
-					];
-					const endLifted: [number, number, number] = [end[0], end[1] + targetHeight, end[2]];
-
-					return (
-						<Line
-							key={`edge-${edge.id}-${start.join(",")}-${end.join(",")}`}
-							start={startLifted}
-							end={endLifted}
-							color={highlighted ? currentTheme.errorColor : currentTheme.connectionColor}
-							thickness={highlighted ? 0.1 : 0.04}
-						/>
-					);
-				});
-			})}
-		</>
+	const scope = useContext(EditorScope);
+	const reducedMotion = useReducedConnectionMotion();
+	const blockByName = useMemo(
+		() => new Map(blocks.map((block) => [block.name?.trim(), block])),
+		[blocks],
 	);
+	const routes = useMemo(
+		() =>
+			layout.edges.flatMap((edge) => {
+				const path = getEdgeWorldPath(edge);
+				if (!path || path.length < 2) return [];
+
+				const sourceHeight = getEdgeHeight(edge.source, layout);
+				const targetHeight = getEdgeHeight(edge.target, layout);
+				const distances = [0];
+				for (let index = 1; index < path.length; index++) {
+					const [x, , z] = path[index];
+					const [previousX, , previousZ] = path[index - 1];
+					distances.push(distances[index - 1] + Math.hypot(x - previousX, z - previousZ));
+				}
+				const length = distances.at(-1) ?? 0;
+				if (length === 0) return [];
+				const points = path.map(([x, y, z], index): [number, number, number] => [
+					x,
+					y + sourceHeight + (targetHeight - sourceHeight) * (distances[index] / length),
+					z,
+				]);
+				return [{ edge, points }];
+			}),
+		[layout],
+	);
+	const hover = useConnectionHover(routes);
+	const activity = useGetActiveCollectorManifestIdsQuery(undefined, {
+		queryKey: ["GetActiveCollectorManifestIds", scope],
+		enabled: routes.some(({ edge }) =>
+			Boolean(blockByName.get(edge.source)?.manifestId || blockByName.get(edge.target)?.manifestId),
+		),
+		refetchInterval: 1_000,
+		retry: false,
+	});
+	const activeIds = new Set(activity.isError ? [] : activity.data?.activeCollectorManifestIds);
+
+	return routes.map(({ edge, points }, index) => {
+		const sourceBlock = blockByName.get(edge.source);
+		const targetBlock = blockByName.get(edge.target);
+		return (
+			<MapConnection
+				key={edge.id}
+				source={edge.source}
+				target={edge.target}
+				points={points}
+				details={(sourceBlock?.connectionDetails ?? []).filter(
+					(connection) => connection.target.trim() === edge.target,
+				)}
+				index={index}
+				active={
+					activeIds.has(sourceBlock?.manifestId ?? "") ||
+					activeIds.has(targetBlock?.manifestId ?? "")
+				}
+				highlighted={
+					edge.source === highlightedConnection?.source &&
+					edge.target === highlightedConnection.target
+				}
+				reducedMotion={reducedMotion}
+				hover={hover?.id === edge.id ? hover : undefined}
+			/>
+		);
+	});
 }
 
 interface MapBlocksProps {
@@ -297,7 +333,11 @@ export function MapDisplay({ onLoadingChange }: { onLoadingChange: (loading: boo
 			<MapFloor />
 			<MapRegions layout={layout} />
 			<MapRegionSigns layout={layout} />
-			<MapEdges layout={layout} highlightedConnection={highlightedConnection} />
+			<MapConnections
+				layout={layout}
+				blocks={blocks}
+				highlightedConnection={highlightedConnection}
+			/>
 			<MapBlocks
 				blocks={blocks}
 				layout={layout}

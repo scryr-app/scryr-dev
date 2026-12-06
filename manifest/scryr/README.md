@@ -27,6 +27,44 @@ Values serialize as strings. `InterfaceType` remains an import alias for
 `Classification`; its former tuple values and interface metadata properties
 (`category`, `id`, and `description`) are no longer supported.
 
+## Connections
+
+Declare connections on the component that initiates the interaction. Both
+blocks must be included in the diagram. Omit `kind` or use a bare manifest
+reference to declare an undirected connection.
+
+```python
+from scryr import Connection, ConnectionType, Manifest
+
+queue = Manifest(name="Orders queue")
+worker = Manifest(
+    name="Order worker",
+    connections=[
+        Connection(
+            target=queue,
+            kind=ConnectionType.pulls_from,
+            description="Receives new orders and acknowledges **successful** processing.",
+        ),
+    ],
+)
+```
+
+Use a block name as the target to reference a block declared later. Hover over a
+connection in Map to see its type and Markdown description. Pulses follow the
+direction indicated below. Links on an active collector's block pulse more
+prominently while it runs.
+
+| Type | Use | Pulse direction |
+| --- | --- | --- |
+| `calls` | API or RPC call | Toward target |
+| `depends_on` | Build or runtime dependency | Toward target |
+| `pulls_from` | Polling, fetching, or reading data | From target |
+| `pushes_to` | Writing data or sending a webhook | Toward target |
+| `publishes_to` | Publishing events to a topic or queue | Toward target |
+| `subscribes_to` | Receiving events from a topic or stream | From target |
+| `replicates_to` | Copying state to a replica | Toward target |
+| `syncs_with` | Two-way synchronization | Both directions |
+
 ## Card types
 
 Use `Manifest.card_types` to choose which cards appear on a block. The supported

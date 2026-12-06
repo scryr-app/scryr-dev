@@ -172,7 +172,7 @@ export async function layoutBlocks(
 			},
 		})),
 		edges: layoutBlocks.flatMap((block) =>
-			block.connections.flatMap((target) => {
+			[...new Set(block.connections)].flatMap((target) => {
 				if (!nodeIds.has(target)) {
 					invalidConnections.push(`${block.name} -> ${target}`);
 					return [];
@@ -180,7 +180,7 @@ export async function layoutBlocks(
 
 				return [
 					{
-						id: `${block.name}-${target}`,
+						id: JSON.stringify([block.name, target]),
 						sources: [block.name],
 						targets: [target],
 					},
@@ -360,12 +360,10 @@ export function getNodeWorldPosition(
  * Get edge path points in world coordinates
  */
 export function getEdgeWorldPath(
-	edgeId: string,
-	layout: LayoutResult,
+	edge: LayoutEdge,
 	scale = LAYOUT_SCALE,
 ): Array<[number, number, number]> | null {
-	const edge = layout.edges.find((e) => e.id === edgeId);
-	if (!edge?.sections || edge.sections.length === 0) return null;
+	if (!edge.sections || edge.sections.length === 0) return null;
 
 	const section = edge.sections[0];
 	const points: Array<[number, number, number]> = [];

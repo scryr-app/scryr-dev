@@ -18,6 +18,7 @@ function block(
 		owners: null,
 		cicdTool: null,
 		connections: [],
+		connectionDetails: [],
 		languages: [],
 		frameworks: [],
 		metricTools: [],

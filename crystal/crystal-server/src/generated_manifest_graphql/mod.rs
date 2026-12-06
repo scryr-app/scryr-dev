@@ -3,7 +3,9 @@
 use async_graphql::{Context, Object};
 use crystal_core::manifest::ManifestRequestContext;
 use crystal_core::manifest::{UpsertGeneratedManifestInput, UpsertGeneratedManifestPayload};
-use crystal_core::persistence::{DatabasePool, persist_generated_manifest};
+use crystal_core::persistence::{
+    CollectorActivityPhase, DatabasePool, persist_generated_manifest, record_collector_activity,
+};
 
 /// Mutation root for generated manifest persistence.
 #[derive(Default)]
@@ -11,6 +13,21 @@ pub(crate) struct GeneratedManifestMutationRoot;
 
 #[Object]
 impl GeneratedManifestMutationRoot {
+    /// Start, renew, or finish a collector run's short-lived activity lease.
+    async fn record_collector_activity(
+        &self,
+        ctx: &Context<'_>,
+        manifest_id: String,
+        run_id: uuid::Uuid,
+        phase: CollectorActivityPhase,
+    ) -> async_graphql::Result<bool> {
+        let context = ctx.data::<ManifestRequestContext>()?;
+        let pool = crate::collector_activity::pool(ctx).await?;
+        record_collector_activity(pool, context, &manifest_id, run_id, phase)
+            .await
+            .map_err(async_graphql::Error::new)
+    }
+
     /// Save source and all its diagram artifacts with optimistic concurrency.
     async fn save_manifest_document(
         &self,

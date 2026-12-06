@@ -653,6 +653,45 @@ class Forge(BaseModel):
         return json.loads(self.model_dump_json())
 
 
+class ConnectionType(StrEnum):
+    """How the declaring component interacts with the target."""
+
+    calls = "calls"
+    depends_on = "depends_on"
+    pulls_from = "pulls_from"
+    pushes_to = "pushes_to"
+    publishes_to = "publishes_to"
+    subscribes_to = "subscribes_to"
+    replicates_to = "replicates_to"
+    syncs_with = "syncs_with"
+
+
+class Connection(BaseModel):
+    """A typed connection from the declaring component to another diagram block."""
+
+    model_config = ConfigDict(extra="forbid", validate_default=True)
+
+    target: Manifest | str = Field(description="Target manifest or its diagram block name")
+    kind: ConnectionType | None = Field(
+        default=None, description="How this component relates to the target"
+    )
+    description: Markdown | str | None = Field(
+        default=None, description="Markdown explaining what the connection does"
+    )
+
+    @field_validator("target")
+    @classmethod
+    def _validate_target(cls, target: Manifest | str) -> Manifest | str:
+        if not (target.name if isinstance(target, Manifest) else target).strip():
+            msg = "Connection target must have a block name"
+            raise ValueError(msg)
+        return target
+
+    @field_serializer("target")
+    def _serialize_target(self, target: Manifest | str) -> str:
+        return str(target.name) if isinstance(target, Manifest) else target
+
+
 class Manifest(BaseModel):
     """A data model representing a single Scryr block."""
 
@@ -687,7 +726,7 @@ class Manifest(BaseModel):
     tags: list[Label | str] = Field(
         default_factory=list, description="Arbitrary tags for categorization and filtering"
     )
-    connections: list[Manifest] = Field(
+    connections: list[Manifest | Connection] = Field(
         default_factory=list,
         description="Named connections to other components or services",
     )
@@ -739,7 +778,7 @@ class Manifest(BaseModel):
         icon: Label | str = "",
         classification: Classification = Classification.public_api,
         tags: list[Label | str] | None = None,
-        connections: list[Manifest] | None = None,
+        connections: list[Manifest | Connection] | None = None,
         forges: list[Label | str] | None = None,
         card_types: list[CardType] | None = None,
         local_services: list[LocalService] | None = None,
@@ -923,8 +962,13 @@ class Manifest(BaseModel):
             msg = "Declare the JUnit report path on the collector or verification, not both"
             raise ValueError(msg)
         dependency = self.verification.connection
+        targets = (
+            connection.target if isinstance(connection, Connection) else connection
+            for connection in self.connections
+        )
         if dependency is not None and not any(
-            str(block.name) == dependency for block in self.connections
+            (target.name if isinstance(target, Manifest) else target) == dependency
+            for target in targets
         ):
             msg = "Verification connection must name an outgoing manifest connection"
             raise ValueError(msg)

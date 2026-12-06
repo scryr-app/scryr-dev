@@ -34,7 +34,12 @@ export type GetBlocksQuery = { blocks: Array<{ manifestId: string | null, name: 
       | { __typename: 'RuntimeCard', type: Schema.CardType, serviceIds: Array<string>, services: Array<{ id: string, name: string, start: Array<string>, health: string, servicePort: number | null }> }
       | { __typename: 'SecretsCard', type: Schema.CardType, settings: { secretNames: Array<string>, uncollectedLayers: Array<string>, variables: Array<{ name: string, environment: string, sources: Array<{ layer: string, sourceName: string, value: string, observedAt: string }> }> } }
       | { __typename: 'VulnerabilitiesCard', type: Schema.CardType, reports: Array<{ name: string, source: string, result: { commitSha: string | null, observedAt: string, reportUrl: string | null, target: string | null, imageDigest: string | null, rawReportId: string | null, findings: Array<{ id: string, target: string, packageName: string, installedVersion: string, fixedVersion: string | null, affectedVersions: string | null, message: string | null, severity: Schema.SecuritySeverity }> } | null }> }
-    >, docs: Array<{ siteName: string | null, httpUrl: string | null }>, website: Array<{ siteName: string | null, httpUrl: string | null }> }> };
+    >, connectionDetails: Array<{ target: string, kind: Schema.ConnectionType | null, description: string | null }>, docs: Array<{ siteName: string | null, httpUrl: string | null }>, website: Array<{ siteName: string | null, httpUrl: string | null }> }> };
+
+export type GetActiveCollectorManifestIdsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type GetActiveCollectorManifestIdsQuery = { activeCollectorManifestIds: Array<string> };
 
 export type ExportSecurityReportQueryVariables = Exact<{
   id: string;
@@ -293,6 +298,11 @@ export const GetBlocksDocument = new TypedDocumentString(`
     frameworks
     sourceCodeUrl
     connections
+    connectionDetails {
+      target
+      kind
+      description
+    }
     docs {
       siteName
       httpUrl
@@ -329,6 +339,32 @@ export const useGetBlocksQuery = <
 useGetBlocksQuery.document = GetBlocksDocument;
 
 useGetBlocksQuery.getKey = (variables?: GetBlocksQueryVariables) => variables === undefined ? ['GetBlocks'] : ['GetBlocks', variables];
+
+export const GetActiveCollectorManifestIdsDocument = new TypedDocumentString(`
+    query GetActiveCollectorManifestIds {
+  activeCollectorManifestIds
+}
+    `);
+
+export const useGetActiveCollectorManifestIdsQuery = <
+      TData = GetActiveCollectorManifestIdsQuery,
+      TError = unknown
+    >(
+      variables?: GetActiveCollectorManifestIdsQueryVariables,
+      options?: Omit<UseQueryOptions<GetActiveCollectorManifestIdsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetActiveCollectorManifestIdsQuery, TError, TData>['queryKey'] }
+    ) => {
+    
+    return useQuery<GetActiveCollectorManifestIdsQuery, TError, TData>(
+      {
+    queryKey: variables === undefined ? ['GetActiveCollectorManifestIds'] : ['GetActiveCollectorManifestIds', variables],
+    queryFn: graphqlFetcher<GetActiveCollectorManifestIdsQuery, GetActiveCollectorManifestIdsQueryVariables>(GetActiveCollectorManifestIdsDocument, variables),
+    ...options
+  }
+    )};
+
+useGetActiveCollectorManifestIdsQuery.document = GetActiveCollectorManifestIdsDocument;
+
+useGetActiveCollectorManifestIdsQuery.getKey = (variables?: GetActiveCollectorManifestIdsQueryVariables) => variables === undefined ? ['GetActiveCollectorManifestIds'] : ['GetActiveCollectorManifestIds', variables];
 
 export const ExportSecurityReportDocument = new TypedDocumentString(`
     query ExportSecurityReport($id: String!) {
