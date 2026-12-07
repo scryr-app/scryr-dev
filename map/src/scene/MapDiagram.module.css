@@ -4,7 +4,7 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	color: oklch(96.8% 0.007 247.896);
+	color: var(--foreground);
 }
 
 .loading {

@@ -29,7 +29,7 @@ export interface ThemeAppearance {
 		glowCore: number;
 		glowRim: number;
 	};
-	content?: { text: string; muted: string; link: string; inset: string };
+	content: { text: string; muted: string; link: string; inset: string };
 	shapes: {
 		flatFaces: boolean;
 		cardRadius: number;
@@ -85,11 +85,12 @@ const matte: SurfaceStyle = {
 };
 
 export const industrialAppearance: ThemeAppearance = {
+	content: { text: "#18212b", muted: "#1c2430", link: "#102350", inset: "#ffffff55" },
 	cardPalette: {
-		success: { background: "#dceee2", foreground: "#175b42" },
+		success: { background: "#dceee2", foreground: "#10422f" },
 		info: { background: "#dfebf7", foreground: "#244d72" },
-		alert: { background: "#f7ebd5", foreground: "#704d13" },
-		error: { background: "#fae4de", foreground: "#8b3526" },
+		alert: { background: "#f7ebd5", foreground: "#53390a" },
+		error: { background: "#fae4de", foreground: "#70221a" },
 		critical: { background: "#f7dae0", foreground: "#841e3a" },
 		action: { background: "#285e51", foreground: "#f6fff9" },
 	},
@@ -139,6 +140,7 @@ export const industrialAppearance: ThemeAppearance = {
 };
 
 export const neonAppearance: ThemeAppearance = {
+	content: { text: "#f4efff", muted: "#dcd5eb", link: "#cebbff", inset: "#171020" },
 	cardPalette: {
 		success: { background: "#103a33", foreground: "#9ef6cd" },
 		info: { background: "#202f62", foreground: "#c4d3ff" },
@@ -281,7 +283,7 @@ export const grimoireAppearance: ThemeAppearance = {
 		...matte,
 		metalness: 0,
 		roughness: 0.96,
-		brightness: 1,
+		brightness: 0.32,
 		useBlockColor: true,
 		overlayOpacity: 0,
 		rimHighlight: 0,
@@ -370,7 +372,7 @@ export const celestialAppearance: ThemeAppearance = {
 		clearcoat: 0.18,
 		envMapIntensity: 0.55,
 		emissiveIntensity: 0.04,
-		brightness: 0.44,
+		brightness: 0.1,
 		useBlockColor: true,
 		overlayOpacity: 0.12,
 		rimHighlight: 0.42,
@@ -434,7 +436,7 @@ export const porcelainAppearance: ThemeAppearance = {
 	},
 	content: {
 		text: "#183a67",
-		muted: "#68758a",
+		muted: "#505e72",
 		link: "#205fa4",
 		inset: "rgba(22,58,103,0.07)",
 	},
@@ -526,7 +528,7 @@ export const sunkenAppearance: ThemeAppearance = {
 	},
 	content: {
 		text: "#e7f5ec",
-		muted: "#9dbfb8",
+		muted: "#b3d2cb",
 		link: "#a9e0d8",
 		inset: "rgba(2,24,29,0.3)",
 	},
@@ -561,7 +563,7 @@ export const sunkenAppearance: ThemeAppearance = {
 		transmission: 0.12,
 		envMapIntensity: 0.75,
 		emissiveIntensity: 0.12,
-		brightness: 0.4,
+		brightness: 0.085,
 		useBlockColor: true,
 		overlayOpacity: 0.08,
 		rimHighlight: 0.34,
@@ -626,7 +628,7 @@ export const velvetAppearance: ThemeAppearance = {
 	},
 	content: {
 		text: "#353b34",
-		muted: "#68705f",
+		muted: "#525d49",
 		link: "#356578",
 		inset: "rgba(126,111,62,0.08)",
 	},

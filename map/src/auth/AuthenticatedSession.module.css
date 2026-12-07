@@ -5,14 +5,14 @@
 	border: 0 !important;
 	background: transparent !important;
 	padding: 0.25rem 0.625rem !important;
-	color: oklch(0.968 0.007 247.896);
+	color: var(--foreground);
 	transition:
 		color 0.15s cubic-bezier(0.4, 0, 0.2, 1),
 		background-color 0.15s cubic-bezier(0.4, 0, 0.2, 1),
 		box-shadow 0.15s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .organizationTrigger:focus {
-	box-shadow: 0 0 0 2px oklch(0.789 0.154 211.53);
+	box-shadow: 0 0 0 2px var(--ring);
 }
 .organizationPreview {
 	gap: 0.5rem;
@@ -30,20 +30,18 @@
 	line-height: 1.25rem;
 	font-weight: 500;
 }
-.darkName {
-	color: oklch(0.968 0.007 247.896) !important;
-}
+.darkName,
 .lightName {
-	color: black !important;
+	color: var(--foreground) !important;
 }
 .muted {
-	color: oklch(0.704 0.04 256.788);
+	color: var(--muted-foreground);
 }
 .organizationPopover {
-	border: 1px solid rgb(255 255 255 / 0.1);
-	background: rgb(0 0 0 / 0.75);
-	color: oklch(0.968 0.007 247.896);
-	box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
+	border: 1px solid var(--border);
+	background: var(--popover);
+	color: var(--foreground);
+	box-shadow: 0 25px 50px -12px var(--chrome-shadow);
 	backdrop-filter: blur(40px);
 }
 .accountControls {
@@ -51,16 +49,16 @@
 	align-items: center;
 	gap: 0.125rem;
 	border-radius: 9999px;
-	border: 1px solid rgb(255 255 255 / 0.15);
-	background: rgb(0 0 0 / 0.4);
+	border: 1px solid var(--border);
+	background: var(--popover);
 	padding: 0.25rem 0.375rem;
-	box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+	box-shadow: 0 25px 50px -12px var(--chrome-shadow);
 	backdrop-filter: blur(12px);
 }
 .divider {
 	height: 1.5rem;
 	width: 1px;
-	background: rgb(255 255 255 / 0.1);
+	background: var(--accent);
 }
 .loadingScreen,
 .organizationScreen {
@@ -71,15 +69,15 @@
 }
 .organizationScreen {
 	padding-inline: 1.5rem;
-	color: oklch(0.968 0.007 247.896);
+	color: var(--foreground);
 }
 .spinner {
 	height: 2.25rem;
 	width: 2.25rem;
 	animation: spin 1s linear infinite;
 	border-radius: 9999px;
-	border: 1px solid rgb(255 255 255 / 0.15);
-	border-top-color: oklch(0.865 0.127 207.078);
+	border: 1px solid var(--border);
+	border-top-color: var(--ring);
 }
 @keyframes spin {
 	to {
@@ -96,10 +94,10 @@
 	width: 100%;
 	max-width: 24rem;
 	border-radius: calc(var(--radius) + 4px);
-	border: 1px solid rgb(255 255 255 / 0.1);
-	background: rgb(0 0 0 / 0.5);
+	border: 1px solid var(--border);
+	background: var(--popover);
 	padding: 1.25rem;
-	box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.4);
+	box-shadow: 0 25px 50px -12px var(--chrome-shadow);
 	backdrop-filter: blur(24px);
 }
 .cardHeader {
@@ -114,25 +112,25 @@
 	width: 2.25rem;
 	place-items: center;
 	border-radius: var(--radius);
-	border: 1px solid rgb(255 255 255 / 0.1);
-	background: rgb(255 255 255 / 0.08);
+	border: 1px solid var(--border);
+	background: var(--accent);
 }
 .buildingIcon {
-	color: oklch(0.917 0.08 205.041);
+	color: var(--foreground);
 }
 .heading {
 	font-size: 1rem;
 	line-height: 1.5rem;
 	font-weight: 600;
-	color: white;
+	color: var(--foreground);
 }
 .description {
 	font-size: 0.875rem;
 	line-height: 1.25rem;
-	color: oklch(0.704 0.04 256.788);
+	color: var(--muted-foreground);
 }
 @media (hover: hover) {
 	.organizationTrigger:hover {
-		background: rgb(255 255 255 / 0.1) !important;
+		background: var(--accent) !important;
 	}
 }

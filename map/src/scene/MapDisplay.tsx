@@ -27,7 +27,7 @@ import {
 import { MapConnection, useReducedConnectionMotion } from "./MapConnection";
 import { MapFloor } from "./MapFloor";
 import { MapOverview } from "./MapOverview";
-import { darkenHexColor, getRegionColor } from "./mapColors";
+import { getRegionColor } from "./mapColors";
 import { Region, Sign } from "./Region";
 import { useConnectionHover } from "./useConnectionHover";
 import { useMapLayout } from "./useMapLayout";
@@ -62,7 +62,6 @@ function MapRegions({ layout }: { layout: LayoutResult }) {
 						p3={p3}
 						p4={p4}
 						color={groupColor}
-						labelColor={darkenHexColor(groupColor)}
 						zIndex={groupIndex}
 					/>
 				);
@@ -82,13 +81,7 @@ function MapRegionSigns({ layout }: { layout: LayoutResult }) {
 
 				return (
 					<group key={`sign-${group.id}`} position={[(p3[0] + p4[0]) / 2, p3[1] + 0.42, p3[2]]}>
-						<Sign
-							label={group.tag}
-							color={signColor}
-							labelColor={darkenHexColor(signColor)}
-							fontSize={0.36}
-							margin={0.2}
-						/>
+						<Sign label={group.tag} color={signColor} fontSize={0.36} margin={0.2} />
 					</group>
 				);
 			})}

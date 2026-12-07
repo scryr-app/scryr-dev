@@ -1,5 +1,7 @@
 import { Text } from "@react-three/drei/core/Text";
 
+import { sceneLabelOutline } from "@/theme/sceneColors";
+import { currentTheme } from "@/theme/theme";
 import { BLOCK_LABEL_LIFT } from "./dimensions";
 
 const TOP_LABEL_FONT_SIZE = 0.28;
@@ -32,6 +34,8 @@ export function TopLabel({ icon, name, fontColor, hh, width }: TopLabelProps) {
 			rotation={[-Math.PI / 2, 0, 0]}
 			fontSize={TOP_LABEL_FONT_SIZE}
 			color={fontColor}
+			outlineWidth="6%"
+			outlineColor={sceneLabelOutline(currentTheme.scene, fontColor)}
 			anchorX="center"
 			anchorY="middle"
 			whiteSpace="nowrap"

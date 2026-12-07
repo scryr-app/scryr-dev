@@ -13,6 +13,7 @@ import { useMapTray } from "@/cards/MapTrayContext";
 import type { TestOutcomeScale } from "@/cards/TestResults";
 import type { GetBlocksQuery } from "@/graphql/generated";
 import { CardType } from "@/graphql/schema.generated";
+import { sceneLabelColor } from "@/theme/sceneColors";
 import { currentTheme } from "@/theme/theme";
 import { CardSlots } from "./CardSlots";
 import { BLOCK_DIMENSIONS } from "./dimensions";
@@ -64,7 +65,12 @@ export function Block({
 	color = currentTheme.surface,
 	name = "",
 	icon = "",
-	fontColor = currentTheme.fontColor,
+	fontColor = sceneLabelColor(
+		currentTheme.scene,
+		currentTheme.fontColor,
+		color,
+		currentTheme.appearance.textures.wallBrightness,
+	),
 	width = BLOCK_DIMENSIONS.width,
 	height = BLOCK_DIMENSIONS.height,
 	depth = BLOCK_DIMENSIONS.depth,

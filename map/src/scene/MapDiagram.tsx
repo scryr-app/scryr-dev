@@ -37,7 +37,7 @@ function MovingThemeLight() {
 	return (
 		<directionalLight
 			ref={light}
-			color={motion === "orbit" ? "#e5c47b" : "#8ee8d8"}
+			color={currentTheme.scene["--scene-moving-light"]}
 			intensity={0.28}
 		/>
 	);
@@ -132,7 +132,7 @@ export function MapDiagram() {
 				/>
 			</DiagramSurface>
 			{isLoading && (
-				<div className={styles.loading} style={{ color: currentTheme.fontColor }}>
+				<div className={styles.loading} style={{ color: "var(--foreground)" }}>
 					<Loading />
 				</div>
 			)}

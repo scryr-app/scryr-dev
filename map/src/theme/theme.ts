@@ -1,3 +1,7 @@
+import { cardTokens } from "./cardColors";
+import { chromeTokens } from "./chrome";
+import { sceneColors } from "./sceneColors";
+import { consoleTokens } from "./console";
 import { useSyncExternalStore } from "react";
 import { isLocalAuthMode } from "@/auth/env";
 import {
@@ -64,9 +68,11 @@ export type DiagramMode = "light" | "dark";
 
 export class Theme {
 	private attributes: ThemeAttributes;
+	readonly scene: ReturnType<typeof sceneColors>;
 
 	constructor(attributes: ThemeAttributes) {
 		this.attributes = attributes;
+		this.scene = sceneColors(attributes);
 	}
 
 	get id() {
@@ -249,50 +255,89 @@ export class Theme {
 
 	// Additional derived colors for UI elements
 	get cardTextColor(): string {
-		return this.appearance.content?.text ?? "#FFFFFF";
+		return this.appearance.content.text;
 	}
 
 	get cardMutedTextColor() {
-		return this.appearance.content?.muted ?? "rgba(255,255,255,0.40)";
+		return this.appearance.content.muted;
 	}
 	get cardLinkColor() {
-		return this.appearance.content?.link ?? "#93c5fd";
+		return this.appearance.content.link;
 	}
 	get cardInsetColor() {
-		return this.appearance.content?.inset ?? "rgba(0,0,0,0.22)";
+		return this.appearance.content.inset;
 	}
 
 	get cardHighlightColor(): string {
-		return "#ffffff";
+		return this.scene["--scene-material-highlight"];
 	}
 
 	get innerWallColor(): string {
-		return "#ffffff";
+		return this.scene["--scene-material-highlight"];
 	}
 
 	get errorColor(): string {
-		return "#ff0000";
+		return this.scene["--scene-error"];
 	}
 
 	toCSSVariables(): Record<string, string> {
 		return {
-			// Basic colors
-			"--alpha": this.dawnColor,
-			"--beta": this.duskColor,
-			"--gamma": this.tideColor,
-			"--delta": this.groveColor,
-			"--epsilon": this.pulseColor,
-			"--zeta": this.flareColor,
-			"--eta": this.emberColor,
-			"--theta": this.mistColor,
-			"--iota": this.driftColor,
-			"--kappa": this.slateColor,
-
-			// Diagram basics
-			"--background": this.background,
-			"--surface": this.surface,
-			"--font-face": this.fontFace,
-			"--font-color": this.fontColor,
+			...chromeTokens(this.console, this.appearance.cardPalette),
+			...cardTokens(this.appearance),
+			...consoleTokens(this.console),
+			...this.scene,
+			"--block-dawn": this.dawnColor,
+			"--block-dusk": this.duskColor,
+			"--block-tide": this.tideColor,
+			"--block-grove": this.groveColor,
+			"--block-pulse": this.pulseColor,
+			"--block-flare": this.flareColor,
+			"--block-ember": this.emberColor,
+			"--block-mist": this.mistColor,
+			"--block-drift": this.driftColor,
+			"--block-slate": this.slateColor,
+			"--region-alpha": this.regionAlphaColor,
+			"--region-beta": this.regionBetaColor,
+			"--region-gamma": this.regionGammaColor,
+			"--region-delta": this.regionDeltaColor,
+			"--region-epsilon": this.regionEpsilonColor,
+			"--region-zeta": this.regionZetaColor,
+			"--region-eta": this.regionEtaColor,
+			"--region-theta": this.regionThetaColor,
+			"--region-iota": this.regionIotaColor,
+			"--region-kappa": this.regionKappaColor,
+			"--scene-connection": this.connectionColor,
+			"--scene-floor-even": this.appearance.floor.tiles[0],
+			"--scene-floor-odd": this.appearance.floor.tiles[1],
+			"--scene-grid-major": this.appearance.floor.gridMajor,
+			"--scene-grid-minor": this.appearance.floor.gridMinor,
+			"--scene-light-sky": this.appearance.lighting.hemisphere.sky,
+			"--scene-light-ground": this.appearance.lighting.hemisphere.ground,
+			"--scene-light-key": this.appearance.lighting.key.color,
+			...Object.fromEntries(
+				this.appearance.lighting.fill.map((light, i) => [
+					`--scene-light-fill-${i + 1}`,
+					light.color,
+				]),
+			),
+			...Object.fromEntries(
+				this.appearance.lighting.reflections.map((light, i) => [
+					`--scene-light-reflection-${i + 1}`,
+					light.color,
+				]),
+			),
+			...Object.fromEntries(
+				Object.entries({
+					"--scene-paper": this.appearance.textures.paperColor,
+					"--scene-wall-sheen": this.appearance.walls.sheenColor,
+					"--scene-inner-wall-sheen": this.appearance.innerWalls.sheenColor,
+					"--scene-card-sheen": this.appearance.cards.sheenColor,
+				}).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
+			),
+			"--diagram-background": this.background,
+			"--diagram-surface": this.surface,
+			"--card-background": this.surface,
+			"--diagram-label": this.fontColor,
 		};
 	}
 }
@@ -560,4 +605,19 @@ export function setThemePreset(id: ThemeId): void {
 	if (currentTheme.id === id) return;
 	currentTheme = new Theme(ThemePresets[id]);
 	for (const listener of listeners) listener();
+}
+
+let previousTokens: Record<string, string> = {};
+
+export function applyDocumentTheme() {
+	const root = document.documentElement;
+	root.style.colorScheme = currentTheme.diagramMode;
+	const tokens = currentTheme.toCSSVariables();
+	for (const name of Object.keys(previousTokens)) {
+		if (!(name in tokens)) root.style.removeProperty(name);
+	}
+	previousTokens = tokens;
+	for (const [name, value] of Object.entries(tokens)) {
+		root.style.setProperty(name, value);
+	}
 }

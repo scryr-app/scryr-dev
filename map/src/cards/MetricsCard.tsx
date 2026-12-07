@@ -1,6 +1,5 @@
 import { type MouseEvent, useContext, useEffect, useId, useState } from "react";
 import { CardType, MetricStatus } from "@/graphql/schema.generated";
-import { useTheme } from "@/theme/theme";
 import sharedStyles from "./CardContent.module.css";
 import { CardCloseButton, CardContentInteractiveContext, CardTitle } from "./CardTitle";
 import { cardTypes, type MetricsCardData } from "./cardTypes";
@@ -341,7 +340,6 @@ export function MetricsCard({
 	diagramCommitSha,
 }: Pick<MetricsCardData, "reports" | "performance"> & { diagramCommitSha?: string | null }) {
 	const interactive = useContext(CardContentInteractiveContext);
-	const { isDarkDiagram } = useTheme();
 	const [now, setNow] = useState(() => Date.now());
 	const [cursorTime, setCursorTime] = useState<number | null>(null);
 	const [selectedTime, setSelectedTime] = useState<number | null>(null);
@@ -388,7 +386,7 @@ export function MetricsCard({
 				</div>
 			)}
 			<div
-				className={isDarkDiagram ? `${sharedStyles.sections} dark` : sharedStyles.sections}
+				className={sharedStyles.sections}
 				inert={!interactive}
 				onPointerLeave={() => setCursorTime(null)}
 			>

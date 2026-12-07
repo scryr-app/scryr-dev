@@ -1,3 +1,4 @@
+import { cardSurfaceColor } from "@/theme/cardColors";
 import type { ReactNode } from "react";
 import * as THREE from "three";
 import { currentTheme } from "@/theme/theme";
@@ -58,12 +59,7 @@ export function CardSlot({
 		.lerp(new THREE.Color(currentTheme.cardHighlightColor), isActive ? 0.42 : 0.24)
 		.getStyle();
 
-	const { cards: appearance, textures } = currentTheme.appearance;
-	const surfaceColor = new THREE.Color(
-		textures.paperColor ?? (appearance.useBlockColor ? blockColor : cardColor),
-	)
-		.multiplyScalar(appearance.brightness)
-		.getStyle();
+	const surfaceColor = cardSurfaceColor(currentTheme.appearance, blockColor, cardColor);
 
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: THREE.Group is not an HTML element; onClick is a valid R3F pointer event
@@ -95,7 +91,7 @@ export function CardSlot({
 					>
 						<planeGeometry args={[cardWidth, cardHeight]} />
 						<meshBasicMaterial
-							color="#93c5fd"
+							color={currentTheme.scene["--scene-selection"]}
 							transparent
 							opacity={isSlotHovered ? 0.2 : 0.09}
 							depthWrite={false}
