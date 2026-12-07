@@ -15,7 +15,7 @@ export function CardCloseButton() {
 	const enlarge = useContext(CardTitleContext);
 	const action = close ?? enlarge;
 	if (!action) return null;
-	const label = close ? "Close focus mode" : "Enlarge card";
+	const label = close ? "Close card" : "Enlarge card";
 	return (
 		<button
 			type="button"
@@ -49,7 +49,7 @@ export function CardTitle({ icon, children }: { icon: ReactNode; children: React
 					className={styles.titleButton}
 					onClick={enlarge}
 					aria-label={block ? undefined : "Enlarge card"}
-					title={block ? "Close focus mode" : undefined}
+					title={block ? "Close card" : undefined}
 				>
 					{title}
 				</button>

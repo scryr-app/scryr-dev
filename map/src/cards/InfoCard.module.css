@@ -1,0 +1,34 @@
+@container (min-width: 640px) {
+	.card {
+		padding: 16px;
+	}
+
+	.sections,
+	.serviceDetails {
+		gap: 12px;
+	}
+
+	.sections[data-columns="two"] {
+		grid-template-columns: minmax(0, 2fr) minmax(13rem, 1fr);
+	}
+
+	.serviceDetails {
+		--description-preview-lines: 12;
+		padding: 12px;
+	}
+
+	.metadata {
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+		gap: 8px;
+	}
+
+	.technicalPanels {
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+		gap: 12px;
+	}
+
+	.technologyIcon {
+		width: 32px;
+		height: 32px;
+	}
+}

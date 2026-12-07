@@ -1,0 +1,80 @@
+.endpoints {
+	display: grid;
+	gap: 6px;
+	margin: 0;
+}
+
+.endpoint {
+	min-width: 0;
+	padding: 6px 8px;
+	border: 1px solid color-mix(in srgb, var(--card-link) 65%, transparent);
+	border-radius: 6px;
+	background: color-mix(in srgb, var(--card-link) 10%, var(--card-inset));
+}
+
+.endpoint :is(dt, dd) {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+}
+
+.endpoint dt {
+	color: var(--card-muted);
+	font-size: 0.85em;
+	font-weight: 600;
+}
+
+.endpoint dt svg {
+	flex: none;
+	color: var(--card-link);
+}
+
+.endpoint dd {
+	flex-wrap: wrap;
+	justify-content: space-between;
+	margin: 2px 0 0;
+	font-size: 1.1em;
+	font-weight: 700;
+}
+
+.endpoint code,
+.command {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.command {
+	padding: 5px 8px;
+	border-radius: 6px;
+	background: color-mix(in srgb, var(--card-text) 8%, transparent);
+}
+
+.services,
+.sections {
+	align-content: start;
+	align-items: start;
+}
+
+.notice {
+	grid-column: 1 / -1;
+}
+
+@container (min-width: 340px) {
+	.endpoints {
+		grid-template-columns: max-content minmax(0, 1fr);
+	}
+}
+
+@container (min-width: 720px) {
+	.sections[data-has-logs="true"] {
+		grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+	}
+
+	.logs pre {
+		max-height: clamp(10rem, 30cqw, 26rem);
+	}
+
+	.services {
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+	}
+}

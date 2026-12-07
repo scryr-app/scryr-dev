@@ -38,7 +38,8 @@ export function CardSurface({
 }) {
 	// Html uses a separate DOM root; keep card data hooks on the app query cache.
 	const queryClient = useQueryClient();
-	const { focusedIds, expandedId, isSelecting, cards, focusCard, closeFocus } = useCardFocus();
+	const { focusedIds, expandedId, isSelecting, cards, focusCard, removeCard } = useCardFocus();
+	const closeCard = () => removeCard(focusId);
 	const visibleIds = expandedId ? [expandedId] : focusedIds;
 	const focused = visibleIds.includes(focusId);
 	const interactive = !isSelecting && (focused || (!focusedIds.length && hovered));
@@ -153,14 +154,14 @@ export function CardSurface({
 							value={
 								titleInteractive || interactive
 									? () => {
-											if (focusedIds.includes(focusId)) closeFocus();
+											if (focusedIds.includes(focusId)) closeCard();
 											else focusCard(focusId);
 										}
 									: null
 							}
 						>
 							<CardContentInteractiveContext.Provider value={interactive || !!canScroll}>
-								<CardCloseContext.Provider value={focused ? closeFocus : null}>
+								<CardCloseContext.Provider value={focused ? closeCard : null}>
 									<CardContentFocusedContext.Provider value={focused}>
 										<CardFocusedBlockContext.Provider value={focused ? card?.blockId : undefined}>
 											{children}

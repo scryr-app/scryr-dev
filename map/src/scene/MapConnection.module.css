@@ -1,3 +1,7 @@
+.tooltipLayer {
+	pointer-events: none;
+}
+
 .tooltip {
 	box-sizing: border-box;
 	width: max-content;

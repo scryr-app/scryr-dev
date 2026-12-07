@@ -103,6 +103,7 @@ export function CardSlots({
 							isSlotHovered={hover?.key === key}
 							scrollWhenDocked={[
 								CardType.Health,
+								CardType.Metrics,
 								CardType.Vulnerabilities,
 								CardType.Secrets,
 								CardType.Runtime,

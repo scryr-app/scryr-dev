@@ -46,6 +46,9 @@ pub struct VerificationCase {
     pub name: String,
     /// Group or class containing this test.
     pub suite: String,
+    /// Source file path relative to the repository root, when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_path: Option<String>,
     /// Normalized outcome: passed, failed, error, or skipped.
     pub status: String,
     /// Elapsed seconds when provided by the runner.

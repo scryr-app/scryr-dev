@@ -2051,6 +2051,10 @@ type VerificationCase {
 	"""
 	suite: String!
 	"""
+	Source file path relative to the repository root, when known.
+	"""
+	sourcePath: String
+	"""
 	Normalized outcome: passed, failed, error, or skipped.
 	"""
 	status: String!

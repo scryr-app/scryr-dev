@@ -13,6 +13,7 @@ import {
 	getTestOutcomeScale,
 	type TestOutcomeScale,
 	TestOutcomeChart,
+	TestOutcomeTotals,
 	TestResults,
 } from "./TestResults";
 
@@ -66,6 +67,7 @@ export function HealthCard({
 				<CardTitle icon={<TestsIcon aria-hidden="true" />}>{label}</CardTitle>
 				<CardCloseButton />
 			</header>
+			<TestOutcomeTotals verifications={verifications} diagramCommitSha={diagramCommitSha} />
 			{verifications.length > 1 ? (
 				<TestOutcomeChart
 					verifications={verifications}
@@ -114,6 +116,7 @@ export function HealthCard({
 								verification={verification}
 								scale={outcomeScale}
 								diagramCommitSha={diagramCommitSha}
+								showReporterCounts={verifications.length > 1}
 								onShowConnection={
 									target && onShowConnection && verificationConnections?.has(target)
 										? () => onShowConnection(target)
