@@ -46,6 +46,13 @@ fn validate_cases(cases: &[VerificationCase], expected: [u64; 4]) -> Result<(), 
         {
             return Err("invalid test case duration".into());
         }
+        if case.source_path.as_deref().is_some_and(|path| {
+            path.len() > 4096
+                || path.contains(['\\', ':', '\0', '\r', '\n'])
+                || path.split('/').any(|part| matches!(part, "" | "." | ".."))
+        }) {
+            return Err("invalid test source path".into());
+        }
         counts[bucket] += 1;
     }
     if counts != expected {

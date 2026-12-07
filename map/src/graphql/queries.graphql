@@ -39,6 +39,7 @@ query GetBlocks($scryIdentifier: String, $sample: String) {
 						cases {
 							name
 							suite
+							sourcePath
 							status
 							durationSeconds
 							output

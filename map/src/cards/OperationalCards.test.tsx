@@ -98,7 +98,15 @@ it("charts current JUnit reports and marks missing or stale reports", () => {
 					verification: {
 						name: "Integration tests",
 						connection: null,
-						result: { ...result, commitSha: "b".repeat(40) },
+						result: { ...result, passing: 5, failing: 0, errors: 2, skipped: 3 },
+					},
+				},
+				{
+					...emptyHealth,
+					verification: {
+						name: "Previous tests",
+						connection: null,
+						result: { ...result, commitSha: "b".repeat(40), passing: 100 },
 					},
 				},
 				{
@@ -108,10 +116,16 @@ it("charts current JUnit reports and marks missing or stale reports", () => {
 			]}
 		/>,
 	);
+	const totals = within(screen.getByLabelText("Total test outcomes"));
+	expect(totals.getByText("Total Passed").nextElementSibling?.textContent).toBe("8");
+	expect(totals.getByText("Total Failed").nextElementSibling?.textContent).toBe("1");
+	expect(screen.getByText("2 errors · 3 skipped")).toBeDefined();
 	const chart = within(screen.getByRole("figure", { name: "JUnit Test Summaries" }));
-	for (const name of ["Unit tests", "Integration tests", "Browser journeys"]) {
+	for (const name of ["Unit tests", "Integration tests", "Previous tests", "Browser journeys"]) {
 		expect(chart.getByText(`${name} JUnit`)).toBeDefined();
 	}
+	expect(chart.getByText("3 passed · 1 failed")).toBeDefined();
+	expect(chart.getByText("5 passed · 0 failed")).toBeDefined();
 	expect(chart.getAllByLabelText("3 passed, 1 failed, 0 errors, 0 skipped")).toHaveLength(1);
 	expect(chart.getAllByText("No results for this commit.")).toHaveLength(2);
 });

@@ -3,7 +3,7 @@
 	line-height: 1.5;
 }
 .preview {
-	max-height: 12em;
+	max-height: calc(var(--description-preview-lines, 8) * 1lh);
 	overflow: hidden;
 }
 .preview[data-expanded="true"] {

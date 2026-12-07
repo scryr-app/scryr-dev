@@ -13,6 +13,10 @@
 	margin: 6px 0 0;
 }
 
+.facts > div {
+	display: contents;
+}
+
 .facts dt,
 .limit,
 .note {
@@ -23,6 +27,43 @@
 	margin: 0;
 }
 
+.primaryFact dd {
+	font-size: var(--card-value-size);
+	font-weight: 650;
+	font-variant-numeric: tabular-nums;
+}
+
+.primaryFact .limit {
+	font-size: var(--card-detail-size);
+	font-weight: normal;
+}
+
 .note {
 	margin: 6px 0 0;
+}
+
+@container (min-width: 28rem) {
+	.facts {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 8px;
+	}
+
+	.facts > .primaryFact,
+	.facts > .runFact {
+		display: block;
+	}
+
+	.primaryFact {
+		padding: 8px;
+		border-radius: 6px;
+		background: color-mix(in srgb, var(--card-text) 7%, transparent);
+	}
+
+	.primaryFact .limit {
+		display: block;
+	}
+
+	.runFact {
+		grid-column: 1 / -1;
+	}
 }

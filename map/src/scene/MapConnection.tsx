@@ -4,6 +4,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CurvePath, LineCurve3, Vector3 } from "three";
 import { ConnectionType, type BlockConnection } from "@/graphql/generated";
+import { CARD_HTML_Z_RANGE } from "@/cards/CardFocusScene";
 import { currentTheme } from "@/theme/theme";
 import { ConnectionPulse } from "./ConnectionPulse";
 import { Line } from "./Line";
@@ -22,6 +23,7 @@ const connectionKinds = {
 } as const;
 
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
+const tooltipZIndex = CARD_HTML_Z_RANGE[0] / 2 + 1;
 
 function subscribeToReducedMotion(onChange: () => void) {
 	const media = window.matchMedia(reducedMotionQuery);
@@ -99,8 +101,8 @@ export function MapConnection({
 			{hover && (
 				<Html
 					position={hover.point}
-					zIndexRange={[1000000, 1000000]}
-					pointerEvents="none"
+					zIndexRange={[tooltipZIndex, tooltipZIndex]}
+					wrapperClass={styles.tooltipLayer}
 					calculatePosition={(_object, _camera, { width }) => {
 						const margin = Math.min(168, width * 0.4);
 						return [Math.max(margin, Math.min(width - margin, hover.x)), hover.y];
