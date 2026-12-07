@@ -4,6 +4,7 @@ import type { Group } from "three";
 import * as THREE from "three";
 import { GlowFrame } from "@/components/GlowFrame";
 import { useCrystalGlowTexture, useGroundTexture, useWallTexture } from "@/theme/textures";
+import { sceneLabelColor, sceneLabelOutline } from "@/theme/sceneColors";
 import { currentTheme } from "@/theme/theme";
 
 export interface RegionProps {
@@ -49,8 +50,8 @@ export interface SignProps {
  */
 export function Sign({
 	label,
-	color = "#2d2421",
-	labelColor = "#f5f0eb",
+	color = currentTheme.scene["--scene-sign"],
+	labelColor = currentTheme.scene["--scene-sign-text"],
 	fontSize = 0.5,
 	margin = 0.04,
 }: SignProps) {
@@ -60,6 +61,12 @@ export function Sign({
 	const signColor = currentTheme.appearance.regions.signColor ?? color;
 	const signTexture = useWallTexture(signColor);
 	const glowTexture = useCrystalGlowTexture();
+	const ink = sceneLabelColor(
+		currentTheme.scene,
+		currentTheme.appearance.regions.labelColor ?? labelColor,
+		signColor,
+		currentTheme.appearance.textures.wallBrightness,
+	);
 	const signMaterial = currentTheme.appearance.walls;
 
 	return (
@@ -67,7 +74,7 @@ export function Sign({
 			<mesh>
 				<boxGeometry args={[signWidth, signHeight, signDepth]} />
 				<meshPhysicalMaterial
-					color={signTexture ? "#ffffff" : signColor}
+					color={signTexture ? currentTheme.scene["--scene-material-neutral"] : signColor}
 					map={signTexture ?? undefined}
 					{...signMaterial}
 					emissive={signColor}
@@ -81,7 +88,9 @@ export function Sign({
 			<Text
 				position={[0, 0.03, signDepth / 2 + 0.001]}
 				fontSize={fontSize}
-				color={currentTheme.appearance.regions.labelColor ?? labelColor}
+				color={ink}
+				outlineWidth="6%"
+				outlineColor={sceneLabelOutline(currentTheme.scene, ink)}
 				anchorX="center"
 				anchorY="middle"
 			>
@@ -101,9 +110,9 @@ export function Region({
 	p2,
 	p3,
 	p4,
-	color = "#d4a574",
+	color = currentTheme.scene["--scene-region"],
 	label,
-	labelColor = "#2d2421",
+	labelColor = currentTheme.scene["--scene-sign-text"],
 	labelSize = 0.156,
 	opacity = 1,
 	shading = "subtle",
@@ -211,7 +220,7 @@ export function Region({
 			{/* Use white when vertex colors or texture carry the color, to avoid double-multiply */}
 			<mesh quaternion={quaternion} geometry={planeGeometry} receiveShadow renderOrder={zIndex}>
 				<meshPhysicalMaterial
-					color={groundTexture ? "#ffffff" : regionColor}
+					color={groundTexture ? currentTheme.scene["--scene-material-neutral"] : regionColor}
 					map={groundTexture ?? undefined}
 					{...regionMaterial}
 					emissive={regionColor}

@@ -14,10 +14,10 @@
 	min-width: 280px;
 	overflow-y: auto;
 	border-radius: calc(var(--radius) + 4px);
-	border: 1px solid rgb(255 255 255 / 15%);
-	background: rgb(0 0 0 / 70%);
+	border: 1px solid var(--border);
+	background: var(--popover);
 	padding: 0.375rem;
-	box-shadow: 0 25px 50px -12px rgb(0 0 0 / 25%);
+	box-shadow: 0 25px 50px -12px var(--chrome-shadow);
 	backdrop-filter: blur(12px);
 	animation: slideUp 150ms ease-out;
 }
@@ -27,10 +27,10 @@
 	gap: 0.125rem;
 	border-radius: 9999px;
 	padding: 0.25rem 0.375rem;
-	background: rgb(0 0 0 / 40%);
+	background: var(--popover);
 	backdrop-filter: blur(12px);
-	border: 1px solid rgb(255 255 255 / 15%);
-	box-shadow: 0 25px 50px -12px rgb(0 0 0 / 25%);
+	border: 1px solid var(--border);
+	box-shadow: 0 25px 50px -12px var(--chrome-shadow);
 }
 .control {
 	position: relative;
@@ -45,12 +45,12 @@
 	flex-direction: column;
 	gap: 0.125rem;
 	border-radius: calc(var(--radius) + 4px);
-	background: rgb(0 0 0 / 70%);
+	background: var(--popover);
 	padding: 0.375rem;
 	font-size: 0.75rem;
 	line-height: 1rem;
-	color: white;
-	box-shadow: 0 25px 50px -12px rgb(0 0 0 / 25%);
+	color: var(--foreground);
+	box-shadow: 0 25px 50px -12px var(--chrome-shadow);
 	backdrop-filter: blur(12px);
 }
 .viewOption {
@@ -66,20 +66,22 @@
 	border-radius: 9999px;
 	width: 2.5rem;
 	height: 2.5rem;
-	color: rgb(255 255 255 / 50%);
+	color: var(--muted-foreground);
 }
 .trayButton.trayButton {
 	transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 .selected.selected {
-	background: rgb(255 255 255 / 20%);
-	color: white;
+	background: var(--selection-surface);
+	outline: 1px solid var(--ring);
+	outline-offset: -1px;
+	color: var(--foreground);
 }
 @media (hover: hover) {
 	.viewButton.viewButton:hover,
 	.trayButton.trayButton:hover {
-		color: white;
-		background: rgb(255 255 255 / 15%);
+		color: var(--foreground);
+		background: var(--accent);
 	}
 }
 .tooltip {
@@ -90,10 +92,10 @@
 	margin-bottom: 0.5rem;
 	padding: 0.25rem 0.625rem;
 	border-radius: calc(var(--radius) - 2px);
-	background: rgb(0 0 0 / 70%);
+	background: var(--popover);
 	backdrop-filter: blur(8px);
-	border: 1px solid rgb(255 255 255 / 15%);
-	color: white;
+	border: 1px solid var(--border);
+	color: var(--foreground);
 	font-size: 0.75rem;
 	line-height: 1rem;
 	font-weight: 500;
@@ -106,7 +108,7 @@
 }
 .shortcut,
 .panShortcut {
-	opacity: 0.5;
+	color: var(--muted-foreground);
 	font-size: 10px;
 	font-family: var(
 		--font-mono,
@@ -119,7 +121,7 @@
 		"Courier New",
 		monospace
 	);
-	border: 1px solid rgb(255 255 255 / 30%);
+	border: 1px solid var(--border);
 	border-radius: 0.25rem;
 	padding-inline: 0.25rem;
 }
@@ -152,7 +154,7 @@
 .zoomInButton,
 .zoomOutButton {
 	display: flex;
-	color: rgb(255 255 255 / 50%);
+	color: var(--muted-foreground);
 	transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
 	cursor: pointer;
 }
@@ -204,14 +206,14 @@
 	.rightButton:hover,
 	.zoomInButton:hover,
 	.zoomOutButton:hover {
-		color: white;
-		background: rgb(255 255 255 / 15%);
+		color: var(--foreground);
+		background: var(--accent);
 	}
 }
 .divider {
 	width: 1px;
 	height: 1.5rem;
-	background: rgb(255 255 255 / 20%);
+	background: var(--accent);
 	margin-inline: 0.375rem;
 }
 @keyframes slideUp {

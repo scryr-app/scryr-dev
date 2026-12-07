@@ -19,18 +19,20 @@
 	align-items: center;
 	justify-content: center;
 	border-radius: 9999px;
-	color: rgb(255 255 255 / 0.6);
+	color: var(--muted-foreground);
 	transition:
 		color 0.15s cubic-bezier(0.4, 0, 0.2, 1),
 		background-color 0.15s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .editorButton:focus-visible {
 	outline: none;
-	box-shadow: 0 0 0 2px rgb(255 255 255 / 0.6);
+	box-shadow: 0 0 0 2px var(--ring);
 }
 .editorButton[aria-pressed="true"] {
-	background: rgb(255 255 255 / 0.15);
-	color: white;
+	background: var(--selection-surface);
+	outline: 1px solid var(--ring);
+	outline-offset: -1px;
+	color: var(--foreground);
 }
 .accountPosition {
 	position: fixed;
@@ -40,7 +42,7 @@
 }
 @media (hover: hover) {
 	.editorButton:hover {
-		background: rgb(255 255 255 / 0.15);
-		color: white;
+		background: var(--accent);
+		color: var(--foreground);
 	}
 }

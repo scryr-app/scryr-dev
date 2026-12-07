@@ -5,9 +5,13 @@ import { currentTheme } from "@/theme/theme";
 import { createFloorTexture } from "./floorTexture";
 
 export function MapFloor() {
+	const inks = currentTheme.scene;
 	const floor = currentTheme.appearance.floor;
 	const floorMaterial = useRef<MeshStandardMaterial>(null);
-	const texture = useMemo(() => createFloorTexture(...floor.tiles, floor.pattern), [floor]);
+	const texture = useMemo(
+		() => createFloorTexture(...floor.tiles, inks, floor.pattern),
+		[floor, inks],
+	);
 	useEffect(() => () => texture?.dispose(), [texture]);
 	useFrame(({ clock }) => {
 		const texture = floorMaterial.current?.map;
@@ -28,7 +32,7 @@ export function MapFloor() {
 				<meshStandardMaterial
 					ref={floorMaterial}
 					map={texture}
-					color="#ffffff"
+					color={currentTheme.scene["--scene-material-neutral"]}
 					transparent
 					opacity={floor.opacity}
 					roughness={floor.roughness}

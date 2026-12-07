@@ -97,8 +97,10 @@
 	overflow-wrap: anywhere;
 	padding: 6px 9px;
 	border-radius: 4px;
-	background: CanvasText;
-	color: Canvas;
+	border: 1px solid var(--border);
+	background: var(--popover);
+	color: var(--popover-foreground);
+	box-shadow: 0 4px 18px var(--chrome-shadow);
 	font:
 		13px/1.4 system-ui,
 		sans-serif;

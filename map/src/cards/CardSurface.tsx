@@ -2,8 +2,7 @@ import { QueryClientContext, useQueryClient } from "@tanstack/react-query";
 import { Html } from "@react-three/drei/web/Html";
 import { useFrame, useThree } from "@react-three/fiber";
 import { type CSSProperties, type ReactNode, useRef } from "react";
-import { Color, FrontSide, type Group, NoBlending } from "three";
-import { currentTheme } from "@/theme/theme";
+import { FrontSide, type Group, NoBlending } from "three";
 import { useCardFocus } from "./CardFocusContext";
 import { CARD_HTML_Z_RANGE, useCardForeground } from "./CardFocusScene";
 import { getCardSurfaceLayout } from "./cardSurfaceLayout";
@@ -56,45 +55,9 @@ export function CardSurface({
 		focused ? visibleIds.length : 0,
 	);
 	const card = cards.find((card) => card.id === focusId);
-	const background = new Color(color);
-	const lightSurface =
-		0.2126 * background.r + 0.7152 * background.g + 0.0722 * background.b > 0.179;
-	// DOM is unlit: legacy white mesh text needs a dark counterpart on light cards.
-	const { cardPalette, content: themeContent } = currentTheme.appearance;
-	const content =
-		themeContent ??
-		(lightSurface
-			? {
-					text: "#18212b",
-					muted: "#374151",
-					link: "#1e40af",
-					inset: "rgba(255,255,255,0.28)",
-				}
-			: {
-					text: "#ffffff",
-					muted: "#e2e8f0",
-					link: "#bfdbfe",
-					inset: "rgba(0,0,0,0.22)",
-				});
 	const themeStyle = {
-		"--card-text": content.text,
-		"--card-muted": content.muted,
-		"--card-link": content.link,
-		"--card-inset": content.inset,
 		"--card-background": color,
-		"--card-status-success": cardPalette.success.background,
-		"--card-status-success-text": cardPalette.success.foreground,
-		"--card-status-info": cardPalette.info.background,
-		"--card-status-info-text": cardPalette.info.foreground,
-		"--card-status-alert": cardPalette.alert.background,
-		"--card-status-alert-text": cardPalette.alert.foreground,
-		"--card-status-error": cardPalette.error.background,
-		"--card-status-error-text": cardPalette.error.foreground,
-		"--card-status-critical": cardPalette.critical.background,
-		"--card-status-critical-text": cardPalette.critical.foreground,
-		"--card-action": cardPalette.action.background,
-		"--card-action-text": cardPalette.action.foreground,
-		backgroundColor: color,
+		backgroundColor: "var(--card-background)",
 		zoom: layout.paintScale,
 		width: layout.pixelWidth,
 		height: layout.pixelHeight,

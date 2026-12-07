@@ -90,16 +90,16 @@
 	border-radius: 50%;
 }
 :is(.distribution, .track, .legend) [data-status="passed"] {
-	background: #2da58a;
+	background: var(--test-passed);
 }
 :is(.distribution, .track, .legend) [data-status="failed"] {
-	background: #e15e76;
+	background: var(--test-failed);
 }
 :is(.distribution, .track, .legend) [data-status="error"] {
-	background: #ce823e;
+	background: var(--test-error);
 }
 :is(.distribution, .track, .legend) [data-status="skipped"] {
-	background: #8794aa;
+	background: var(--test-skipped);
 }
 .chart {
 	margin: 12px 0 0;
@@ -153,7 +153,7 @@
 	gap: 0;
 	mask-image: repeating-linear-gradient(
 		to right,
-		black 0 var(--test-block-fill),
+		currentColor 0 var(--test-block-fill),
 		transparent var(--test-block-fill) var(--test-block-width)
 	);
 }

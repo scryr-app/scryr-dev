@@ -1,3 +1,4 @@
+import { currentTheme } from "@/theme/theme";
 import { type ReactNode, useEffect, useState } from "react";
 import { getFocusCardId, useCardFocus } from "@/cards/CardFocusContext";
 import { CardSlot, getCardLayout } from "@/cards";
@@ -85,7 +86,7 @@ export function CardSlots({
 						>
 							<boxGeometry args={[0.07, cardHeight, 0.075]} />
 							<meshBasicMaterial
-								color="#93c5fd"
+								color={currentTheme.scene["--scene-selection"]}
 								transparent
 								opacity={isSelecting ? 0.28 : 0}
 								depthWrite={false}

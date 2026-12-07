@@ -1,19 +1,16 @@
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { EditorView } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
-import { consoleTextColor } from "@/theme/console";
 import type { Theme } from "@/theme/theme";
 
 export function createThemeExtensions(theme: Theme) {
-	const palette = theme.console;
-	const ink = consoleTextColor;
 	return [
 		EditorView.theme(
 			{
 				"&": {
 					height: "100%",
-					backgroundColor: palette.background,
-					color: ink(palette.text),
+					backgroundColor: "var(--editor-background)",
+					color: "var(--editor-text)",
 					fontSize: "12px",
 				},
 				".cm-scroller": {
@@ -25,29 +22,29 @@ export function createThemeExtensions(theme: Theme) {
 				".cm-content": {
 					minHeight: "100%",
 					padding: "0",
-					caretColor: palette.accent,
+					caretColor: "var(--editor-accent)",
 				},
 				".cm-line": { padding: "0 0 0 8px" },
 				"&.cm-focused": { outline: "none" },
 				".cm-gutters": {
-					backgroundColor: palette.background,
+					backgroundColor: "var(--editor-background)",
 					border: "none",
-					color: ink(palette.muted),
+					color: "var(--editor-muted)",
 				},
-				".cm-activeLine": { backgroundColor: palette.activeLine },
+				".cm-activeLine": { backgroundColor: "var(--editor-active-line)" },
 				".cm-activeLineGutter": { backgroundColor: "transparent" },
 				".cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection": {
-					backgroundColor: palette.selection,
+					backgroundColor: "var(--editor-selection)",
 				},
-				".cm-cursor, .cm-dropCursor": { borderLeftColor: palette.accent },
+				".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--editor-accent)" },
 				".cm-tooltip": {
-					border: `1px solid ${palette.muted}`,
-					backgroundColor: palette.background,
-					color: ink(palette.text),
+					border: `1px solid var(--editor-muted)`,
+					backgroundColor: "var(--editor-background)",
+					color: "var(--editor-text)",
 				},
 				".cm-tooltip-autocomplete ul li[aria-selected]": {
-					backgroundColor: palette.selection,
-					color: ink(palette.text),
+					backgroundColor: "var(--editor-selection)",
+					color: "var(--editor-text)",
 				},
 				".cm-tooltip-autocomplete": { maxWidth: "320px" },
 			},
@@ -55,28 +52,28 @@ export function createThemeExtensions(theme: Theme) {
 		),
 		syntaxHighlighting(
 			HighlightStyle.define([
-				{ tag: tags.comment, color: ink(palette.comment), fontStyle: "italic" },
-				{ tag: tags.keyword, color: ink(palette.keyword) },
-				{ tag: [tags.string, tags.regexp], color: ink(palette.string) },
+				{ tag: tags.comment, color: "var(--editor-comment)", fontStyle: "italic" },
+				{ tag: tags.keyword, color: "var(--editor-keyword)" },
+				{ tag: [tags.string, tags.regexp], color: "var(--editor-string)" },
 				{
 					tag: [tags.number, tags.bool, tags.null],
-					color: ink(palette.number),
+					color: "var(--editor-number)",
 				},
 				{
 					tag: [tags.typeName, tags.className, tags.namespace],
-					color: ink(palette.type),
+					color: "var(--editor-type)",
 				},
 				{
 					tag: [tags.function(tags.variableName), tags.function(tags.propertyName)],
-					color: ink(palette.function),
+					color: "var(--editor-function)",
 				},
 				{
 					tag: [tags.operator, tags.punctuation, tags.meta],
-					color: ink(palette.operator),
+					color: "var(--editor-operator)",
 				},
 				{
 					tag: tags.invalid,
-					color: ink(palette.number),
+					color: "var(--editor-number)",
 					textDecoration: "underline wavy",
 				},
 			]),

@@ -1,3 +1,4 @@
+import { type SceneColors, translucent } from "@/theme/sceneColors";
 import { CanvasTexture, LinearFilter, NearestFilter, RepeatWrapping, SRGBColorSpace } from "three";
 
 const TEXTURE_SIZE = 256;
@@ -7,6 +8,7 @@ const TILE_SIZE = TEXTURE_SIZE / TILE_COUNT;
 export function createFloorTexture(
 	evenColor: string,
 	oddColor: string,
+	inks: SceneColors,
 	pattern?: "wood" | "stars" | "porcelain" | "seabed" | "velvet",
 ) {
 	if (typeof document === "undefined") {
@@ -36,18 +38,21 @@ export function createFloorTexture(
 			context.fillRect(plank * 64, 0, 64, TEXTURE_SIZE);
 			for (let grain = 0; grain < 28; grain++) {
 				const x = plank * 64 + grain * 2.3;
-				context.strokeStyle = grain % 2 ? "rgba(187,142,79,0.045)" : "rgba(0,0,0,0.12)";
+				context.strokeStyle =
+					grain % 2
+						? translucent(inks["--scene-texture-grain"], 0.045)
+						: translucent(inks["--scene-material-shadow"], 0.12);
 				context.beginPath();
 				context.moveTo(x, 0);
 				context.bezierCurveTo(x + 3, 80, x - 2, 170, x + 1, 256);
 				context.stroke();
 			}
-			context.fillStyle = "rgba(0,0,0,0.35)";
+			context.fillStyle = translucent(inks["--scene-material-shadow"], 0.35);
 			context.fillRect(plank * 64, 0, 1, 256);
 			context.fillRect(plank * 64, plank % 2 ? 160 : 64, 64, 1);
 		}
 	} else if (pattern === "stars") {
-		context.strokeStyle = "rgba(201,170,104,0.22)";
+		context.strokeStyle = translucent(inks["--scene-texture-engraving"], 0.22);
 		context.lineWidth = 0.6;
 		for (const radius of [32, 61, 95, 119]) {
 			context.beginPath();
@@ -55,11 +60,14 @@ export function createFloorTexture(
 			context.stroke();
 		}
 		for (let i = 0; i < 90; i++) {
-			context.fillStyle = i % 11 ? "rgba(220,231,246,0.5)" : "rgba(250,222,151,0.85)";
+			context.fillStyle =
+				i % 11
+					? translucent(inks["--scene-texture-star"], 0.5)
+					: translucent(inks["--scene-texture-star-accent"], 0.85);
 			context.fillRect((i * 79) % 251, (i * 43) % 247, i % 11 ? 1 : 2, i % 11 ? 1 : 2);
 		}
 	} else if (pattern === "porcelain") {
-		context.strokeStyle = "rgba(37,82,145,0.2)";
+		context.strokeStyle = translucent(inks["--scene-texture-engraving"], 0.2);
 		context.lineWidth = 1;
 		for (let i = 0; i <= TEXTURE_SIZE; i += TILE_SIZE) {
 			context.beginPath();
@@ -69,7 +77,7 @@ export function createFloorTexture(
 			context.lineTo(TEXTURE_SIZE, i);
 			context.stroke();
 		}
-		context.strokeStyle = "rgba(190,150,64,0.2)";
+		context.strokeStyle = translucent(inks["--scene-texture-ornament"], 0.2);
 		for (let i = 16; i < TEXTURE_SIZE; i += 64) {
 			context.beginPath();
 			context.arc(i, i, 9, 0, Math.PI * 2);
@@ -85,7 +93,7 @@ export function createFloorTexture(
 				[5, 0.12],
 				[1.5, 0.3],
 			]) {
-				context.strokeStyle = `rgba(153,239,250,${alpha})`;
+				context.strokeStyle = translucent(inks["--scene-texture-wave"], alpha);
 				context.lineWidth = width;
 				context.beginPath();
 				for (let x = 0; x <= TEXTURE_SIZE; x += 2) {
@@ -101,7 +109,10 @@ export function createFloorTexture(
 		for (let i = 0; i < 2200; i++) {
 			const x = (i * 73.17) % TEXTURE_SIZE;
 			const y = (i * 41.39) % TEXTURE_SIZE;
-			context.fillStyle = i % 3 ? "rgba(239,222,255,0.04)" : "rgba(50,24,63,0.035)";
+			context.fillStyle =
+				i % 3
+					? translucent(inks["--scene-texture-fiber"], 0.04)
+					: translucent(inks["--scene-texture-depth"], 0.035);
 			context.fillRect(x, y, 0.7, 2);
 		}
 	}

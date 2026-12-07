@@ -1,7 +1,6 @@
 import { LoaderCircle, Play, RefreshCw, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useManifestEditor } from "@/graphql/useManifestEditor";
-import { consoleTextColor } from "@/theme/console";
 import { useTheme } from "@/theme/theme";
 import styles from "./PyodideConsole.module.css";
 import { PythonCodeEditor } from "./PythonCodeEditor";
@@ -42,7 +41,6 @@ export function PyodideConsole({
 }: PyodideConsoleProps) {
 	const editor = useManifestEditor(isOpen);
 	const theme = useTheme();
-	const palette = theme.console;
 	const [position, setPosition] = useState<PanelPosition>({ x: 16, y: 72 });
 	const panelRef = useRef<HTMLElement | null>(null);
 	const gesture = useRef<PanelGesture | null>(null);
@@ -126,8 +124,8 @@ export function PyodideConsole({
 				left: position.x,
 				top: position.y,
 				width: panelWidth,
-				backgroundColor: palette.panel,
-				color: consoleTextColor(palette.text),
+				backgroundColor: "var(--editor-panel)",
+				color: "var(--editor-text)",
 			}}
 			className={styles.panel}
 		>
@@ -161,7 +159,7 @@ export function PyodideConsole({
 						This source is read-only in the current session.
 					</div>
 				)}
-				<div className={styles.editor} style={{ backgroundColor: palette.background }}>
+				<div className={styles.editor} style={{ backgroundColor: "var(--editor-background)" }}>
 					<PythonCodeEditor value={editor.code} onChange={editor.setCode} theme={theme} />
 				</div>
 				<footer className={styles.footer}>
@@ -193,8 +191,8 @@ export function PyodideConsole({
 								disabled={!editor.doc?.writable || editor.running || editor.conflict}
 								className={styles.runButton}
 								style={{
-									backgroundColor: palette.accent,
-									color: consoleTextColor(palette.background),
+									backgroundColor: "var(--editor-accent)",
+									color: "var(--editor-background)",
 								}}
 							>
 								{editor.running ? (

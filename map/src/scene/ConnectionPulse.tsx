@@ -1,3 +1,4 @@
+import type { SceneColors } from "@/theme/sceneColors";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import {
@@ -52,13 +53,13 @@ export function ConnectionPulse({
 	flow,
 	index,
 	active,
-	dark,
+	colors,
 }: {
 	path: CurvePath<Vector3>;
 	flow: ConnectionFlow;
 	index: number;
 	active: boolean;
-	dark: boolean;
+	colors: SceneColors;
 }) {
 	const position = useRef<BufferAttribute>(null);
 	const sparkle = useRef<BufferAttribute>(null);
@@ -76,10 +77,10 @@ export function ConnectionPulse({
 	const uniforms = useMemo(
 		() => ({
 			viewportHeight: { value: 1 },
-			haloColor: { value: new Color(dark ? "#a981ff" : "#6225c8") },
-			coreColor: { value: new Color(dark ? "#dffcff" : "#1784c8") },
+			haloColor: { value: new Color(colors["--scene-pulse-halo"]) },
+			coreColor: { value: new Color(colors["--scene-pulse-core"]) },
 		}),
-		[dark],
+		[colors],
 	);
 	const length = path.getLength();
 	const travel = Math.max(2.4, Math.min(9, length / (active ? 2.2 : 1.2)));

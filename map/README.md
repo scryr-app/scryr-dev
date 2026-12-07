@@ -126,6 +126,8 @@ Each preset in `src/theme/theme.ts` owns its mode and palette. Its typed
 shapes, materials, lighting, floor, regions, connections, and view. Add a preset
 and appearance definition to extend the chooser; mode is never stored separately.
 
+`Theme.toCSSVariables()` supplies semantic colors on the document root at startup and on each theme change, including portaled controls and card DOM roots. Use those properties in DOM styles. WebGL materials and canvas textures consume the corresponding resolved theme colors directly. Card backgrounds also inherit the rendered block tint. See [Map color tokens](THEME-COLORS.md) for the full inventory and values for each preset.
+
 Each `ThemeAppearance.cardPalette` defines foreground and background pairs for card
 status and actions. Card surfaces expose these as `--card-status-<tone>`,
 `--card-status-<tone>-text`, `--card-action`, and `--card-action-text`.
