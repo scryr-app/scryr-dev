@@ -105,6 +105,11 @@ Set `SCRYR_LOCAL_RUNTIME_MANIFESTS` to a colon-separated list of additional
 trusted local `index.scry` paths to enable actions for diagrams from other
 checkouts. Those commands run from their own manifest directory.
 
+If another checkout already owns port 4300, set `SCRYR_LOCAL_RUNTIME_PORT`
+when starting the additional runner and set `VITE_SCRYR_LOCAL_RUNTIME_PORT`
+to the same port in that Map checkout's local Vite environment. Keep the
+runner's `SCRYR_LOCAL_API_PORT` and `SCRYR_LOCAL_MAP_PORT` aligned with its stack.
+
 ### Generation and builds
 
 ```bash

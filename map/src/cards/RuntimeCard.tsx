@@ -26,7 +26,8 @@ type ServiceStatus = {
 	canStop?: boolean;
 };
 
-const runner = "http://127.0.0.1:4300";
+const runtimePort = Number(import.meta.env.VITE_SCRYR_LOCAL_RUNTIME_PORT ?? 4300);
+const runner = `http://127.0.0.1:${runtimePort}`;
 const servicesQueryKey = ["local-runtime"] as const;
 const { icon: RuntimeIcon } = cardTypes[CardType.Runtime];
 

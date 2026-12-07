@@ -7,7 +7,10 @@ import { setTimeout as delay } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
 
 const host = "127.0.0.1";
-const port = 4300;
+const port = Number(process.env.SCRYR_LOCAL_RUNTIME_PORT ?? 4300);
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+	throw new Error("SCRYR_LOCAL_RUNTIME_PORT must be a TCP port between 1 and 65535.");
+}
 const authority = `${host}:${port}`;
 const origin = `http://${authority}`;
 const serviceId = /^[a-z0-9][a-z0-9._-]{0,127}$/u;

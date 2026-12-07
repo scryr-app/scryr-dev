@@ -1,6 +1,6 @@
 ---
 name: scryr-local-development
-description: Implement and verify Scryr changes in the main worktree against the user's running OSS development stack. Use for local Scryr implementation, browser or API validation, explicit worktree requests, and sibling example repositories such as ex-northwind-commerce or ex-legacy-crm.
+description: Start, implement, and verify Scryr in the local OSS development stack. Use for stack startup, local Scryr implementation, browser or API validation, explicit worktree requests, and sibling examples such as ex-northwind-commerce or ex-legacy-crm.
 ---
 
 # Scryr local development
@@ -13,18 +13,20 @@ description: Implement and verify Scryr changes in the main worktree against the
 ## Test using the running OSS stack
 
 - Use the user's `mise run contribute:oss` stack in their other terminal. Check the UI at `http://127.0.0.1:3000` and server readiness at `http://127.0.0.1:8000/ready`. The API is at `http://127.0.0.1:8000/graphql`. Confirm the stack serves the intended checkout and picked up the change before reporting a live test result. Exercise the changed behavior in the browser, through the API, or with the CLI as appropriate.
+- Treat the [Northwind refresh](#populate-or-refresh-northwind-in-oss) as part of every requested OSS stack startup.
 - Leave the user's processes running. If the stack is unreachable, serves a different checkout, or fails to reload, diagnose and run the independent checks. Report the live validation gap. Start or restart a stack only when requested. For an explicitly requested separate worktree, use isolated runtime state and check port availability before starting any stack.
 - Run relevant component checks and the verification required by `AGENTS.md`. Report those results alongside any live behavior verified.
 
-## Populate a new worktree's OSS stack with Northwind
+## Populate or refresh Northwind in OSS
 
-After a new worktree's OSS API is ready, use its compiled Scryr CLI to upload Northwind Commerce and collect its reports before handing over the URL.
+Every time you bring up the local Scryr OSS stack, run the Northwind refresh below once the API is ready. This applies to plain stack startup requests, restarts, reused databases, and isolated worktrees. Also run it when refreshing or troubleshooting Northwind in an already running stack. A ready API is only the first check. Before handing back the Map URL, verify current-revision data and working Runtime controls.
 
 1. Set the CLI path to the absolute path of the just-built worktree binary (`crystal/target/debug/scryr` for `contribute:oss`). Set the endpoint to that worktree's loopback `/graphql` URL and reserve a directory under the worktree's `.cache` for the CLI's managed state.
 2. From the `ex-northwind-commerce` checkout root, capture its `git rev-parse HEAD` and run `"$scryr_cli" push --endpoint "$endpoint" --git-commit-sha "$revision" --scryr-dir "$scryr_state"`. This executes the checkout's `index.scry`.
-3. Follow Northwind's README to generate the report inputs for that revision. Run `mise run health:demo` for the API, cache, and payments JUnit reports, and generate the web unit and Playwright reports. Run `mise run security:scan` to generate fresh Trivy reports. If Trivy is missing, use `mise run --tool github:aquasecurity/trivy@VERSION security:scan` with the version pinned in Northwind's CI. The Health demo includes intentional test failures, errors, and skips.
-4. Use `index.scry` to find the collector names. Run `"$scryr_cli" collect "$collector" --endpoint "$endpoint" --git-commit-sha "$revision" --scryr-dir "$scryr_state"` for each collector. Run the local report collectors even if a GitHub delivery collector is blocked by credentials or connectivity.
-5. Verify the diagram and local report revisions through the local API. Check that GitHub delivery observations were recorded. Include any collectors that could not upload in the handoff.
+3. Follow Northwind's README to regenerate report inputs from the revision you uploaded. Run `mise run health:demo` for the API, cache, and payments JUnit reports, and generate the storefront unit and Playwright reports. The demo includes intentional failures, errors, and skips. Run `mise run security:scan` for all four Trivy reports, `mise run security:grype` for the storefront SARIF report, and `mise run settings:collect` for the settings reports. If Trivy is unavailable, use `mise run --tool github:aquasecurity/trivy@VERSION security:scan` with the version pinned in Northwind's CI.
+4. Bring up the real local telemetry dependencies using Northwind's README. Register Northwind with `SCRYR_LOCAL_RUNTIME_MANIFESTS`. Check the active Map's `VITE_SCRYR_LOCAL_RUNTIME_PORT` before starting the runner and match it with `SCRYR_LOCAL_RUNTIME_PORT`. The default is 4300. Match the runner's Scryr API and Map ports to the displayed stack. Start both Northwind services through the runner. Use the Map origin to verify status and a **Probe** action for each service.
+5. Use the collector names in `index.scry`. Run `"$scryr_cli" collect "$collector" --endpoint "$endpoint" --git-commit-sha "$revision" --scryr-dir "$scryr_state"` for every declared collector, including tests, vulnerabilities, settings, delivery, and metrics. Continue the other collectors if a dependency or collection fails. Generate read-only catalog requests across at least two API export intervals to populate rate and latency series. Keep `scryr collect --watch` running against the same endpoint and revision for live updates.
+6. Verify the displayed diagram revision, current JUnit and vulnerability report counts, settings and delivery observations, and non-null metrics samples through the running API. A successful manifest upload or a visible card alone does not verify its data. Report any collector or service that remains blocked.
 
 ## Resolve example repositories
 
