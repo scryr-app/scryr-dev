@@ -123,13 +123,13 @@ it("keeps version-only metadata in the body and shows a working close button onl
 		within(screen.getByRole("region", { name: "Service details" })).getByText("v1.2.3"),
 	).toBeTruthy();
 	expect(screen.queryByText("No service details provided.")).toBeNull();
-	expect(screen.queryByRole("button", { name: "Close focus mode" })).toBeNull();
+	expect(screen.queryByRole("button", { name: "Close card" })).toBeNull();
 	view.rerender(
 		<CardCloseContext.Provider value={close}>
 			<InfoCard version="1.2.3" />
 		</CardCloseContext.Provider>,
 	);
-	const button = screen.getByRole("button", { name: "Close focus mode" });
+	const button = screen.getByRole("button", { name: "Close card" });
 	expect(button.closest("header")).toBeTruthy();
 	fireEvent.click(button);
 	expect(close).toHaveBeenCalledOnce();

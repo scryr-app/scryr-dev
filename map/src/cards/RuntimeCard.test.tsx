@@ -35,12 +35,55 @@ it("shows the declared command and sends only the service ID and action", async 
 		</QueryClientProvider>,
 	);
 	expect(screen.getByText("mise run api")).toBeDefined();
-	expect(screen.getByText("8000 → http://127.0.0.1:8100")).toBeDefined();
+	expect(screen.getByText("8000 → 8100")).toBeDefined();
+	expect(screen.getByText("http://127.0.0.1:8100")).toBeDefined();
+	expect(await screen.findByRole("button", { name: "Probe Sample API" })).toBeDefined();
 	fireEvent.click(await screen.findByRole("button", { name: "Start Sample API" }));
 	expect(await screen.findByText("Start requested.")).toBeDefined();
 	expect(fetchRuntime).toHaveBeenCalledWith(
 		"http://127.0.0.1:4300/api/action",
 		expect.objectContaining({ body: JSON.stringify({ id: service.id, action: "start" }) }),
+	);
+});
+
+it("enables Stop only while the runner owns the service", async () => {
+	const ready = {
+		id: "sample-api",
+		name: "Sample API",
+		state: "Ready",
+		detail: "HTTP 200",
+		canStop: true,
+		canRestart: true,
+	};
+	const fetchRuntime = vi.fn(async (_url: string, init?: RequestInit) =>
+		init?.method === "POST"
+			? Response.json({
+					...ready,
+					state: "Stopped",
+					detail: "No listener",
+					canStop: false,
+					canRestart: false,
+					canStart: true,
+				})
+			: Response.json([ready]),
+	);
+	vi.stubGlobal("fetch", fetchRuntime);
+	render(
+		<QueryClientProvider client={new QueryClient()}>
+			<RuntimeCard serviceIds={[ready.id]} services={[]} />
+		</QueryClientProvider>,
+	);
+	const stop = await screen.findByRole<HTMLButtonElement>("button", { name: "Stop Sample API" });
+	expect(stop.disabled).toBe(false);
+	fireEvent.click(stop);
+	await screen.findByText("Stopped");
+	expect(stop.disabled).toBe(true);
+	expect(screen.getByRole<HTMLButtonElement>("button", { name: "Start Sample API" }).disabled).toBe(
+		false,
+	);
+	expect(fetchRuntime).toHaveBeenCalledWith(
+		"http://127.0.0.1:4300/api/action",
+		expect.objectContaining({ body: JSON.stringify({ id: ready.id, action: "stop" }) }),
 	);
 });
 
@@ -64,7 +107,8 @@ it("copies a TCP service's local address", async () => {
 			<RuntimeCard serviceIds={[service.id]} services={[service]} />
 		</QueryClientProvider>,
 	);
-	expect(screen.getByText("6379 → tcp://[::1]:16379")).toBeDefined();
+	expect(screen.getByText("6379 → 16379")).toBeDefined();
+	expect(screen.getByText("tcp://[::1]:16379")).toBeDefined();
 	fireEvent.click(screen.getByRole("button", { name: "Copy Sample cache local address" }));
 	expect(
 		await screen.findByRole("button", { name: "Copied Sample cache local address" }),

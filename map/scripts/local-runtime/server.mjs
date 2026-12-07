@@ -13,6 +13,11 @@ const origin = `http://${authority}`;
 const serviceId = /^[a-z0-9][a-z0-9._-]{0,127}$/u;
 const loopbackHosts = new Set([host, "[::1]"]);
 const logLimit = 16 * 1024;
+const operationStates = new Map([
+	["start", "Starting"],
+	["restart", "Restarting"],
+	["stop", "Stopping"],
+]);
 
 function loadServices(config) {
 	if (!Array.isArray(config.services) || config.services.length === 0) {
@@ -135,8 +140,9 @@ async function stopService(service) {
 	processGroup.stopping ??= terminateGroup(processGroup);
 	try {
 		await processGroup.stopping;
-	} finally {
 		if (service.processGroup === processGroup) service.processGroup = undefined;
+	} finally {
+		processGroup.stopping = undefined;
 	}
 }
 
@@ -197,7 +203,7 @@ async function observe(service, includeLogs) {
 	const managed = signalGroup(service.processGroup, 0);
 	const starting = managed && Date.now() - service.processGroup.startedAt < 60_000;
 	let state = "Stopped";
-	if (service.operation) state = service.operation === "restart" ? "Restarting" : "Starting";
+	if (service.operation) state = operationStates.get(service.operation);
 	else if (check.ready) state = managed ? "Ready" : "Ready · external";
 	else if (check.listening) state = managed ? "Unhealthy" : "Unhealthy · external";
 	else if (service.error) state = "Failed";
@@ -211,6 +217,7 @@ async function observe(service, includeLogs) {
 		checkedAt: new Date().toISOString(),
 		canStart: !service.operation && !managed && !check.listening,
 		canRestart: !service.operation && managed,
+		canStop: !service.operation && managed,
 		logs: logs?.length ? stripVTControlCharacters(logs.toString("utf8")) : undefined,
 	};
 }
@@ -251,7 +258,7 @@ async function actionRequest(request, response, services, isClosing) {
 	}
 	if (!service) return send(response, 404, { error: "Unknown service." });
 	if (action === "check") return send(response, 200, await observe(service, true));
-	if (action !== "start" && action !== "restart") {
+	if (!operationStates.has(action)) {
 		return send(response, 400, { error: "Unknown action." });
 	}
 	if (isClosing() || service.operation) {
@@ -259,13 +266,15 @@ async function actionRequest(request, response, services, isClosing) {
 	}
 	const managed = signalGroup(service.processGroup, 0);
 	if (action === "start" && managed) return send(response, 409, { error: "Already managed." });
-	if (action === "restart" && !managed) {
-		return send(response, 409, { error: "Restart requires a process started by this runner." });
+	if (action !== "start" && !managed) {
+		const verb = action === "stop" ? "Stop" : "Restart";
+		return send(response, 409, { error: `${verb} requires a process started by this runner.` });
 	}
 	service.operation = action;
 	try {
-		if (action === "restart") await stopService(service);
-		await startService(service, isClosing, action === "restart");
+		if (action !== "start") await stopService(service);
+		if (action !== "stop") await startService(service, isClosing, action === "restart");
+		else service.error = undefined;
 	} catch (error) {
 		return send(response, 409, { error: error.message });
 	} finally {

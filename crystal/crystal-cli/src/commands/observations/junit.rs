@@ -8,7 +8,8 @@ use std::{path::Path, time::SystemTime};
 /// Read the complete XML file and use its modification time as the observation time.
 fn read_report(path: &str, directory: &Path) -> Result<(ReportData, SystemTime), String> {
     let (xml, modified) = local_report::read(path, directory, "JUnit")?;
-    let data = super::parsers::tests(&[xml], "junit")
+    let report_path = directory.join(path);
+    let data = super::parsers::tests([(Some(report_path.as_path()), xml.as_str())], "junit")
         .map_err(|error| format!("{}: {error}", directory.join(path).display()))?;
     Ok((data, modified))
 }

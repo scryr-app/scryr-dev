@@ -74,11 +74,12 @@ This mode does not start a local Rust server.
 
 Run `mise run contribute:oss:runtime` from the checkout root to enable actions
 for services declared in the local `index.scry`. Open Map and select **Runtime**
-in the Scryr diagram to view startup commands and ports and to **Start**,
-**Restart**, or **Check** a service. The card shows the last check beneath each
-service name and recent output from managed services in **Logs**. Start Map
-from the terminal with `mise run contribute:oss:map` if it is down. A service started in another
-terminal can be checked on the card and restarted from its original terminal.
+in the Scryr diagram to view startup commands and ports and to **Start**, **Stop**,
+**Restart**, or **Probe** a service. The card shows the last probe beneath each
+service name and recent output from managed services in **Logs**. Start Map from
+the terminal with `mise run contribute:oss:map` if it is down. Probe works for a
+service started in another terminal. Stop and Restart require a service started
+by the runner.
 
 Each `LocalService` declares the foreground command, loopback readiness URL,
 and optional internal service port in Python. The runner loads the local

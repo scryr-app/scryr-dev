@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, Play, RotateCw } from "lucide-react";
+import { CircleCheck, Link, Network, Play, RotateCw, Square } from "lucide-react";
 import { useContext } from "react";
 import { isLocalAuthMode } from "@/auth/env";
 import { Button } from "@/components/button";
@@ -9,10 +9,11 @@ import type { CardStatusTone } from "@/theme/appearance";
 import styles from "./CardContent.module.css";
 import { CardCloseButton, CardContentInteractiveContext, CardTitle } from "./CardTitle";
 import { cardTypes, type ManifestCard } from "./cardTypes";
+import runtimeStyles from "./RuntimeCard.module.css";
 
 type RuntimeCardData = Extract<ManifestCard, { __typename: "RuntimeCard" }>;
 type Service = RuntimeCardData["services"][number];
-type ServiceAction = "start" | "restart" | "check";
+type ServiceAction = "start" | "restart" | "stop" | "check";
 type ServiceStatus = {
 	id: string;
 	name: string;
@@ -22,6 +23,7 @@ type ServiceStatus = {
 	logs?: string;
 	canStart?: boolean;
 	canRestart?: boolean;
+	canStop?: boolean;
 };
 
 const runner = "http://127.0.0.1:4300";
@@ -33,15 +35,17 @@ const statusTones = new Map<string, CardStatusTone>([
 	["Ready · external", "success"],
 	["Starting", "info"],
 	["Restarting", "info"],
+	["Stopping", "info"],
 	["Unhealthy", "alert"],
 	["Unhealthy · external", "alert"],
 	["Unconfigured", "alert"],
 	["Failed", "critical"],
 ]);
 const actions = {
-	start: { label: "Start", Icon: Play },
-	restart: { label: "Restart", Icon: RotateCw },
-	check: { label: "Check", Icon: CircleCheck },
+	start: { label: "Start", pending: "Starting…", Icon: Play },
+	restart: { label: "Restart", pending: "Restarting…", Icon: RotateCw },
+	stop: { label: "Stop", pending: "Stopping…", Icon: Square },
+	check: { label: "Probe", pending: "Probing…", Icon: CircleCheck },
 } as const;
 
 async function runtimeRequest<T>(path: string, init?: RequestInit): Promise<T> {
@@ -87,32 +91,34 @@ function ServiceControls({
 	});
 	const name = definition?.name ?? status?.name ?? id;
 	const health = definition ? URL.parse(definition.health) : null;
-	const localPort = health?.port || (health?.protocol === "http:" ? "80" : "");
+	const isHttp = health?.protocol === "http:";
+	const localPort = health?.port || (isHttp ? "80" : "");
 	const localAddress =
 		health && localPort ? `${health.protocol}//${health.hostname}:${localPort}` : null;
 	const checkedAt = status?.checkedAt;
-	const checking = run.isPending && run.variables === "check";
-	const tone = checking ? "info" : statusTones.get(status?.state ?? "");
+	const pendingState = run.isPending ? actions[run.variables].pending : undefined;
+	const tone = pendingState ? "info" : statusTones.get(status?.state ?? "");
 	const canRun = Boolean(status && status.state !== "Unconfigured");
 	const allowed = {
 		start: status?.canStart,
 		restart: status?.canRestart,
+		stop: status?.canStop,
 		check: canRun,
 	};
 
 	return (
 		<section className={styles.panel} aria-label={name}>
 			<h3>{name}</h3>
-			<p className={styles.runtimeStatus} aria-busy={checking}>
+			<p className={styles.runtimeStatus} aria-busy={run.isPending}>
 				<span>
 					<strong className={styles.cardStatus} data-tone={tone}>
-						{checking ? "Checking…" : (status?.state ?? "Status unavailable")}
+						{pendingState ?? status?.state ?? "Status unavailable"}
 					</strong>
-					{status && <> · {status.detail}</>}
+					{!pendingState && status && <> · {status.detail}</>}
 				</span>
 				{checkedAt && (
 					<span className={`${styles.evidenceDetails} ${styles.runtimeCheckedAt}`}>
-						Checked at{" "}
+						Probed at{" "}
 						<time dateTime={checkedAt} title={new Date(checkedAt).toLocaleString()}>
 							{new Date(checkedAt).toLocaleTimeString()}
 						</time>
@@ -121,21 +127,36 @@ function ServiceControls({
 			</p>
 			{definition && (
 				<div className={styles.serviceDetails}>
-					<code>{definition.start.map(quoteArgument).join(" ")}</code>
 					{localAddress && (
-						<dl className={styles.metadata}>
-							<div className={styles.chip}>
-								<dt>Port</dt>
-								<dd className={`${styles.metadataValue} ${styles.runtimeEndpoint}`}>
-									<span>
-										{definition.servicePort ? `${definition.servicePort} → ` : ""}
-										{localAddress}
-									</span>
+						<dl className={runtimeStyles.endpoints}>
+							<div className={runtimeStyles.endpoint}>
+								<dt>
+									<Network size={16} aria-hidden="true" />
+									{definition.servicePort ? "Service → local port" : "Local port"}
+								</dt>
+								<dd>
+									<code>
+										{definition.servicePort
+											? `${definition.servicePort} → ${localPort}`
+											: localPort}
+									</code>
+								</dd>
+							</div>
+							<div className={runtimeStyles.endpoint}>
+								<dt>
+									<Link size={16} aria-hidden="true" />
+									{isHttp ? "Local URL" : "Local address"}
+								</dt>
+								<dd className={styles.runtimeEndpoint}>
+									<code>{localAddress}</code>
 									<CopyButton value={localAddress} label={`${name} local address`} />
 								</dd>
 							</div>
 						</dl>
 					)}
+					<code className={runtimeStyles.command}>
+						{definition.start.map(quoteArgument).join(" ")}
+					</code>
 				</div>
 			)}
 			{canRun && (
@@ -201,17 +222,25 @@ export function RuntimeCard({
 				<CardTitle icon={<RuntimeIcon aria-hidden="true" />}>Runtime</CardTitle>
 				<CardCloseButton />
 			</header>
-			<div className={styles.sections} inert={!interactive}>
+			<div
+				className={`${styles.sections} ${runtimeStyles.sections}`}
+				data-has-logs={local && rows.length > 0}
+				inert={!interactive}
+			>
 				{local && status.isError && (
-					<p role="status" className={styles.empty}>
+					<p role="status" className={`${styles.empty} ${runtimeStyles.notice}`}>
 						Local runner unavailable. Start it with <code>mise run contribute:oss:runtime</code>.
 					</p>
 				)}
-				{rows.map((row) => (
-					<ServiceControls key={row.id} {...row} />
-				))}
+				{rows.length > 0 && (
+					<div className={`${styles.sections} ${runtimeStyles.services}`}>
+						{rows.map((row) => (
+							<ServiceControls key={row.id} {...row} />
+						))}
+					</div>
+				)}
 				{local && rows.length > 0 && (
-					<section className={styles.panel} aria-label="Logs">
+					<section className={`${styles.panel} ${runtimeStyles.logs}`} aria-label="Logs">
 						<h3>Logs</h3>
 						<div className={styles.runtimeLogs}>
 							{rows.map(({ id, definition, status: serviceStatus }) => (

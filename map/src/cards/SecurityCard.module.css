@@ -142,6 +142,11 @@
 .summaryPanel p {
 	margin: 0;
 }
+.summaryPanel p {
+	font-size: var(--card-value-size);
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
 .findingsSection {
 	position: relative;
 }

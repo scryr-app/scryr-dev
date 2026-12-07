@@ -20,6 +20,7 @@ const observation = {
 		{
 			name: "Browse products",
 			suite: "Catalog",
+			sourcePath: null,
 			output: null,
 			durationSeconds: 0.03,
 			status: "passed",
@@ -27,6 +28,7 @@ const observation = {
 		{
 			name: "Submit order",
 			suite: "Checkout",
+			sourcePath: "web/e2e/storefront.spec.ts",
 			output: null,
 			durationSeconds: 1.15,
 			status: "failed",
@@ -113,9 +115,8 @@ it("uses the suite label and shows failures and the failing connection", () => {
 	expect(details?.open).toBe(true);
 	fireEvent.click(disclosure);
 	expect(details?.open).toBe(false);
-	expect(screen.getByRole("link", { name: "Open run" }).getAttribute("href")).toBe(
-		observation.reportUrl,
-	);
+	expect(screen.queryByRole("link", { name: "Open run" })).toBeNull();
+	expect(screen.getAllByText("web/e2e/storefront.spec.ts")).not.toHaveLength(0);
 	fireEvent.click(screen.getByRole("button", { name: "Show failing connection" }));
 	expect(onShowConnection).toHaveBeenCalledOnce();
 });
@@ -160,6 +161,7 @@ it("counts file segments in tens and moves the count with the pointer", () => {
 	const cases = Array.from({ length: 25 }, (_, index) => ({
 		name: `test ${index}`,
 		suite: "tests/catalog.ts",
+		sourcePath: null,
 		status: "passed",
 		durationSeconds: null,
 		output: null,
@@ -271,8 +273,8 @@ it("copies the Needs attention file path", async () => {
 			diagramCommitSha={commitSha}
 		/>,
 	);
-	fireEvent.click(screen.getAllByRole("button", { name: "Copy Checkout" })[0]);
-	await waitFor(() => expect(writeText).toHaveBeenCalledWith("Checkout"));
+	fireEvent.click(screen.getAllByRole("button", { name: "Copy web/e2e/storefront.spec.ts" })[0]);
+	await waitFor(() => expect(writeText).toHaveBeenCalledWith("web/e2e/storefront.spec.ts"));
 });
 
 it("expands individual tests and attention entries to show recorded result excerpts", () => {

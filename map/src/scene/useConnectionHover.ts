@@ -38,17 +38,21 @@ export function useConnectionHover(routes: Route[]) {
 
 		const clear = () => setHover(undefined);
 		const move = (event: PointerEvent) => {
+			if (
+				event.target instanceof Element &&
+				event.target.closest("[data-connection-hover-ignore]")
+			) {
+				clear();
+				return;
+			}
 			const { left, top, width, height } = canvas.getBoundingClientRect();
 			const x = event.clientX - left;
 			const y = event.clientY - top;
-			if (
-				event.buttons ||
-				event.pointerType === "touch" ||
-				x < 0 ||
-				x > width ||
-				y < 0 ||
-				y > height
-			) {
+			if (event.buttons || event.pointerType === "touch") {
+				clear();
+				return;
+			}
+			if (x < 0 || x > width || y < 0 || y > height) {
 				clear();
 				return;
 			}
@@ -87,9 +91,11 @@ export function useConnectionHover(routes: Route[]) {
 
 				bestDistance = distance;
 				worldPoint.lerpVectors(from, to, startFraction + fraction * (endFraction - startFraction));
-				hit = { id, point: worldPoint.toArray(), x: closestX, y: closestY };
+				hit = { id, point: worldPoint.toArray(), x: Math.round(closestX), y: Math.round(closestY) };
 			}
-			setHover((current) => (current?.id === hit?.id ? current : hit));
+			setHover((current) =>
+				current?.id === hit?.id && current?.x === hit?.x && current?.y === hit?.y ? current : hit,
+			);
 		};
 		const leave = (event: PointerEvent) => {
 			if (event.relatedTarget === null) clear();
@@ -99,12 +105,16 @@ export function useConnectionHover(routes: Route[]) {
 		// Capture without consuming the event so cards keep their interactions.
 		window.addEventListener("pointermove", move, true);
 		window.addEventListener("pointerdown", clear, true);
+		window.addEventListener("pointercancel", clear, true);
 		window.addEventListener("pointerout", leave, true);
+		window.addEventListener("wheel", clear, true);
 		window.addEventListener("blur", clear);
 		return () => {
 			window.removeEventListener("pointermove", move, true);
 			window.removeEventListener("pointerdown", clear, true);
+			window.removeEventListener("pointercancel", clear, true);
 			window.removeEventListener("pointerout", leave, true);
+			window.removeEventListener("wheel", clear, true);
 			window.removeEventListener("blur", clear);
 		};
 	}, [camera, canvas, routes]);

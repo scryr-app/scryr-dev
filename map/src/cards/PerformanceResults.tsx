@@ -52,38 +52,48 @@ export function PerformanceResults({
 			)}
 			{currentResult && (
 				<dl className={styles.facts}>
-					<dt>Throughput</dt>
-					<dd>{number.format(currentResult.requestsPerSecond)} requests/sec</dd>
-					<dt>p95 latency</dt>
-					<dd>
-						{number.format(currentResult.p95Ms)} ms{" "}
-						<span className={styles.limit}>
-							(&lt; {number.format(currentResult.p95LimitMs)} ms required)
-						</span>
-					</dd>
-					<dt>HTTP error rate</dt>
-					<dd>
-						{percent.format(currentResult.errorRate)}{" "}
-						<span className={styles.limit}>
-							(&lt; {percent.format(currentResult.errorRateLimit)} required)
-						</span>
-					</dd>
-					<dt>Tested commit</dt>
-					<dd>
-						<code>{currentResult.commitSha}</code>
-					</dd>
+					<div className={styles.primaryFact}>
+						<dt>Throughput</dt>
+						<dd>{number.format(currentResult.requestsPerSecond)} requests/sec</dd>
+					</div>
+					<div className={styles.primaryFact}>
+						<dt>p95 latency</dt>
+						<dd>
+							{number.format(currentResult.p95Ms)} ms{" "}
+							<span className={styles.limit}>
+								(&lt; {number.format(currentResult.p95LimitMs)} ms required)
+							</span>
+						</dd>
+					</div>
+					<div className={styles.primaryFact}>
+						<dt>HTTP error rate</dt>
+						<dd>
+							{percent.format(currentResult.errorRate)}{" "}
+							<span className={styles.limit}>
+								(&lt; {percent.format(currentResult.errorRateLimit)} required)
+							</span>
+						</dd>
+					</div>
+					<div className={styles.runFact}>
+						<dt>Tested commit</dt>
+						<dd>
+							<code>{currentResult.commitSha}</code>
+						</dd>
+					</div>
 					{runId && (
-						<>
+						<div className={styles.runFact}>
 							<dt>Run</dt>
 							<dd>
 								<code>{runId}</code>
 							</dd>
-						</>
+						</div>
 					)}
-					<dt>Tested at</dt>
-					<dd>
-						<time dateTime={currentResult.observedAt}>{currentResult.observedAt}</time>
-					</dd>
+					<div className={styles.runFact}>
+						<dt>Tested at</dt>
+						<dd>
+							<time dateTime={currentResult.observedAt}>{currentResult.observedAt}</time>
+						</dd>
+					</div>
 				</dl>
 			)}
 			{currentResult?.reportUrl && (

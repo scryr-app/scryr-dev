@@ -7,12 +7,58 @@
 	gap: 8px;
 }
 .summary output {
-	font-weight: 650;
+	font-size: 0.85em;
+	font-weight: 600;
 }
-.total {
-	font-size: 1.8em;
+.chartLabel {
+	align-items: center;
+}
+.summary {
+	flex-wrap: wrap;
+}
+.outcomeTotals {
+	margin-bottom: 8px;
+}
+.outcomeTokens {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0;
+}
+.outcomeTokens > div {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	padding: 4px 8px;
+	border-radius: 6px;
+}
+.outcomeTokens [data-tone="success"] {
+	background: var(--card-status-success);
+	color: var(--card-status-success-text);
+}
+.outcomeTokens [data-tone="failure"] {
+	background: var(--card-status-error);
+	color: var(--card-status-error-text);
+}
+.outcomeTokens dt {
+	font-size: var(--card-detail-size);
+	font-weight: 600;
+	line-height: 1.2;
+}
+.outcomeTokens dd {
+	margin: 0;
+	font-size: var(--card-section-size);
+	font-weight: 700;
 	line-height: 1;
 	font-variant-numeric: tabular-nums;
+}
+.outcomeTotals dd {
+	font-size: calc(var(--card-value-size) + 0.2rem);
+}
+.otherOutcomes {
+	margin: 3px 0 0;
+	color: var(--card-muted);
+	font-size: var(--card-detail-size);
 }
 .distribution,
 .track {
@@ -83,8 +129,9 @@
 	white-space: normal;
 }
 .outcomeChart .chartLabel small {
-	flex-shrink: 0;
+	flex-shrink: 1;
 	font-variant-numeric: tabular-nums;
+	text-align: end;
 }
 .reportChart {
 	container-type: inline-size;

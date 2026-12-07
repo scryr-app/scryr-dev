@@ -1,6 +1,110 @@
 //! Strict parsers for common CI artifact formats.
 use crystal_core::reports::{ReportData, VerificationCase};
-use std::collections::BTreeMap;
+use std::{
+    cell::OnceCell,
+    collections::{BTreeMap, HashMap},
+    path::{Component, Path, PathBuf},
+    process::Command,
+};
+
+/// Resolve runner paths against the checkout without publishing absolute paths.
+struct TestSourcePaths {
+    root: PathBuf,
+    report_dir: PathBuf,
+    tracked: OnceCell<Vec<PathBuf>>,
+}
+
+impl TestSourcePaths {
+    /// Prefer the report's checkout, then the caller's checkout for downloaded reports.
+    fn new(report_path: &Path) -> Option<Self> {
+        let report_dir = report_path.canonicalize().ok()?.parent()?.to_path_buf();
+        let current_dir = std::env::current_dir().ok();
+        let root = report_dir
+            .ancestors()
+            .chain(current_dir.as_deref().into_iter().flat_map(Path::ancestors))
+            .find(|directory| directory.join(".git").exists())?
+            .to_path_buf();
+        Some(Self {
+            root,
+            report_dir,
+            tracked: OnceCell::new(),
+        })
+    }
+
+    /// Keep only existing files inside this repository, including through symlinks.
+    fn repository_path(&self, path: &Path) -> Option<String> {
+        let path = path.canonicalize().ok()?;
+        let relative = path.strip_prefix(&self.root).ok()?;
+        path.is_file()
+            .then(|| relative.to_str().map(|path| path.replace('\\', "/")))
+            .flatten()
+            .filter(|path| path.len() <= 4096 && !path.contains([':', '\r', '\n']))
+    }
+
+    /// Resolve either a project-relative path or an unambiguous tracked path suffix.
+    fn find(&self, path: &str) -> Option<String> {
+        let path = path.replace('\\', "/");
+        let path = Path::new(&path);
+        if path.is_absolute() {
+            return self.repository_path(path);
+        }
+        if path.as_os_str().is_empty()
+            || path
+                .components()
+                .any(|part| !matches!(part, Component::Normal(_) | Component::CurDir))
+        {
+            return None;
+        }
+        let direct = self
+            .report_dir
+            .ancestors()
+            .take_while(|directory| directory.starts_with(&self.root))
+            .chain(std::iter::once(self.root.as_path()))
+            .find_map(|directory| self.repository_path(&directory.join(path)));
+        direct.or_else(|| {
+            let tracked = self.tracked.get_or_init(|| {
+                Command::new("git")
+                    .current_dir(&self.root)
+                    .args(["ls-files", "-z"])
+                    .output()
+                    .ok()
+                    .filter(|output| output.status.success())
+                    .map_or_else(Vec::new, |output| {
+                        output
+                            .stdout
+                            .split(|byte| *byte == 0)
+                            .filter_map(|bytes| std::str::from_utf8(bytes).ok())
+                            .map(PathBuf::from)
+                            .collect()
+                    })
+            });
+            let mut matches = tracked.iter().filter(|file| file.ends_with(path));
+            let only = matches.next()?;
+            if matches.next().is_some() {
+                return None;
+            }
+            self.repository_path(&self.root.join(only))
+        })
+    }
+
+    /// Prefer an explicit `JUnit` file. Some runners encode it in the class or suite.
+    fn resolve(&self, file: Option<&str>, class: &str, suite: &str) -> Option<String> {
+        if let Some(file) = file.filter(|file| !file.is_empty()) {
+            return self.find(file);
+        }
+        self.find(class).or_else(|| self.find(suite)).or_else(|| {
+            // Pytest reports module names, optionally followed by a test class.
+            let mut module = class;
+            loop {
+                let candidate = format!("{}.py", module.replace('.', "/"));
+                if let Some(path) = self.find(&candidate) {
+                    return Some(path);
+                }
+                (module, _) = module.rsplit_once('.')?;
+            }
+        })
+    }
+}
 
 /// Keep a few bounded lines of per-test evidence, prioritizing failure reasons.
 fn test_output(case: roxmltree::Node<'_, '_>) -> Option<String> {
@@ -37,15 +141,20 @@ fn test_output(case: roxmltree::Node<'_, '_>) -> Option<String> {
     (!lines.is_empty()).then(|| lines.join("\n"))
 }
 
-pub(super) fn tests(files: &[String], format: &str) -> Result<ReportData, String> {
+pub(super) fn tests<'a>(
+    files: impl IntoIterator<Item = (Option<&'a Path>, &'a str)>,
+    format: &str,
+) -> Result<ReportData, String> {
     if format != "junit" {
         return Err("supported test format: junit".into());
     }
     let (mut passing, mut failing, mut errors, mut skipped, mut duration) = (0, 0, 0, 0, 0.0);
     let mut identities = std::collections::HashSet::new();
     let mut cases = Vec::new();
-    for file in files {
+    for (path, file) in files {
         let doc = roxmltree::Document::parse(file).map_err(|e| e.to_string())?;
+        let paths = path.and_then(TestSourcePaths::new);
+        let mut source_paths = HashMap::new();
         if !matches!(
             doc.root_element().tag_name().name(),
             "testsuites" | "testsuite"
@@ -93,9 +202,17 @@ pub(super) fn tests(files: &[String], format: &str) -> Result<ReportData, String
                 .into_iter()
                 .find(|s| !s.is_empty())
                 .unwrap_or("Test suite");
+            let source_path = paths.as_ref().and_then(|paths| {
+                let file = case.attribute("file");
+                source_paths
+                    .entry((file, class, suite_name))
+                    .or_insert_with(|| paths.resolve(file, class, suite_name))
+                    .clone()
+            });
             cases.push(VerificationCase {
                 name: name.unwrap_or("Unnamed test").into(),
                 suite: suite.into(),
+                source_path,
                 status: status.into(),
                 duration_seconds,
                 output: test_output(case),
@@ -211,7 +328,7 @@ mod tests {
             skipped,
             duration,
             cases,
-        } = super::tests(&[xml.into()], "junit")?
+        } = super::tests([(None, xml)], "junit")?
         else {
             return Err("wrong type".into());
         };
@@ -226,10 +343,10 @@ mod tests {
         );
         assert_eq!(cases[0].duration_seconds, Some(1.0));
         assert_eq!(cases[1].duration_seconds, None);
-        assert!(super::tests(&["<testsuite tests=\"2\"/>".into()], "junit").is_err());
+        assert!(super::tests([(None, "<testsuite tests=\"2\"/>")], "junit").is_err());
         assert!(
             super::tests(
-                &["<testsuite><testcase time=\"NaN\"/></testsuite>".into()],
+                [(None, "<testsuite><testcase time=\"NaN\"/></testsuite>")],
                 "junit"
             )
             .is_err()
@@ -246,7 +363,7 @@ more trace</failure></testcase><testcase name="passed"><system-out><![CDATA[----
 request complete
 response ok
 ----- Captured Err -----]]></system-out></testcase><testcase name="skipped"><skipped message="Not available on this platform">Requires Linux</skipped></testcase><testcase name="empty"/><testcase name="error"><error message="Connection refused"/><system-err>localhost:8080</system-err></testcase></testsuite>"#;
-        let ReportData::Tests { cases, .. } = super::tests(&[xml.into()], "junit")? else {
+        let ReportData::Tests { cases, .. } = super::tests([(None, xml)], "junit")? else {
             return Err("wrong type".into());
         };
         assert_eq!(
@@ -271,11 +388,13 @@ response ok
         )
         .map_err(|error| error.to_string())?;
         assert_eq!(legacy.output, None);
+        assert_eq!(legacy.source_path, None);
         let long_xml = format!(
             "<testsuite><testcase><failure>{}</failure></testcase></testsuite>",
             "é".repeat(600)
         );
-        let ReportData::Tests { cases, .. } = super::tests(&[long_xml], "junit")? else {
+        let ReportData::Tests { cases, .. } = super::tests([(None, long_xml.as_str())], "junit")?
+        else {
             return Err("wrong type".into());
         };
         assert_eq!(
@@ -284,6 +403,66 @@ response ok
                 .as_ref()
                 .map(|output| output.chars().count()),
             Some(500)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn junit_keeps_repository_paths_and_omits_paths_outside_the_checkout() -> Result<(), String> {
+        let temp = tempfile::tempdir().map_err(|error| error.to_string())?;
+        let run_git = |args: &[&str]| -> Result<(), String> {
+            let output = Command::new("git")
+                .current_dir(temp.path())
+                .args(args)
+                .output()
+                .map_err(|error| error.to_string())?;
+            if !output.status.success() {
+                return Err(String::from_utf8_lossy(&output.stderr).into());
+            }
+            Ok(())
+        };
+        for path in [
+            "web/e2e/storefront.spec.ts",
+            "web/tests/checkout.ts",
+            "web/tests/test_checkout.py",
+            "web/test-results/junit.xml",
+        ] {
+            let path = temp.path().join(path);
+            let parent = path.parent().ok_or("missing test parent")?;
+            std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+            std::fs::write(path, "").map_err(|error| error.to_string())?;
+        }
+        run_git(&["init"])?;
+        run_git(&["add", "web"])?;
+        let report = temp.path().join("web/test-results/junit.xml");
+        let xml = r#"<testsuite>
+            <testcase name="explicit" file="web/tests/checkout.ts"/>
+            <testcase name="relative" classname="tests/checkout.ts"/>
+            <testcase name="pytest" classname="tests.test_checkout.TestCheckout"/>
+            <testcase name="playwright" classname="storefront.spec.ts"/>
+            <testcase name="escape" file="../../../outside.ts"/>
+            <testcase name="private" file="/some/other/checkout/test.ts"/>
+            <testcase name="no file" classname="Unknown"/>
+        </testsuite>"#;
+        let ReportData::Tests { cases, .. } =
+            super::tests([(Some(report.as_path()), xml)], "junit")?
+        else {
+            return Err("wrong type".into());
+        };
+        assert_eq!(
+            cases
+                .iter()
+                .map(|case| case.source_path.as_deref())
+                .collect::<Vec<_>>(),
+            [
+                Some("web/tests/checkout.ts"),
+                Some("web/tests/checkout.ts"),
+                Some("web/tests/test_checkout.py"),
+                Some("web/e2e/storefront.spec.ts"),
+                None,
+                None,
+                None,
+            ]
         );
         Ok(())
     }

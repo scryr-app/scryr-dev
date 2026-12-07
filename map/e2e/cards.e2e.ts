@@ -33,10 +33,13 @@ function surface(page: Page, block: string, type = "INFO") {
 
 async function settled(card: Locator) {
 	await expect
-		.poll(async () => {
-			const box = await card.boundingBox();
-			return box !== null && box.width > 20 && box.x > 0 && box.y > 0;
-		})
+		.poll(
+			async () => {
+				const box = await card.boundingBox();
+				return box !== null && box.width > 20 && box.x > 0 && box.y > 0;
+			},
+			{ timeout: 15_000 },
+		)
 		.toBe(true);
 	let previous = await card.boundingBox();
 	let stableSamples = 0;
@@ -249,8 +252,14 @@ test("all cards use DOM, reflow in focus, compare, scroll, and return without re
 	await settled(payments);
 	await capture(page, testInfo, "mobile-comparison");
 	await page.setViewportSize({ width: 1600, height: 1000 });
-	await page.getByRole("button", { name: "Back to diagram", exact: true }).click();
+	await orders.getByRole("button", { name: "Close card", exact: true }).click();
 	await expect(orders).toHaveAttribute("data-card-focused", "false");
+	await expect(payments).toHaveAttribute("data-card-focused", "true");
+	await expect(page.getByRole("list", { name: "Focused cards" }).getByRole("listitem")).toHaveCount(
+		1,
+	);
+	await payments.getByRole("button", { name: "Close card", exact: true }).click();
+	await expect(page.getByRole("button", { name: "Back to diagram", exact: true })).toHaveCount(0);
 	await expect(orders.locator("article > div").first()).toHaveAttribute("inert", "");
 	await expect(orders).toHaveAttribute("data-card-layout-width", "420");
 	expect(
@@ -437,12 +446,14 @@ test("Tests groups JUnit reports and reveals evidence details in focus", async (
 						? {
 								name: "Place order",
 								suite: "Checkout",
+								sourcePath: "web/e2e/checkout.spec.ts",
 								status: "failed",
 								durationSeconds: 1.2,
 							}
 						: {
 								name: `Calculate total ${index + 1}`,
 								suite: "Cart",
+								sourcePath: "web/tests/cart.test.ts",
 								status: "passed",
 								durationSeconds: 0.02,
 							},
@@ -534,12 +545,19 @@ test("Tests groups JUnit reports and reveals evidence details in focus", async (
 	await settled(card);
 	await expect(card).toHaveAttribute("data-card-focused", "false");
 	await expect(card.getByRole("article", { name: "Tests" })).toBeVisible();
+	const totals = card.getByLabel("Total test outcomes");
+	await expect(totals.getByRole("definition")).toHaveText(["61", "1"]);
+	for (const count of await totals.getByRole("definition").all()) {
+		await expect(count.locator("..")).toHaveCSS("align-items", "center");
+	}
 	const chart = card.getByRole("figure", { name: "JUnit Test Summaries" });
 	const paymentsChart = surface(page, "Payments API", "HEALTH").getByRole("figure", {
 		name: "JUnit Test Summaries",
 	});
 	await expect(chart.getByText(/1 block =/)).toHaveCount(0);
 	await expect(paymentsChart.getByText(/1 block =/)).toHaveCount(0);
+	await expect(chart.getByText("40 passed · 0 failed", { exact: true })).toBeVisible();
+	await expect(chart.getByText("9 passed · 1 failed", { exact: true })).toBeAttached();
 	const unitBar = chart.getByRole("img", { name: "40 passed, 0 failed, 0 errors, 0 skipped" });
 	const browserBar = chart.getByRole("img", { name: "9 passed, 1 failed, 0 errors, 0 skipped" });
 	const paymentBar = paymentsChart.getByRole("img", {
@@ -563,7 +581,7 @@ test("Tests groups JUnit reports and reveals evidence details in focus", async (
 	await expect(browserBar).toBeInViewport();
 	await expect(card).toHaveAttribute("data-card-focused", "false");
 	await expect(
-		card.getByRole("button", { name: "Copy Checkout", exact: true }).first(),
+		card.getByRole("button", { name: "Copy web/e2e/checkout.spec.ts", exact: true }).first(),
 	).toBeHidden();
 	await expect(card.getByText("20 requests/sec")).toBeHidden();
 
@@ -571,12 +589,9 @@ test("Tests groups JUnit reports and reveals evidence details in focus", async (
 	await expect(card.getByRole("heading", { name: "Unit tests JUnit", exact: true })).toBeVisible();
 	const browser = card.getByRole("region", { name: "Browser journeys JUnit" });
 	await expect(
-		browser.getByRole("button", { name: "Copy Checkout", exact: true }).first(),
+		browser.getByRole("button", { name: "Copy web/e2e/checkout.spec.ts", exact: true }).first(),
 	).toBeVisible();
-	await expect(browser.getByRole("link", { name: "Open run" })).toHaveAttribute(
-		"href",
-		"https://example.com/runs/41",
-	);
+	await expect(browser.getByRole("link", { name: "Open run" })).toHaveCount(0);
 	const failure = browser
 		.locator("details")
 		.filter({ has: page.locator("summary").filter({ hasText: "Place order" }) })
@@ -695,6 +710,7 @@ test("Runtime controls work directly on the docked card", async ({ page }) => {
 		state: "Ready",
 		detail: "HTTP 200",
 		canRestart: true,
+		canStop: true,
 		checkedAt: "2026-01-01T10:00:00Z",
 		logs: "Orders listening on port 8100",
 	};
@@ -743,6 +759,8 @@ test("Runtime controls work directly on the docked card", async ({ page }) => {
 						...status,
 						state: "Failed",
 						detail: "Process exited",
+						canRestart: false,
+						canStop: false,
 						checkedAt: "2026-01-01T10:02:00Z",
 					};
 		await route.fulfill({ headers, json: status });
@@ -757,14 +775,15 @@ test("Runtime controls work directly on the docked card", async ({ page }) => {
 	await runtime.click();
 	await expect(card).toHaveAttribute("data-card-focused", "false");
 	await expect(card.getByText("mise run orders")).toBeVisible();
-	await expect(card.getByText("8000 → http://127.0.0.1:8100")).toBeVisible();
+	await expect(card.getByText("8000 → 8100")).toBeVisible();
+	await expect(card.getByText("http://127.0.0.1:8100")).toBeVisible();
 	await expect(card.locator("h2")).toHaveText("Runtime");
 	const servicePanel = card.getByRole("region", { name: "Orders API" });
 	const statusRow = servicePanel.locator("h3 + p");
 	const statusBadge = statusRow.locator("strong");
 	await expect(statusBadge).toHaveText("Ready");
 	await expect(statusBadge).toHaveAttribute("data-tone", "success");
-	await expect(statusRow.getByText(/Checked at/)).toHaveCSS("text-align", "end");
+	await expect(statusRow.getByText(/Probed at/)).toHaveCSS("text-align", "end");
 	const statusAlignment = await statusRow.evaluate((row: HTMLParagraphElement) => {
 		const [state, timestamp] = Array.from(row.children) as HTMLElement[];
 		return {
@@ -779,7 +798,9 @@ test("Runtime controls work directly on the docked card", async ({ page }) => {
 	await expect(card.getByRole("region", { name: "Logs" })).toContainText(
 		"Orders listening on port 8100",
 	);
-	const check = servicePanel.getByRole("button", { name: "Check Orders API" });
+	const check = servicePanel.getByRole("button", { name: "Probe Orders API" });
+	const stop = servicePanel.getByRole("button", { name: "Stop Orders API" });
+	await expect(stop).toBeEnabled();
 	await expect(check.locator("svg")).toHaveCount(1);
 	const checkInset = await check.evaluate((button: HTMLButtonElement) => {
 		const row = button.parentElement;
@@ -806,6 +827,7 @@ test("Runtime controls work directly on the docked card", async ({ page }) => {
 
 	await check.click({ timeout: 30000 });
 	await expect(statusBadge).toHaveText("Failed");
+	await expect(stop).toBeDisabled();
 	await expect(statusBadge).toHaveAttribute("data-tone", "critical");
 	await expect(statusBadge).toHaveCSS(
 		"background-color",
@@ -891,6 +913,29 @@ test("connection hover shows typed Markdown and tracks collector activity", asyn
 	await expect(tooltip).toContainText("Orders API pulls from Payments API");
 	await expect(tooltip.locator("strong").getByText("settlement reports")).toBeVisible();
 	await expect(tooltip.getByText("Collector running")).toHaveCount(0);
+	const firstAnchor = await tooltip.boundingBox();
+	if (!firstAnchor) throw new Error("Connection tooltip has no position");
+	let movedWithPointer = false;
+	for (const [dx, dy] of [
+		[5, 0],
+		[0, 5],
+		[-5, 0],
+		[0, -5],
+	]) {
+		await page.mouse.move(x + dx, edgeY + dy);
+		await page.evaluate(
+			() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+		);
+		const anchor = await tooltip.boundingBox({ timeout: 750 }).catch(() => null);
+		if (anchor && Math.hypot(anchor.x - firstAnchor.x, anchor.y - firstAnchor.y) > 1) {
+			movedWithPointer = true;
+			break;
+		}
+	}
+	expect(movedWithPointer).toBe(true);
+	await page.mouse.move(canvas.x + 5, canvas.y + 5);
+	await expect(tooltip).toHaveCount(0, { timeout: 500 });
+	await page.mouse.move(x, edgeY);
 
 	collecting = true;
 	await expect(tooltip.getByText("Collector running")).toBeVisible();
@@ -933,7 +978,128 @@ test("connection hover shows typed Markdown and tracks collector activity", asyn
 	await page.mouse.move(x, edgeY);
 	await expect(tooltip).toContainText("Orders API pulls from Payments API");
 	await page.evaluate(
+		({ x, y }) => {
+			document.elementFromPoint(x, y)?.setAttribute("data-connection-hover-ignore", "");
+		},
+		{ x, y: edgeY },
+	);
+	await page.mouse.move(x + 1, edgeY);
+	await expect(tooltip).toHaveCount(0);
+	await page.evaluate(
 		() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
 	);
 	expect(shaderErrors).toEqual([]);
+});
+
+test("docked and focused metric charts share a time cursor", async ({ page }) => {
+	const windowEnd = Math.floor(Date.now() / 1000);
+	const windowStart = windowEnd - 60;
+	const metric = (name: string, unit: string, values: number[]) => ({
+		name,
+		unit,
+		status: "AVAILABLE",
+		points: values.map((value, index) => ({ timestamp: windowStart + index * 30, value })),
+	});
+	const metrics = {
+		__typename: "MetricsCard",
+		type: "METRICS",
+		performance: null,
+		reports: [
+			{
+				name: "Requests",
+				environment: "local",
+				windowSeconds: 60,
+				stepSeconds: 30,
+				observation: {
+					observedAt: new Date(windowEnd * 1000).toISOString(),
+					runId: "observed-window",
+					windowStart,
+					windowEnd,
+					series: [
+						metric("Latency", "ms", [10, 25, 30]),
+						metric("Request rate", "{request}/s", [2, 4, 8]),
+						metric("CPU", "%", [20, 35, 41]),
+						metric("Queue depth", "{request}", [7, 1, 2]),
+						metric("Errors", "%", [1, 2, 0]),
+					],
+				},
+			},
+		],
+	};
+	await page.route("**/graphql", async (route) => {
+		const query = route.request().postDataJSON().query as string;
+		const data = query.includes("GetBlocks")
+			? { blocks: [{ ...blocks[0], cards: [metrics], connections: [] }] }
+			: query.includes("GetScryrMaps")
+				? { scryrMaps: [] }
+				: { health: { status: "ok", databaseOk: true } };
+		await route.fulfill({ json: { data } });
+	});
+	await page.goto(base);
+	await page.getByRole("button", { name: "Hide terminal file" }).click();
+	const card = surface(page, "Orders API", "METRICS");
+	await page.getByRole("button", { name: "Metrics", exact: true }).click();
+	await expect(card).toBeVisible({ timeout: 60_000 });
+	const latency = card.getByRole("img", { name: /Latency trend/ });
+	const rate = card.getByRole("img", { name: /Request rate trend/ });
+	await settled(card);
+	await expect(card).toHaveAttribute("data-card-focused", "false");
+	await latency.hover();
+	await expect(latency.locator("line")).toHaveCount(1);
+	await expect(rate.locator("line")).toHaveCount(1);
+	await expect(latency.locator("rect")).toHaveCSS("fill", "none");
+	await expect(latency).toHaveCSS("box-shadow", "none");
+	await card
+		.getByRole("heading", { level: 2 })
+		.getByRole("button", { name: "Enlarge card" })
+		.click();
+	await expect(card).toHaveAttribute("data-card-focused", "true");
+	await settled(card);
+	await expect(card.getByLabel("Time axis")).toHaveCount(5);
+	const charts = card.getByRole("img", { name: /trend over the displayed window/ });
+	const rows = () =>
+		charts.evaluateAll((elements) => {
+			const tiles = elements.map((element) => element.closest("li")!);
+			const grid = tiles[0].parentElement!;
+			const gap = Number.parseFloat(getComputedStyle(grid).columnGap);
+			const rowsByTop = new Map<number, { width: number; count: number }>();
+			for (const tile of tiles) {
+				const row = rowsByTop.get(tile.offsetTop);
+				rowsByTop.set(tile.offsetTop, {
+					width: tile.offsetWidth + (row?.width ?? 0),
+					count: (row?.count ?? 0) + 1,
+				});
+			}
+			const rows = Array.from(rowsByTop.values());
+			return {
+				rowCount: rows.length,
+				fillsWidth: rows.every(
+					({ width, count }) => Math.abs(width + (count - 1) * gap - grid.clientWidth) < 3,
+				),
+			};
+		});
+	const wide = await rows();
+	expect(wide.rowCount).toBeGreaterThan(1);
+	expect(wide.rowCount).toBeLessThan(5);
+	expect(wide.fillsWidth).toBe(true);
+	const latencyBox = await latency.boundingBox();
+	const rateBox = await rate.boundingBox();
+	if (!latencyBox || !rateBox) throw new Error("Metric chart bounds are missing");
+	expect(rateBox.x).toBeGreaterThan(latencyBox.x + latencyBox.width);
+	await latency.hover();
+	await expect(latency.locator("line")).toHaveAttribute("x1", "60");
+	await expect(rate.locator("line")).toHaveAttribute("x1", "60");
+	await expect(card.getByText("25 ms", { exact: true })).toBeVisible();
+	await expect(card.getByText("4 requests/s", { exact: true })).toBeVisible();
+	await expect(card.getByText("1 request", { exact: true })).toBeVisible();
+	await latency.click();
+	await page.getByRole("button", { name: "Back to diagram", exact: true }).hover();
+	await expect(rate.locator("line")).toHaveAttribute("x1", "60");
+	await page.setViewportSize({ width: 390, height: 844 });
+	await settled(card);
+	await expect.poll(rows).toEqual({ rowCount: 5, fillsWidth: true });
+	await expect(rate.locator("line")).toHaveAttribute("x1", "60");
+	await expect(card.getByText("4 requests/s", { exact: true })).toHaveCSS("white-space", "nowrap");
+	await card.getByRole("button", { name: "Clear selection" }).click();
+	await expect(rate.locator("line")).toHaveCount(0);
 });

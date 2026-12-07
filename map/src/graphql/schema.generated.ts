@@ -1277,6 +1277,8 @@ export type VerificationCase = {
   name: Scalars['String']['output'];
   /** Short runner output excerpt, when included in the `JUnit` report. */
   output?: Maybe<Scalars['String']['output']>;
+  /** Source file path relative to the repository root, when known. */
+  sourcePath?: Maybe<Scalars['String']['output']>;
   /** Normalized outcome: passed, failed, error, or skipped. */
   status: Scalars['String']['output'];
   /** Group or class containing this test. */
