@@ -21,6 +21,15 @@ query GetScryrMaps {
 	}
 }
 
+query GetChildDiagramBlocks($scryIdentifier: String!) {
+	blocks(scryIdentifier: $scryIdentifier) {
+		name
+		icon
+		consumerType
+		connections
+	}
+}
+
 query GetBlocks($scryIdentifier: String, $sample: String) {
 	blocks(scryIdentifier: $scryIdentifier, sample: $sample) {
 		manifestId
@@ -39,6 +48,7 @@ query GetBlocks($scryIdentifier: String, $sample: String) {
 						cases {
 							name
 							suite
+							sourcePath
 							status
 							durationSeconds
 							output
@@ -103,6 +113,47 @@ query GetBlocks($scryIdentifier: String, $sample: String) {
 					}
 				}
 			}
+			... on MetricsCard {
+				type
+				reports {
+					name
+					environment
+					windowSeconds
+					stepSeconds
+					observation {
+						observedAt
+						runId
+						windowStart
+						windowEnd
+						series {
+							name
+							unit
+							upperLimit
+							status
+							points {
+								timestamp
+								value
+							}
+						}
+					}
+				}
+				performance {
+					name
+					scenario
+					environment
+					result {
+						runId
+						commitSha
+						observedAt
+						reportUrl
+						requestsPerSecond
+						p95Ms
+						p95LimitMs
+						errorRate
+						errorRateLimit
+					}
+				}
+			}
 			... on SecretsCard {
 				type
 				settings {
@@ -120,12 +171,6 @@ query GetBlocks($scryIdentifier: String, $sample: String) {
 					}
 				}
 			}
-			... on ArtifactsCard {
-				type
-			}
-			... on DeploymentsCard {
-				type
-			}
 			... on RuntimeCard {
 				type
 				serviceIds
@@ -138,178 +183,6 @@ query GetBlocks($scryIdentifier: String, $sample: String) {
 				}
 			}
 		}
-		delivery {
-			kind
-			tasks {
-				collect {
-					limit
-					verifyAttestations
-				}
-				verify {
-					limit
-					verifyAttestations
-				}
-			}
-			repository {
-				host
-				owner
-				name
-			}
-			builds {
-				workflow
-				artifactNames
-			}
-			releases {
-				includeDrafts
-				includePrereleases
-			}
-			environments {
-				name
-				deployments {
-					environment
-					task
-				}
-				runtime {
-					workflow
-					artifactName
-					schema
-					maxAgeSeconds
-				}
-				compatibility {
-					workflow
-					artifactName
-					schema
-					maxAgeSeconds
-				}
-				rollback {
-					requireArtifactAvailable
-					requireVerifiedProvenance
-					requireCompatibilityEvidence
-				}
-			}
-		}
-		deliverySnapshot {
-			host
-			repository
-			observedAt
-			sources {
-				category
-				environment
-				state
-				message
-			}
-			builds {
-				id
-				attempt
-				workflow
-				name
-				commitSha
-				status
-				conclusion
-				createdAt
-				updatedAt
-				url
-				jobs {
-					id
-					name
-					status
-					conclusion
-					url
-				}
-			}
-			artifacts {
-				id
-				kind
-				name
-				digestIdentity
-				digest
-				runId
-				releaseId
-				expired
-				url
-				provenance
-			}
-			releases {
-				id
-				tag
-				name
-				publishedAt
-				draft
-				prerelease
-				url
-				assetIds
-			}
-			deployments {
-				statuses {
-					status
-					createdAt
-					url
-				}
-				id
-				environment
-				commitSha
-				status
-				createdAt
-				updatedAt
-				url
-			}
-			links {
-				schema
-				manifestId
-				environment
-				deploymentId
-				buildRunId
-				buildAttempt
-				sourceRevision
-				artifactDigest
-				releaseId
-				configurationRevision
-			}
-			runtime {
-				schema
-				manifestId
-				environment
-				deploymentId
-				configurationRevision
-				schemaRevision
-				observedAt
-				workloads {
-					name
-					artifactDigest
-					replicas
-					readyReplicas
-				}
-			}
-			compatibility {
-				schema
-				manifestId
-				environment
-				candidateDigest
-				currentSchemaRevision
-				currentConfigurationRevision
-				candidateConfigurationRevision
-				suiteRevision
-				observedAt
-				checks {
-					name
-					outcome
-					message
-				}
-			}
-		}
-		deliveryAssessments {
-			environment
-			runtimeState
-			runningMatchesDeployment
-			candidateDeploymentId
-			candidateDigest
-			eligibility
-			checks {
-				name
-				outcome
-				message
-			}
-		}
 		name
 		description
 		version
@@ -318,9 +191,13 @@ query GetBlocks($scryIdentifier: String, $sample: String) {
 		icon
 		languages
 		frameworks
-		deployments
 		sourceCodeUrl
 		connections
+		connectionDetails {
+			target
+			kind
+			description
+		}
 		docs {
 			siteName
 			httpUrl
@@ -335,6 +212,10 @@ query GetBlocks($scryIdentifier: String, $sample: String) {
 		}
 		rawJsonString
 	}
+}
+
+query GetActiveCollectorManifestIds {
+	activeCollectorManifestIds
 }
 
 query ExportSecurityReport($id: String!) {

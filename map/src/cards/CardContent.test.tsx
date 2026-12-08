@@ -17,7 +17,6 @@ it("renders complete metadata and every resource without shortening the content"
 			version="2.3.4"
 			languages={["typescript", "python"]}
 			frameworks={["react", "nextjs", "express", "angular"]}
-			deployments={["ec2", "terraform"]}
 			owners="Platform engineering"
 			metricTools={["datadog", "jaeger", "grafana", "datadog"]}
 			docs={[
@@ -39,12 +38,12 @@ it("renders complete metadata and every resource without shortening the content"
 	expect(metadata?.contains(screen.getByText("Owner"))).toBe(true);
 	expect(metadata?.contains(screen.getByText("Platform engineering"))).toBe(true);
 	const stack = screen.getByRole("region", { name: "Stack" });
-	for (const name of ["Angular", "Python", "Terraform"]) {
+	for (const name of ["Angular", "Python", "TypeScript"]) {
 		const chip = within(stack).getByRole("link", { name });
 		expect(chip.getAttribute("title")).toBe(name);
 		expect(chip.textContent).toBe("");
 	}
-	expect(within(stack).getAllByRole("listitem")).toHaveLength(7);
+	expect(within(stack).getAllByRole("listitem")).toHaveLength(5);
 	expect(screen.queryByText("Auth")).toBeNull();
 	expect(
 		within(screen.getByRole("region", { name: "Metric tools" })).getAllByRole("listitem"),
@@ -106,13 +105,13 @@ it("renders an empty Info card when no details are provided", () => {
 });
 
 it("omits Stack entries without logos and hides the section when none remain", () => {
-	const view = render(<InfoCard languages={["typescript"]} deployments={["unknown"]} />);
+	const view = render(<InfoCard languages={["typescript", "unknown"]} />);
 	const stack = screen.getByRole("region", { name: "Stack" });
 	expect(within(stack).getByRole("link", { name: "TypeScript" })).toBeTruthy();
 	expect(within(stack).getAllByRole("listitem")).toHaveLength(1);
 	expect(within(stack).queryByText("Unknown")).toBeNull();
 
-	view.rerender(<InfoCard deployments={["unknown"]} />);
+	view.rerender(<InfoCard languages={["unknown"]} />);
 	expect(screen.queryByRole("region", { name: "Stack" })).toBeNull();
 	expect(screen.getByText("No service details provided.")).toBeTruthy();
 });
@@ -124,13 +123,13 @@ it("keeps version-only metadata in the body and shows a working close button onl
 		within(screen.getByRole("region", { name: "Service details" })).getByText("v1.2.3"),
 	).toBeTruthy();
 	expect(screen.queryByText("No service details provided.")).toBeNull();
-	expect(screen.queryByRole("button", { name: "Close focus mode" })).toBeNull();
+	expect(screen.queryByRole("button", { name: "Close card" })).toBeNull();
 	view.rerender(
 		<CardCloseContext.Provider value={close}>
 			<InfoCard version="1.2.3" />
 		</CardCloseContext.Provider>,
 	);
-	const button = screen.getByRole("button", { name: "Close focus mode" });
+	const button = screen.getByRole("button", { name: "Close card" });
 	expect(button.closest("header")).toBeTruthy();
 	fireEvent.click(button);
 	expect(close).toHaveBeenCalledOnce();

@@ -1,6 +1,4 @@
 import { Text } from "@react-three/drei/core/Text";
-import { useRef } from "react";
-import type { Group } from "three";
 import * as THREE from "three";
 import { currentTheme } from "@/theme/theme";
 
@@ -36,16 +34,19 @@ export function Line({
 	labelSize = 0.2,
 }: LineProps) {
 	const { connections } = currentTheme.appearance;
-	const groupRef = useRef<Group>(null);
 
 	// Normalize positions to 3D coordinates (y defaults to 0, z defaults to 0)
 
 	const startPos = new THREE.Vector3(
 		start[0],
-		start[2] ? start[1] : 0,
-		start[2] ? start[2] : start[1],
+		start.length === 3 ? start[1] : 0,
+		start.length === 3 ? start[2] : (start[1] ?? 0),
 	);
-	const endPos = new THREE.Vector3(end[0], end[2] ? end[1] : 0, end[2] ? end[2] : end[1]);
+	const endPos = new THREE.Vector3(
+		end[0],
+		end.length === 3 ? end[1] : 0,
+		end.length === 3 ? end[2] : (end[1] ?? 0),
+	);
 
 	// Calculate direction and length
 	const direction = endPos.clone().sub(startPos);
@@ -71,7 +72,7 @@ export function Line({
 		.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2));
 
 	return (
-		<group ref={groupRef} position={midpoint.toArray() as [number, number, number]}>
+		<group position={midpoint.toArray() as [number, number, number]}>
 			{/* 3D cylinder line */}
 			<mesh quaternion={quaternion}>
 				<cylinderGeometry args={[thickness / 2, thickness / 2, length, 16]} />

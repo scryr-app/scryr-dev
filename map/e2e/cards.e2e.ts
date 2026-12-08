@@ -18,7 +18,6 @@ const blocks = ["Orders API", "Payments API"].map((name, index) => ({
 	consumerType: "public_api",
 	languages: ["typescript"],
 	frameworks: ["react", "express"],
-	deployments: ["ec2", "terraform"],
 	owners: "Platform engineering",
 	metricTools: ["prometheus", "jaeger", "loki"],
 	connections: index === 0 ? ["Payments API"] : [],
@@ -34,10 +33,13 @@ function surface(page: Page, block: string, type = "INFO") {
 
 async function settled(card: Locator) {
 	await expect
-		.poll(async () => {
-			const box = await card.boundingBox();
-			return box !== null && box.width > 20 && box.x > 0 && box.y > 0;
-		})
+		.poll(
+			async () => {
+				const box = await card.boundingBox();
+				return box !== null && box.width > 20 && box.x > 0 && box.y > 0;
+			},
+			{ timeout: 15_000 },
+		)
 		.toBe(true);
 	let previous = await card.boundingBox();
 	let stableSamples = 0;
@@ -250,8 +252,14 @@ test("all cards use DOM, reflow in focus, compare, scroll, and return without re
 	await settled(payments);
 	await capture(page, testInfo, "mobile-comparison");
 	await page.setViewportSize({ width: 1600, height: 1000 });
-	await page.getByRole("button", { name: "Back to diagram", exact: true }).click();
+	await orders.getByRole("button", { name: "Close card", exact: true }).click();
 	await expect(orders).toHaveAttribute("data-card-focused", "false");
+	await expect(payments).toHaveAttribute("data-card-focused", "true");
+	await expect(page.getByRole("list", { name: "Focused cards" }).getByRole("listitem")).toHaveCount(
+		1,
+	);
+	await payments.getByRole("button", { name: "Close card", exact: true }).click();
+	await expect(page.getByRole("button", { name: "Back to diagram", exact: true })).toHaveCount(0);
 	await expect(orders.locator("article > div").first()).toHaveAttribute("inert", "");
 	await expect(orders).toHaveAttribute("data-card-layout-width", "420");
 	expect(
@@ -273,175 +281,6 @@ test("all cards use DOM, reflow in focus, compare, scroll, and return without re
 		}),
 	).toBe(true);
 	await capture(page, testInfo, "returned-cards");
-	expect(errors).toEqual([]);
-});
-
-test("delivery card separates recorded deployment from runtime and rollback evidence", async ({
-	page,
-}, testInfo) => {
-	const errors: string[] = [];
-	const startupErrors: string[] = [];
-	let deliveryReady = false;
-	page.on("pageerror", (error) => (deliveryReady ? errors : startupErrors).push(error.message));
-	const deliveryBlock = {
-		...blocks[0],
-		description: "Order processing service.",
-		tags: [],
-		connections: [],
-		manifestId: "orders-api",
-		cards: [
-			infoCard,
-			{ __typename: "ArtifactsCard", type: "ARTIFACTS" },
-			{ __typename: "DeploymentsCard", type: "DEPLOYMENTS" },
-		],
-		delivery: {
-			kind: "GITHUB",
-			tasks: {
-				collect: { limit: 20, verifyAttestations: false },
-				verify: { limit: 20, verifyAttestations: true },
-			},
-			repository: { host: "github.com", owner: "example", name: "orders" },
-			builds: { workflow: ".github/workflows/build.yml", artifactNames: [] },
-			releases: { includeDrafts: false, includePrereleases: false },
-			environments: [
-				{
-					name: "production",
-					deployments: { environment: "production", task: "deploy" },
-					runtime: null,
-					compatibility: null,
-					rollback: {
-						requireArtifactAvailable: true,
-						requireVerifiedProvenance: true,
-						requireCompatibilityEvidence: true,
-					},
-				},
-			],
-		},
-		deliverySnapshot: {
-			host: "github.com",
-			repository: "example/orders",
-			observedAt: "2026-11-04T12:00:00Z",
-			sources: [
-				{
-					category: "RUNTIME",
-					environment: "production",
-					state: "MISSING",
-					message: "No runtime report configured",
-				},
-			],
-			builds: [],
-			artifacts: [
-				{
-					id: "archive-1",
-					kind: "ACTIONS_ARTIFACT",
-					name: "orders-cli.zip",
-					digestIdentity: "ARCHIVE",
-					digest: `sha256:${"b".repeat(64)}`,
-					runId: "91",
-					releaseId: null,
-					expired: false,
-					url: "https://github.com/example/orders/actions/runs/91/artifacts/1",
-					provenance: "UNKNOWN",
-				},
-			],
-			releases: [],
-			links: [],
-			runtime: [],
-			compatibility: [],
-			deployments: [
-				{
-					id: "184",
-					environment: "production",
-					commitSha: "a".repeat(40),
-					status: "SUCCESS",
-					createdAt: "2026-11-04T11:59:00Z",
-					updatedAt: "2026-11-04T12:00:00Z",
-					url: "https://github.com/example/orders/deployments",
-					statuses: [{ status: "SUCCESS", createdAt: "2026-11-04T12:00:00Z", url: null }],
-				},
-			],
-		},
-		deliveryAssessments: [
-			{
-				environment: "production",
-				runtimeState: "MISSING",
-				runningMatchesDeployment: null,
-				candidateDeploymentId: null,
-				candidateDigest: null,
-				eligibility: "UNKNOWN",
-				checks: [],
-			},
-		],
-	};
-	await page.route("**/graphql", async (route) => {
-		const query = route.request().postDataJSON().query as string;
-		const data = query.includes("GetBlocks")
-			? { blocks: [deliveryBlock] }
-			: query.includes("GetScryrMaps")
-				? { scryrMaps: [] }
-				: query.includes("HealthCheck")
-					? { health: { status: "ok", databaseOk: true } }
-					: { manifestDocument: null };
-		await route.fulfill({ json: { data } });
-	});
-	await page.goto(base);
-	await expect(page.locator("[data-card-id]")).toHaveCount(3, { timeout: 60_000 });
-	await page.getByRole("button", { name: "Hide terminal file" }).click();
-	// Scope this regression to delivery interactions; retain shared startup errors as evidence.
-	deliveryReady = true;
-	const front = surface(page, "Orders API");
-	await settled(front);
-	const docs = front.locator('a[href="https://example.com/docs"]');
-	const bounds = await docs.boundingBox();
-	if (!bounds) throw new Error("Docked card link has no projected bounds");
-	await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-	await expect(front.getByRole("link", { name: "API guide" })).toBeVisible();
-	await expect(front).toHaveAttribute("data-card-focused", "false");
-	for (const type of ["ARTIFACTS", "DEPLOYMENTS"]) {
-		await expect(surface(page, "Orders API", type)).toHaveAttribute("inert", "");
-	}
-	await page
-		.context()
-		.route("https://example.com/docs", (route) =>
-			route.fulfill({ contentType: "text/plain", body: "Docs" }),
-		);
-	const opened = page.waitForEvent("popup");
-	await docs.click();
-	const popup = await opened;
-	await expect(popup).toHaveURL("https://example.com/docs");
-	await popup.close();
-	await page.getByRole("button", { name: "Deployments", exact: true }).click();
-	const card = surface(page, "Orders API", "DEPLOYMENTS");
-	await focus(page, card);
-	await expect(card.getByRole("article", { name: "Deployments" })).toBeVisible();
-	await expect(card.getByText("Not verified · missing")).toBeVisible();
-	await expect(card.getByText("#184 · success reported", { exact: true }).first()).toBeVisible();
-	await expect(card.getByText("No runtime report configured")).toBeVisible();
-	await expect(card.getByText("Eligible under policy")).toHaveCount(0);
-	await card.getByText("Deployment history (1)", { exact: true }).click();
-	await expect(card.getByText("success · 2026-11-04 12:00:00 UTC", { exact: true })).toBeVisible();
-	await capture(page, testInfo, "delivery-card");
-	await page.getByRole("button", { name: "Back to diagram", exact: true }).click();
-	await expect(card).toHaveAttribute("data-card-focused", "false");
-	await expect(card.locator("article > div").first()).toHaveAttribute("inert", "");
-	await page.getByRole("button", { name: "Artifacts", exact: true }).click();
-	const artifacts = surface(page, "Orders API", "ARTIFACTS");
-	await focus(page, artifacts);
-	await expect(artifacts.getByRole("article", { name: "Artifacts" })).toBeVisible();
-	await expect(artifacts.getByRole("link", { name: "orders-cli.zip" })).toBeVisible();
-	await expect(artifacts.getByText("Archive checksum:")).toBeVisible();
-	await expect(artifacts.getByText("Contained output digest: unavailable")).toBeVisible();
-	await expect(artifacts.getByText("Latest deployment")).toHaveCount(0);
-	if (startupErrors.length) {
-		await testInfo.attach("shared-startup-errors", {
-			body: JSON.stringify(startupErrors),
-			contentType: "application/json",
-		});
-		testInfo.annotations.push({
-			type: "shared-startup-error",
-			description: startupErrors.join("; "),
-		});
-	}
 	expect(errors).toEqual([]);
 });
 
@@ -607,12 +446,14 @@ test("Tests groups JUnit reports and reveals evidence details in focus", async (
 						? {
 								name: "Place order",
 								suite: "Checkout",
+								sourcePath: "web/e2e/checkout.spec.ts",
 								status: "failed",
 								durationSeconds: 1.2,
 							}
 						: {
 								name: `Calculate total ${index + 1}`,
 								suite: "Cart",
+								sourcePath: "web/tests/cart.test.ts",
 								status: "passed",
 								durationSeconds: 0.02,
 							},
@@ -704,12 +545,19 @@ test("Tests groups JUnit reports and reveals evidence details in focus", async (
 	await settled(card);
 	await expect(card).toHaveAttribute("data-card-focused", "false");
 	await expect(card.getByRole("article", { name: "Tests" })).toBeVisible();
+	const totals = card.getByLabel("Total test outcomes");
+	await expect(totals.getByRole("definition")).toHaveText(["61", "1"]);
+	for (const count of await totals.getByRole("definition").all()) {
+		await expect(count.locator("..")).toHaveCSS("align-items", "center");
+	}
 	const chart = card.getByRole("figure", { name: "JUnit Test Summaries" });
 	const paymentsChart = surface(page, "Payments API", "HEALTH").getByRole("figure", {
 		name: "JUnit Test Summaries",
 	});
 	await expect(chart.getByText(/1 block =/)).toHaveCount(0);
 	await expect(paymentsChart.getByText(/1 block =/)).toHaveCount(0);
+	await expect(chart.getByText("40 passed · 0 failed", { exact: true })).toBeVisible();
+	await expect(chart.getByText("9 passed · 1 failed", { exact: true })).toBeAttached();
 	const unitBar = chart.getByRole("img", { name: "40 passed, 0 failed, 0 errors, 0 skipped" });
 	const browserBar = chart.getByRole("img", { name: "9 passed, 1 failed, 0 errors, 0 skipped" });
 	const paymentBar = paymentsChart.getByRole("img", {
@@ -733,7 +581,7 @@ test("Tests groups JUnit reports and reveals evidence details in focus", async (
 	await expect(browserBar).toBeInViewport();
 	await expect(card).toHaveAttribute("data-card-focused", "false");
 	await expect(
-		card.getByRole("button", { name: "Copy Checkout", exact: true }).first(),
+		card.getByRole("button", { name: "Copy web/e2e/checkout.spec.ts", exact: true }).first(),
 	).toBeHidden();
 	await expect(card.getByText("20 requests/sec")).toBeHidden();
 
@@ -741,12 +589,20 @@ test("Tests groups JUnit reports and reveals evidence details in focus", async (
 	await expect(card.getByRole("heading", { name: "Unit tests JUnit", exact: true })).toBeVisible();
 	const browser = card.getByRole("region", { name: "Browser journeys JUnit" });
 	await expect(
-		browser.getByRole("button", { name: "Copy Checkout", exact: true }).first(),
+		browser.getByRole("button", { name: "Copy web/e2e/checkout.spec.ts", exact: true }).first(),
 	).toBeVisible();
-	await expect(browser.getByRole("link", { name: "Open run" })).toHaveAttribute(
-		"href",
-		"https://example.com/runs/41",
-	);
+	await expect(browser.getByRole("link", { name: "Open run" })).toHaveCount(0);
+	const failure = browser
+		.locator("details")
+		.filter({ has: page.locator("summary").filter({ hasText: "Place order" }) })
+		.first();
+	const disclosure = failure.locator("summary");
+	await expect(disclosure.getByText("+", { exact: true })).toBeVisible();
+	await disclosure.press("Enter");
+	await expect(disclosure.getByText("−", { exact: true })).toBeVisible();
+	await expect(failure.getByText("No result output was recorded for this test.")).toBeVisible();
+	await disclosure.press("Enter");
+	await expect(disclosure.getByText("+", { exact: true })).toBeVisible();
 	const performance = card.getByRole("region", { name: "Performance" });
 	await expect(performance.getByRole("status")).toHaveText("Failed");
 	await expect(performance.getByText("20 requests/sec")).toBeVisible();
@@ -765,7 +621,7 @@ test("Tests groups JUnit reports and reveals evidence details in focus", async (
 	await expect(browser).toBeVisible();
 });
 
-test("shows layered settings and secret names and honors a block with no cards", async ({
+test("connects each variable to its sources and skips retired cards from older diagrams", async ({
 	page,
 }) => {
 	const secretBlocks = [
@@ -802,7 +658,10 @@ test("shows layered settings and secret names and honors a block with no cards",
 				},
 			],
 		},
-		{ ...blocks[1], cards: [] },
+		{
+			...blocks[1],
+			cards: [{ __typename: "DeploymentsCard" }, { __typename: "ArtifactsCard" }],
+		},
 	];
 	await page.route("**/graphql", async (route) => {
 		const query = route.request().postDataJSON().query as string;
@@ -823,9 +682,18 @@ test("shows layered settings and secret names and honors a block with no cards",
 	await focus(page, card);
 	await expect(card.getByRole("article", { name: "Setting" })).toBeVisible();
 	await expect(card.getByText("ORDERS_API_TOKEN")).toBeVisible();
-	await expect(card.getByRole("region", { name: "Env Vars" }).getByText("8080")).toBeVisible();
-	await expect(card.getByRole("region", { name: "Env Vars" }).getByText("9090")).toBeVisible();
-	await expect(surface(page, "Payments API")).toHaveCount(0);
+	const sources = card.getByRole("list", { name: "Sources setting PORT in production" });
+	await expect(sources.getByRole("listitem").filter({ hasText: "docker" })).toContainText("8080");
+	await expect(sources.getByRole("listitem").filter({ hasText: "helm" })).toContainText("9090");
+	await expect(card.getByRole("region", { name: "Deployments" })).toHaveCount(0);
+	await expect(page.getByRole("button", { name: "Deployments", exact: true })).toHaveCount(0);
+	await expect(page.getByRole("button", { name: "Artifacts", exact: true })).toHaveCount(0);
+	await expect(surface(page, "Payments API", "ARTIFACTS")).toHaveCount(0);
+	await expect(surface(page, "Payments API", "DEPLOYMENTS")).toHaveCount(0);
+	await page.getByRole("button", { name: "Add card", exact: true }).click();
+	await expect(
+		page.getByRole("button", { name: /Payments API — (Artifacts|Deployments)/ }),
+	).toHaveCount(0);
 });
 
 test("Runtime controls work directly on the docked card", async ({ page }) => {
@@ -842,6 +710,7 @@ test("Runtime controls work directly on the docked card", async ({ page }) => {
 		state: "Ready",
 		detail: "HTTP 200",
 		canRestart: true,
+		canStop: true,
 		checkedAt: "2026-01-01T10:00:00Z",
 		logs: "Orders listening on port 8100",
 	};
@@ -890,6 +759,8 @@ test("Runtime controls work directly on the docked card", async ({ page }) => {
 						...status,
 						state: "Failed",
 						detail: "Process exited",
+						canRestart: false,
+						canStop: false,
 						checkedAt: "2026-01-01T10:02:00Z",
 					};
 		await route.fulfill({ headers, json: status });
@@ -904,14 +775,15 @@ test("Runtime controls work directly on the docked card", async ({ page }) => {
 	await runtime.click();
 	await expect(card).toHaveAttribute("data-card-focused", "false");
 	await expect(card.getByText("mise run orders")).toBeVisible();
-	await expect(card.getByText("8000 → http://127.0.0.1:8100")).toBeVisible();
+	await expect(card.getByText("8000 → 8100")).toBeVisible();
+	await expect(card.getByText("http://127.0.0.1:8100")).toBeVisible();
 	await expect(card.locator("h2")).toHaveText("Runtime");
 	const servicePanel = card.getByRole("region", { name: "Orders API" });
 	const statusRow = servicePanel.locator("h3 + p");
 	const statusBadge = statusRow.locator("strong");
 	await expect(statusBadge).toHaveText("Ready");
 	await expect(statusBadge).toHaveAttribute("data-tone", "success");
-	await expect(statusRow.getByText(/Checked at/)).toHaveCSS("text-align", "end");
+	await expect(statusRow.getByText(/Probed at/)).toHaveCSS("text-align", "end");
 	const statusAlignment = await statusRow.evaluate((row: HTMLParagraphElement) => {
 		const [state, timestamp] = Array.from(row.children) as HTMLElement[];
 		return {
@@ -926,7 +798,9 @@ test("Runtime controls work directly on the docked card", async ({ page }) => {
 	await expect(card.getByRole("region", { name: "Logs" })).toContainText(
 		"Orders listening on port 8100",
 	);
-	const check = servicePanel.getByRole("button", { name: "Check Orders API" });
+	const check = servicePanel.getByRole("button", { name: "Probe Orders API" });
+	const stop = servicePanel.getByRole("button", { name: "Stop Orders API" });
+	await expect(stop).toBeEnabled();
 	await expect(check.locator("svg")).toHaveCount(1);
 	const checkInset = await check.evaluate((button: HTMLButtonElement) => {
 		const row = button.parentElement;
@@ -953,6 +827,7 @@ test("Runtime controls work directly on the docked card", async ({ page }) => {
 
 	await check.click({ timeout: 30000 });
 	await expect(statusBadge).toHaveText("Failed");
+	await expect(stop).toBeDisabled();
 	await expect(statusBadge).toHaveAttribute("data-tone", "critical");
 	await expect(statusBadge).toHaveCSS(
 		"background-color",
@@ -977,4 +852,334 @@ test("Runtime controls work directly on the docked card", async ({ page }) => {
 	const title = card.getByRole("heading", { name: "Orders API · Runtime" });
 	await expect(title).toBeVisible();
 	await expect(title.locator("svg.lucide-power")).toHaveCount(1);
+});
+
+test("connection hover shows typed Markdown and tracks collector activity", async ({ page }) => {
+	let collecting = false;
+	const shaderErrors: string[] = [];
+	page.on("console", (message) => {
+		if (message.type() === "error" && message.text().includes("Shader Error"))
+			shaderErrors.push(message.text());
+	});
+	await page.setViewportSize({ width: 1000, height: 650 });
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await page.route("**/graphql", async (route) => {
+		const query = route.request().postDataJSON().query as string;
+		const data = query.includes("GetBlocks")
+			? {
+					blocks: [
+						{
+							...blocks[0],
+							manifestId: "orders-api",
+							connectionDetails: [
+								{
+									target: "Payments API",
+									kind: "PULLS_FROM",
+									description: "Reads **settlement reports**.",
+								},
+							],
+						},
+						blocks[1],
+					],
+				}
+			: query.includes("GetActiveCollectorManifestIds")
+				? { activeCollectorManifestIds: collecting ? ["orders-api"] : [] }
+				: query.includes("GetScryrMaps")
+					? { scryrMaps: [] }
+					: { health: { status: "ok", databaseOk: true } };
+		await route.fulfill({ json: { data } });
+	});
+	await page.goto(base);
+	await page.getByRole("button", { name: "Hide terminal file" }).click();
+	await expect(page.locator("[data-card-id]")).toHaveCount(2, { timeout: 60_000 });
+	await expect
+		.poll(async () => (await surface(page, "Orders API").boundingBox())?.width ?? 0, {
+			timeout: 45_000,
+		})
+		.toBeGreaterThan(20);
+
+	const canvas = await page.locator("canvas").first().boundingBox();
+	if (!canvas) throw new Error("Map canvas has no projected bounds");
+	const tooltip = page.getByRole("tooltip");
+	// The two equal-height blocks have a centered route. Scan along its projected
+	// midpoint to account for the route height and the selected camera angle.
+	const x = canvas.x + canvas.width / 2;
+	const y = canvas.y + canvas.height * 0.6;
+	let edgeY = y - 44;
+	for (; edgeY <= y + 80; edgeY += 4) {
+		await page.mouse.move(x, edgeY);
+		if (await tooltip.isVisible()) break;
+	}
+	await expect(tooltip).toContainText("Orders API pulls from Payments API");
+	await expect(tooltip.locator("strong").getByText("settlement reports")).toBeVisible();
+	await expect(tooltip.getByText("Collector running")).toHaveCount(0);
+	const firstAnchor = await tooltip.boundingBox();
+	if (!firstAnchor) throw new Error("Connection tooltip has no position");
+	let movedWithPointer = false;
+	for (const [dx, dy] of [
+		[5, 0],
+		[0, 5],
+		[-5, 0],
+		[0, -5],
+	]) {
+		await page.mouse.move(x + dx, edgeY + dy);
+		await page.evaluate(
+			() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+		);
+		const anchor = await tooltip.boundingBox({ timeout: 750 }).catch(() => null);
+		if (anchor && Math.hypot(anchor.x - firstAnchor.x, anchor.y - firstAnchor.y) > 1) {
+			movedWithPointer = true;
+			break;
+		}
+	}
+	expect(movedWithPointer).toBe(true);
+	await page.mouse.move(canvas.x + 5, canvas.y + 5);
+	await expect(tooltip).toHaveCount(0, { timeout: 500 });
+	await page.mouse.move(x, edgeY);
+
+	collecting = true;
+	await expect(tooltip.getByText("Collector running")).toBeVisible();
+	collecting = false;
+	await expect(tooltip.getByText("Collector running")).toHaveCount(0);
+	const ordersCard = surface(page, "Orders API");
+	await focus(page, ordersCard);
+	await page.mouse.move(canvas.x + 5, canvas.y + 5);
+	await expect(tooltip).toHaveCount(0);
+	const actualOverlap = await page.evaluate(
+		({ x, y }) =>
+			document
+				.elementFromPoint(x, y)
+				?.closest("[data-card-focused]")
+				?.getAttribute("data-card-focused"),
+		{ x, y: edgeY },
+	);
+	expect(actualOverlap).toBe("true");
+	await page.mouse.move(x, edgeY);
+	await expect(tooltip).toContainText("Orders API pulls from Payments API");
+
+	await page.mouse.move(canvas.x + 5, canvas.y + 5);
+	await expect(tooltip).toHaveCount(0);
+	// An overlay outside the canvas subtree can also stop pointer events.
+	const cardCoversLine = await page
+		.locator("canvas")
+		.first()
+		.evaluate(
+			(_surface, point) => {
+				const card = document.createElement("div");
+				card.style.cssText = `position:fixed;left:${point.x - 18}px;top:${point.y - 18}px;width:36px;height:36px;z-index:1000002`;
+				card.addEventListener("pointermove", (event) => event.stopPropagation());
+				document.body.append(card);
+				return document.elementFromPoint(point.x, point.y) === card;
+			},
+			{ x, y: edgeY },
+		);
+	expect(cardCoversLine).toBe(true);
+	await page.emulateMedia({ reducedMotion: "no-preference" });
+	await page.mouse.move(x, edgeY);
+	await expect(tooltip).toContainText("Orders API pulls from Payments API");
+	await page.evaluate(
+		({ x, y }) => {
+			document.elementFromPoint(x, y)?.setAttribute("data-connection-hover-ignore", "");
+		},
+		{ x, y: edgeY },
+	);
+	await page.mouse.move(x + 1, edgeY);
+	await expect(tooltip).toHaveCount(0);
+	await page.evaluate(
+		() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+	);
+	expect(shaderErrors).toEqual([]);
+});
+
+test("docked and focused metric charts share a time cursor", async ({ page }) => {
+	const windowEnd = Math.floor(Date.now() / 1000);
+	const windowStart = windowEnd - 60;
+	const metric = (name: string, unit: string, values: number[]) => ({
+		name,
+		unit,
+		status: "AVAILABLE",
+		points: values.map((value, index) => ({ timestamp: windowStart + index * 30, value })),
+	});
+	const metrics = {
+		__typename: "MetricsCard",
+		type: "METRICS",
+		performance: null,
+		reports: [
+			{
+				name: "Requests",
+				environment: "local",
+				windowSeconds: 60,
+				stepSeconds: 30,
+				observation: {
+					observedAt: new Date(windowEnd * 1000).toISOString(),
+					runId: "observed-window",
+					windowStart,
+					windowEnd,
+					series: [
+						metric("Latency", "ms", [10, 25, 30]),
+						metric("Request rate", "{request}/s", [2, 4, 8]),
+						metric("CPU", "%", [20, 35, 41]),
+						metric("Queue depth", "{request}", [7, 1, 2]),
+						metric("Errors", "%", [1, 2, 0]),
+					],
+				},
+			},
+		],
+	};
+	await page.route("**/graphql", async (route) => {
+		const query = route.request().postDataJSON().query as string;
+		const data = query.includes("GetBlocks")
+			? { blocks: [{ ...blocks[0], cards: [metrics], connections: [] }] }
+			: query.includes("GetScryrMaps")
+				? { scryrMaps: [] }
+				: { health: { status: "ok", databaseOk: true } };
+		await route.fulfill({ json: { data } });
+	});
+	await page.goto(base);
+	await page.getByRole("button", { name: "Hide terminal file" }).click();
+	const card = surface(page, "Orders API", "METRICS");
+	await page.getByRole("button", { name: "Metrics", exact: true }).click();
+	await expect(card).toBeVisible({ timeout: 60_000 });
+	const latency = card.getByRole("img", { name: /Latency trend/ });
+	const rate = card.getByRole("img", { name: /Request rate trend/ });
+	await settled(card);
+	await expect(card).toHaveAttribute("data-card-focused", "false");
+	await latency.hover();
+	await expect(latency.locator("line")).toHaveCount(1);
+	await expect(rate.locator("line")).toHaveCount(1);
+	await expect(latency.locator("rect")).toHaveCSS("fill", "none");
+	await expect(latency).toHaveCSS("box-shadow", "none");
+	await card
+		.getByRole("heading", { level: 2 })
+		.getByRole("button", { name: "Enlarge card" })
+		.click();
+	await expect(card).toHaveAttribute("data-card-focused", "true");
+	await settled(card);
+	await expect(card.getByLabel("Time axis")).toHaveCount(5);
+	const charts = card.getByRole("img", { name: /trend over the displayed window/ });
+	const rows = () =>
+		charts.evaluateAll((elements) => {
+			const tiles = elements.map((element) => element.closest("li")!);
+			const grid = tiles[0].parentElement!;
+			const gap = Number.parseFloat(getComputedStyle(grid).columnGap);
+			const rowsByTop = new Map<number, { width: number; count: number }>();
+			for (const tile of tiles) {
+				const row = rowsByTop.get(tile.offsetTop);
+				rowsByTop.set(tile.offsetTop, {
+					width: tile.offsetWidth + (row?.width ?? 0),
+					count: (row?.count ?? 0) + 1,
+				});
+			}
+			const rows = Array.from(rowsByTop.values());
+			return {
+				rowCount: rows.length,
+				fillsWidth: rows.every(
+					({ width, count }) => Math.abs(width + (count - 1) * gap - grid.clientWidth) < 3,
+				),
+			};
+		});
+	const wide = await rows();
+	expect(wide.rowCount).toBeGreaterThan(1);
+	expect(wide.rowCount).toBeLessThan(5);
+	expect(wide.fillsWidth).toBe(true);
+	const latencyBox = await latency.boundingBox();
+	const rateBox = await rate.boundingBox();
+	if (!latencyBox || !rateBox) throw new Error("Metric chart bounds are missing");
+	expect(rateBox.x).toBeGreaterThan(latencyBox.x + latencyBox.width);
+	await latency.hover();
+	await expect(latency.locator("line")).toHaveAttribute("x1", "60");
+	await expect(rate.locator("line")).toHaveAttribute("x1", "60");
+	await expect(card.getByText("25 ms", { exact: true })).toBeVisible();
+	await expect(card.getByText("4 requests/s", { exact: true })).toBeVisible();
+	await expect(card.getByText("1 request", { exact: true })).toBeVisible();
+	await latency.click();
+	await page.getByRole("button", { name: "Back to diagram", exact: true }).hover();
+	await expect(rate.locator("line")).toHaveAttribute("x1", "60");
+	await page.setViewportSize({ width: 390, height: 844 });
+	await settled(card);
+	await expect.poll(rows).toEqual({ rowCount: 5, fillsWidth: true });
+	await expect(rate.locator("line")).toHaveAttribute("x1", "60");
+	await expect(card.getByText("4 requests/s", { exact: true })).toHaveCSS("white-space", "nowrap");
+	await card.getByRole("button", { name: "Clear selection" }).click();
+	await expect(rate.locator("line")).toHaveCount(0);
+});
+
+test("shows child components in a docked card and opens their diagram", async ({ page }) => {
+	const diagrams = [
+		{ id: "orders_overview", name: "Orders Overview" },
+		{ id: "orders_detail", name: "Orders Internals" },
+	].map((diagram) => ({
+		...diagram,
+		key: diagram.id,
+		scryIdentifier: diagram.id,
+		clerkOrgId: "fixture",
+		orgSlug: null,
+		folderPath: "fixtures",
+		fileName: "index.scry",
+		gitCommitSha: null,
+		updatedAt: "",
+	}));
+	await page.route("**/graphql", async (route) => {
+		const { operationName, variables } = route.request().postDataJSON();
+		const responses: Record<string, unknown> = {
+			GetScryrMaps: { scryrMaps: diagrams },
+			GetChildDiagramBlocks: {
+				blocks: [
+					{ name: "Order Worker", icon: null, consumerType: null, connections: ["Order Store"] },
+					{ name: "Order Store", icon: null, consumerType: "database", connections: [] },
+				],
+			},
+			GetBlocks: {
+				blocks:
+					variables?.scryIdentifier === "orders_detail"
+						? [{ ...blocks[1], name: "Order Worker" }]
+						: [
+								{
+									...blocks[0],
+									connections: [],
+									connectionDetails: [
+										{ target: "orders_detail", kind: "CONTAINS_DIAGRAM", description: null },
+									],
+								},
+							],
+			},
+			HealthCheck: { health: { status: "ok", databaseOk: true } },
+			GetManifestDocument: { manifestDocument: null },
+		};
+		await route.fulfill({ json: { data: responses[operationName] } });
+	});
+
+	await page.goto(base);
+	await page.getByRole("button", { name: "Hide diagram editor", exact: true }).click();
+	const card = surface(page, "Orders API", "CHILD_DIAGRAMS");
+	await expect(card).toBeVisible({ timeout: 60_000 });
+	await settled(card);
+	const list = card.getByRole("list", { name: "Components in Orders Internals" });
+	await expect(list.getByText("Order Worker")).toBeVisible();
+	await expect(list.getByText("Order Store")).toBeVisible();
+	await expect(card.getByRole("img", { name: "Child component connections" })).toBeVisible();
+	await focus(page, card);
+	const originalCanvas = await page.locator("canvas").first().elementHandle();
+	const documentIdentity = await page.evaluate(() => {
+		document.documentElement.dataset.navigationIdentity = "child-transition";
+		return performance.timeOrigin;
+	});
+	const enteredAt = Date.now();
+	await card.getByRole("button", { name: "Open Orders Internals" }).click();
+	await expect(card.getByRole("button", { name: "Open Orders Internals" })).toBeDisabled();
+	await expect(page).toHaveURL(/\?diagram=orders_detail$/);
+	await settled(surface(page, "Order Worker"));
+	expect(Date.now() - enteredAt).toBeGreaterThanOrEqual(1100);
+	expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentIdentity);
+	await expect(page.locator("html")).toHaveAttribute(
+		"data-navigation-identity",
+		"child-transition",
+	);
+	expect(await originalCanvas?.evaluate((canvas) => canvas.isConnected)).toBe(true);
+	await expect(surface(page, "Orders API")).toHaveCount(0);
+
+	await page.getByRole("button", { name: "Back to Orders Overview" }).click();
+	await expect(page).toHaveURL(/\?diagram=orders_overview$/);
+	await expect(card).toBeVisible();
+	await expect(surface(page, "Order Worker")).toHaveCount(0);
 });

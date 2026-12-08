@@ -60,6 +60,8 @@ pub struct PerformanceObservation {
     pub commit_sha: String,
     /// Time the test was observed.
     pub observed_at: String,
+    /// Identity of the load-test run.
+    pub run_id: Option<String>,
     /// Browser-safe link to the producing CI run, when available.
     pub report_url: Option<String>,
     /// Observed throughput, latency, error rate, and thresholds.

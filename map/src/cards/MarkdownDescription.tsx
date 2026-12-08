@@ -6,21 +6,26 @@ import styles from "./MarkdownDescription.module.css";
 /** Render the original Markdown intact; only the visual preview is clipped. */
 export function MarkdownDescription({ source }: { source: string }) {
 	const id = useId();
+	const preview = useRef<HTMLDivElement>(null);
 	const content = useRef<HTMLDivElement>(null);
 	const [expanded, setExpanded] = useState(false);
 	const [overflowing, setOverflowing] = useState(false);
 
 	useEffect(() => {
 		const element = content.current;
-		if (!element) return;
+		const viewport = preview.current;
+		if (!element || !viewport) return;
 		const measure = () => {
-			const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight);
-			setOverflowing(element.scrollHeight > lineHeight * 8 + 1);
+			const styles = getComputedStyle(element);
+			const lineHeight = Number.parseFloat(styles.lineHeight);
+			const lines = Number(styles.getPropertyValue("--description-preview-lines")) || 8;
+			setOverflowing(element.scrollHeight > lineHeight * lines + 1);
 		};
 		measure();
 		if (typeof ResizeObserver === "undefined") return;
 		const observer = new ResizeObserver(measure);
 		observer.observe(element);
+		observer.observe(viewport);
 		return () => observer.disconnect();
 	}, [source]);
 
@@ -28,6 +33,7 @@ export function MarkdownDescription({ source }: { source: string }) {
 		<div className={styles.description}>
 			<div
 				id={id}
+				ref={preview}
 				className={styles.preview}
 				data-expanded={expanded}
 				onFocusCapture={() => setExpanded(true)}

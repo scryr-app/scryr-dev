@@ -9,18 +9,18 @@ it("docks a clicked card only on its own block and lets the toolbar reset all bl
 		wrapper: MapTrayProvider,
 	});
 
-	act(() => result.current.selectCardForBlock("API", CardType.Artifacts));
-	expect(result.current.getActiveCardKey("API")).toBe(CardType.Artifacts);
+	act(() => result.current.selectCardForBlock("API", CardType.Runtime));
+	expect(result.current.getActiveCardKey("API")).toBe(CardType.Runtime);
 	expect(result.current.getActiveCardKey("Database")).toBe(CardType.Info);
-	expect(result.current.activeCardType).toBe(CardType.Artifacts);
+	expect(result.current.activeCardType).toBe(CardType.Runtime);
 
 	act(() => result.current.selectCardForBlock("Database", CardType.Health));
-	expect(result.current.getActiveCardKey("API")).toBe(CardType.Artifacts);
+	expect(result.current.getActiveCardKey("API")).toBe(CardType.Runtime);
 	expect(result.current.getActiveCardKey("Database")).toBe(CardType.Health);
 	expect(result.current.activeCardType).toBe(CardType.Health);
 
 	act(() => result.current.selectBlock("API", 10));
-	expect(result.current.activeCardType).toBe(CardType.Artifacts);
+	expect(result.current.activeCardType).toBe(CardType.Runtime);
 	act(() => result.current.selectBlock("Database", 20));
 	expect(result.current.activeCardType).toBe(CardType.Health);
 
@@ -36,18 +36,18 @@ it("keeps overview selectable and accepts arbitrary block names", () => {
 	const { result } = renderHook(() => useMapTray(), {
 		wrapper: MapTrayProvider,
 	});
-	act(() => result.current.toggleCard(CardType.Artifacts));
+	act(() => result.current.toggleCard(CardType.Runtime));
 	act(() => result.current.selectCardForBlock("__proto__", CardType.Info));
 	expect(result.current.getActiveCardKey("__proto__")).toBe(CardType.Info);
-	expect(result.current.getActiveCardKey("toString")).toBe(CardType.Artifacts);
+	expect(result.current.getActiveCardKey("toString")).toBe(CardType.Runtime);
 });
 
 it("resets all cards when toggling the card highlighted by a direct selection", () => {
 	const { result } = renderHook(() => useMapTray(), {
 		wrapper: MapTrayProvider,
 	});
-	act(() => result.current.selectCardForBlock("API", CardType.Artifacts));
-	act(() => result.current.toggleCard(CardType.Artifacts));
+	act(() => result.current.selectCardForBlock("API", CardType.Runtime));
+	act(() => result.current.toggleCard(CardType.Runtime));
 	expect(result.current.activeCardType).toBe(CardType.Info);
 	expect(result.current.getActiveCardKey("API")).toBe(CardType.Info);
 	expect(result.current.getActiveCardKey("Database")).toBe(CardType.Info);
@@ -57,17 +57,17 @@ it("tracks hover previews without changing docked cards and restores the selecte
 	const { result } = renderHook(() => useMapTray(), {
 		wrapper: MapTrayProvider,
 	});
-	act(() => result.current.selectCardForBlock("API", CardType.Artifacts));
+	act(() => result.current.selectCardForBlock("API", CardType.Runtime));
 	act(() => result.current.previewCardForBlock("Database", CardType.Health));
 	expect(result.current.activeCardType).toBe(CardType.Health);
-	expect(result.current.getActiveCardKey("API")).toBe(CardType.Artifacts);
+	expect(result.current.getActiveCardKey("API")).toBe(CardType.Runtime);
 	expect(result.current.getActiveCardKey("Database")).toBe(CardType.Info);
 	expect(result.current.selectedBlock).toBeNull();
 	act(() => result.current.previewCardForBlock("Database", CardType.Vulnerabilities));
 	act(() => result.current.clearCardPreview("Database", CardType.Health));
 	expect(result.current.activeCardType).toBe(CardType.Vulnerabilities);
 	act(() => result.current.clearCardPreview("Database", CardType.Vulnerabilities));
-	expect(result.current.activeCardType).toBe(CardType.Artifacts);
+	expect(result.current.activeCardType).toBe(CardType.Runtime);
 });
 
 it("docks one of two Health instances and resets the choice with the toolbar", () => {

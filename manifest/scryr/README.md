@@ -27,11 +27,67 @@ Values serialize as strings. `InterfaceType` remains an import alias for
 `Classification`; its former tuple values and interface metadata properties
 (`category`, `id`, and `description`) are no longer supported.
 
+## Connections
+
+Declare connections on the component that initiates the interaction. Both
+blocks must be included in the diagram. Omit `kind` or use a bare manifest
+reference to declare an undirected connection.
+
+```python
+from scryr import Connection, ConnectionType, Manifest
+
+queue = Manifest(name="Orders queue")
+worker = Manifest(
+    name="Order worker",
+    connections=[
+        Connection(
+            target=queue,
+            kind=ConnectionType.pulls_from,
+            description="Receives new orders and acknowledges **successful** processing.",
+        ),
+    ],
+)
+```
+
+Use a block name as the target to reference a block declared later. Hover over a
+connection in Map to see its type and Markdown description. Pulses follow the
+direction indicated below. Links on an active collector's block pulse more
+prominently while it runs.
+
+Use `ConnectionType.contains_diagram` to open a more detailed diagram from a
+block. Set `target` to the published Diagram's variable name. Map shows
+an **Open** link on the block and a return control in the child diagram.
+
+```python
+from scryr import Connection, ConnectionType, Diagram, Manifest
+
+api = Manifest(name="Orders API")
+orders_detail = Diagram(name="Orders Internals", manifests=[api])
+
+orders = Manifest(
+    name="Orders",
+    connections=[Connection(target="orders_detail", kind=ConnectionType.contains_diagram)],
+)
+overview = Diagram(name="System Overview", manifests=[orders])
+```
+
+| Type | Use | Pulse direction |
+| --- | --- | --- |
+| `calls` | API or RPC call | Toward target |
+| `depends_on` | Build or runtime dependency | Toward target |
+| `pulls_from` | Polling, fetching, or reading data | From target |
+| `pushes_to` | Writing data or sending a webhook | Toward target |
+| `publishes_to` | Publishing events to a topic or queue | Toward target |
+| `subscribes_to` | Receiving events from a topic or stream | From target |
+| `replicates_to` | Copying state to a replica | Toward target |
+| `syncs_with` | Two-way synchronization | Both directions |
+
 ## Card types
 
 Use `Manifest.card_types` to choose which cards appear on a block. The supported
 types are `INFO`, `HEALTH`, `VULNERABILITIES`, `SETTING`, `ARTIFACTS`,
-`DEPLOYMENTS`, and `RUNTIME`. `SECRETS` is an existing alias for `SETTING`. Omit the field to infer cards from the manifest's existing
+`DEPLOYMENTS`, `RUNTIME`, and `METRICS`. `SECRETS` is an existing alias for
+`SETTING`. Omit the field to infer cards from the manifest's existing
 configuration. Use an empty list to hide all cards for the block. Collectors
 continue to use their declared settings when their cards are hidden.
 
@@ -312,16 +368,51 @@ evidence; it is not a guarantee that rollback is safe. Provenance remains unknow
 unless verified, and reproducibility is not inferred from successful builds.
 Collectors read evidence from their configured sources.
 
-## Performance card
+## Metrics card
 
-Declare a local k6 summary on the block that owns the tested workflow:
+Use `MetricsCollector.http` to display live p95 latency, request rate, and
+server error rate from OpenTelemetry HTTP server metrics translated by
+Prometheus. The collector's endpoint is the base URL of a Prometheus-compatible
+server. The job label must match the ingested series.
 
 ```python
-from scryr import Collector, K6Performance, Manifest
+from scryr import Manifest, MetricsCollector, PrometheusSource
 
 checkout = Manifest(
     name="Checkout API",
     manifest_id="checkout-api",
+    collectors=[
+        MetricsCollector.http(
+            name="checkout-live",
+            source=PrometheusSource(endpoint="http://127.0.0.1:9090"),
+            environment="staging",
+            job="checkout",
+        ),
+    ],
+)
+```
+
+Run `scryr collect checkout-live` on a machine with access to the query server.
+For custom tiles use `MetricsCollector` with a list of `MetricQuery` models.
+Each PromQL expression must return a single series. Set the unit and an optional
+`UpperLimit` per query. Configure the lookback and sampling step in seconds.
+The defaults are a 30-minute window and 60-second steps. Use `token_env` on
+`PrometheusSource` to reference a bearer token by environment variable name.
+For continuous collection, set `every_seconds` and use `scryr collect --watch`.
+
+### k6 load-test evidence
+
+Declare a local k6 summary on the block that owns the tested workflow. Select
+`CardType.METRICS` to display it on a Metrics card, or add a live metrics
+collector to infer the Metrics card automatically.
+
+```python
+from scryr import CardType, Collector, K6Performance, Manifest
+
+checkout = Manifest(
+    name="Checkout API",
+    manifest_id="checkout-api",
+    card_types=[CardType.INFO, CardType.METRICS],
     performance=K6Performance(
         report_path="results/checkout-performance.json",
         scenario="Checkout",

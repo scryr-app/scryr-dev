@@ -1,22 +1,22 @@
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { cameraStore } from "@/camera";
 import {
-	ArtifactsCard,
-	DeploymentsCard,
 	HealthCard,
 	InfoCard,
+	MetricsCard,
 	RuntimeCard,
 	SettingCard,
 	VulnerabilitiesCard,
 } from "@/cards";
-import { type DisplayCard, identifyCards } from "@/cards/cardTypes";
+import { CHILD_DIAGRAMS, type DisplayCard, identifyCards } from "@/cards/cardTypes";
+import { ChildDiagramsCard, type ChildDiagramCatalog } from "@/cards/ChildDiagramsCard";
 import { useMapTray } from "@/cards/MapTrayContext";
 import type { TestOutcomeScale } from "@/cards/TestResults";
 import type { GetBlocksQuery } from "@/graphql/generated";
 import { CardType } from "@/graphql/schema.generated";
 import { currentTheme } from "@/theme/theme";
 import { CardSlots } from "./CardSlots";
-import { BLOCK_DIMENSIONS } from "./dimensions";
+import { BLOCK_CENTER_HEIGHT, BLOCK_DIMENSIONS } from "./dimensions";
 import { TopLabel } from "./TopLabel";
 import { Walls } from "./Walls";
 
@@ -26,6 +26,7 @@ export interface BlockLink {
 }
 
 export interface BlockProps {
+	diagramCatalog?: ChildDiagramCatalog;
 	position?: [number, number, number];
 	color?: string;
 	name?: string;
@@ -39,7 +40,6 @@ export interface BlockProps {
 	version?: string;
 	languages?: string[];
 	frameworks?: string[];
-	deployments?: string[];
 	owners?: string;
 	metricTools?: string[];
 	docs?: BlockLink[];
@@ -62,6 +62,7 @@ export interface BlockProps {
  * - Front-facing metadata display
  */
 export function Block({
+	diagramCatalog,
 	position = [0, 0, 0],
 	color = currentTheme.surface,
 	name = "",
@@ -75,7 +76,6 @@ export function Block({
 	version,
 	languages = [],
 	frameworks = [],
-	deployments = [],
 	owners,
 	metricTools = [],
 	docs = [],
@@ -94,7 +94,13 @@ export function Block({
 
 	/** Individual card choices override the shared toolbar selection. */
 	const { getActiveCardKey, selectCardForBlock, selectBlock } = useMapTray();
-	const activeCardKey = getActiveCardKey(blockFocusId);
+	const identified = blockData ? identifyCards(blockData.cards, blockData.connectionDetails) : [];
+	const hasChildDiagrams = identified.some(({ key }) => key === CHILD_DIAGRAMS);
+	const activeCardKey = getActiveCardKey(
+		blockFocusId,
+		hasChildDiagrams ? CHILD_DIAGRAMS : CardType.Info,
+	);
+	const [highlightChildDiagram, setHighlightChildDiagram] = useState(false);
 	const handleBlockSelect = () => {
 		if (!blockData?.name) {
 			return;
@@ -116,7 +122,6 @@ export function Block({
 			version={version}
 			languages={languages}
 			frameworks={frameworks}
-			deployments={deployments}
 			owners={owners}
 			metricTools={metricTools}
 			docs={docs}
@@ -126,6 +131,15 @@ export function Block({
 
 	const renderCard = (card: DisplayCard): ReactNode => {
 		switch (card.__typename) {
+			case "ChildDiagramsCard":
+				return (
+					<ChildDiagramsCard
+						catalog={diagramCatalog}
+						blockName={blockFocusId}
+						targets={card.targets}
+						onHighlightChange={setHighlightChildDiagram}
+					/>
+				);
 			case "InfoCard":
 				return overviewCard;
 			case "HealthCard":
@@ -140,33 +154,22 @@ export function Block({
 				);
 			case "VulnerabilitiesCard":
 				return <VulnerabilitiesCard reports={card.reports} diagramCommitSha={diagramCommitSha} />;
+			case "MetricsCard":
+				return (
+					<MetricsCard
+						reports={card.reports}
+						performance={card.performance}
+						diagramCommitSha={diagramCommitSha}
+					/>
+				);
 			case "SecretsCard":
-				return (
-					<SettingCard
-						blockName={blockFocusId}
-						settings={card.settings}
-						targets={blockData?.deployments}
-						deployments={blockData?.deliverySnapshot?.deployments}
-					/>
-				);
-			case "ArtifactsCard":
-				return (
-					<ArtifactsCard delivery={blockData?.delivery} snapshot={blockData?.deliverySnapshot} />
-				);
-			case "DeploymentsCard":
-				return (
-					<DeploymentsCard
-						delivery={blockData?.delivery}
-						snapshot={blockData?.deliverySnapshot}
-						assessments={blockData?.deliveryAssessments ?? []}
-					/>
-				);
+				return <SettingCard settings={card.settings} />;
 			case "RuntimeCard":
 				return <RuntimeCard serviceIds={card.serviceIds} services={card.services} />;
 		}
 	};
 	const allCards = blockData
-		? identifyCards(blockData.cards).map(({ card, key }) => ({
+		? identified.map(({ card, key }) => ({
 				key,
 				type: card.type,
 				content: renderCard(card),
@@ -197,6 +200,21 @@ export function Block({
 		>
 			{/* Top label with icon and name */}
 			<TopLabel icon={icon} name={name} fontColor={fontColor} hh={hh} width={width} />
+
+			{hasChildDiagrams && highlightChildDiagram && (
+				<group position={[0, -BLOCK_CENTER_HEIGHT + 0.1, hd]}>
+					{[0.1, 0.28, 0.46].map((z) => (
+						<mesh key={z} position={[0, 0, z]} raycast={() => {}}>
+							<boxGeometry args={[0.038, 0.014, 0.11]} />
+							<meshBasicMaterial color={currentTheme.appearance.cardPalette.action.background} />
+						</mesh>
+					))}
+					<mesh position={[0, 0, 0.62]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => {}}>
+						<ringGeometry args={[0.045, 0.075, 18]} />
+						<meshBasicMaterial color={currentTheme.appearance.cardPalette.action.background} />
+					</mesh>
+				</group>
+			)}
 
 			{/* Outer and inner walls */}
 			<Walls color={color} hw={hw} hh={hh} hd={hd} />

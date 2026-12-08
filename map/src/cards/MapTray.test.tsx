@@ -36,17 +36,19 @@ it.each([
 	expect(screen.queryByText(label)).toBeNull();
 });
 
-it("offers all six card types and keeps Enlarge Card at the end of the toolbar", () => {
+it("orders the six primary card controls and keeps Enlarge Card at the end of the toolbar", () => {
 	render(
 		<MapTrayProvider>
 			<MapTray isPyodideOpen={false} onTogglePyodide={vi.fn()} />
 		</MapTrayProvider>,
 	);
-	const types = ["Info", "Tests", "Vulnerabilities", "Setting", "Artifacts", "Deployments"];
+	const types = ["Info", "Runtime", "Setting", "Vulnerabilities", "Tests", "Metrics"];
 	const labels = screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
 	expect(labels.slice(labels.indexOf("Info"), labels.indexOf("Info") + types.length)).toEqual(
 		types,
 	);
+	expect(labels).not.toContain("Artifacts");
+	expect(labels).not.toContain("Deployments");
 	expect(labels.at(-1)).toBe("Enlarge Card");
 
 	for (const name of types) {

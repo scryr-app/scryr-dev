@@ -3,7 +3,6 @@ import { CopyButton } from "@/components/CopyButton";
 import { Path } from "@/components/Path";
 import contentStyles from "./CardContent.module.css";
 import { type HealthCardData, type ManifestCard, matchesDiagramCommit } from "./cardTypes";
-import { EvidenceLink } from "./EvidenceLink";
 import styles from "./VerificationCard.module.css";
 
 type Verification = NonNullable<HealthCardData["verification"]>;
@@ -27,6 +26,7 @@ const testStatusOrder = new Map([
 type Counts = Pick<Observation, (typeof outcomes)[number]["key"]>;
 const TESTS_PER_BLOCK = [10, 100, 1_000, 10_000] as const;
 const DEFAULT_AXIS_BLOCKS = 10;
+const countFormat = new Intl.NumberFormat();
 
 export interface TestOutcomeScale {
 	testsPerBlock: (typeof TESTS_PER_BLOCK)[number];
@@ -41,6 +41,64 @@ function currentResult(verification: Verification, diagramCommitSha?: string | n
 	return matchesDiagramCommit(verification.result?.commitSha, diagramCommitSha)
 		? verification.result
 		: null;
+}
+
+function TestOutcomeTokens({
+	counts,
+	total = false,
+}: {
+	counts: Pick<Counts, "passing" | "failing">;
+	total?: boolean;
+}) {
+	return (
+		<dl
+			className={styles.outcomeTokens}
+			aria-label={total ? "Total test outcomes" : "Report test outcomes"}
+		>
+			<div data-tone="success">
+				<dt>{total ? "Total Passed" : "Passed"}</dt>
+				<dd>{countFormat.format(counts.passing)}</dd>
+			</div>
+			<div data-tone="failure">
+				<dt>{total ? "Total Failed" : "Failed"}</dt>
+				<dd>{countFormat.format(counts.failing)}</dd>
+			</div>
+		</dl>
+	);
+}
+
+export function TestOutcomeTotals({
+	verifications,
+	diagramCommitSha,
+}: {
+	verifications: readonly Verification[];
+	diagramCommitSha?: string | null;
+}) {
+	const totals = { passing: 0, failing: 0, errors: 0, skipped: 0 };
+	let hasResults = false;
+	for (const verification of verifications) {
+		const result = currentResult(verification, diagramCommitSha);
+		if (!result) continue;
+		hasResults = true;
+		for (const { key } of outcomes) totals[key] += result[key];
+	}
+	if (!hasResults) return null;
+	const otherOutcomes = outcomes.slice(2).filter(({ key }) => totals[key] > 0);
+	return (
+		<div className={styles.outcomeTotals}>
+			<TestOutcomeTokens counts={totals} total />
+			{otherOutcomes.length > 0 && (
+				<p className={styles.otherOutcomes}>
+					{otherOutcomes
+						.map(
+							({ key, label }) =>
+								`${countFormat.format(totals[key])} ${key === "errors" && totals.errors === 1 ? "error" : label.toLowerCase()}`,
+						)
+						.join(" · ")}
+				</p>
+			)}
+		</div>
+	);
 }
 
 export function getTestOutcomeScale(
@@ -152,7 +210,6 @@ export function TestOutcomeChart({
 				{verifications.map((verification, index) => {
 					const { name } = verification;
 					const result = currentResult(verification, diagramCommitSha);
-					const total = result ? totalTests(result) : 0;
 					const label = result
 						? outcomes.map(({ key, label }) => `${result[key]} ${label.toLowerCase()}`).join(", ")
 						: undefined;
@@ -162,7 +219,8 @@ export function TestOutcomeChart({
 								<strong>{name} JUnit</strong>
 								{result && (
 									<small>
-										{total} {total === 1 ? "test" : "tests"}
+										{countFormat.format(result.passing)} passed ·{" "}
+										{countFormat.format(result.failing)} failed
 									</small>
 								)}
 							</div>
@@ -180,18 +238,28 @@ export function TestOutcomeChart({
 }
 
 function TestCaseResult({ test, showSuite = false }: { test: TestCase; showSuite?: boolean }) {
+	const context = test.sourcePath ?? test.suite;
 	return (
 		<details className={styles.testCase}>
 			<summary>
-				{showSuite && test.suite && (
+				<span className={styles.disclosureIcon} aria-hidden="true">
+					<span>+</span>
+					<span>−</span>
+				</span>
+				{showSuite && context && (
 					<>
-						<Path path={test.suite} /> ·{" "}
+						<Path path={context} /> ·{" "}
 					</>
 				)}
 				<Path path={test.name} />
 				<strong>{test.status}</strong>
 			</summary>
 			<div className={styles.caseResult}>
+				{test.sourcePath && !showSuite && (
+					<p className={styles.caseDuration}>
+						<Path path={test.sourcePath} />
+					</p>
+				)}
 				{test.durationSeconds != null && (
 					<p className={styles.caseDuration}>
 						<strong>Duration:</strong> <span>{Number(test.durationSeconds.toFixed(3))} s</span>
@@ -236,6 +304,11 @@ function SuiteResults({ cases }: { cases: TestCase[] }) {
 		<div className={styles.suites}>
 			{Array.from(suites, ([suite, tests]) => {
 				const counts = { passing: 0, failing: 0, errors: 0, skipped: 0 };
+				const sourcePath = tests[0]?.sourcePath;
+				const label =
+					sourcePath && tests.every((test) => test.sourcePath === sourcePath)
+						? sourcePath
+						: suite || "Test suite";
 				for (const test of tests) {
 					const outcome = outcomes.find(({ status }) => status === test.status);
 					if (outcome) counts[outcome.key]++;
@@ -243,7 +316,11 @@ function SuiteResults({ cases }: { cases: TestCase[] }) {
 				return (
 					<details key={suite}>
 						<summary>
-							{suite ? <Path path={suite} /> : "Test suite"}
+							<span className={styles.disclosureIcon} aria-hidden="true">
+								<span>+</span>
+								<span>−</span>
+							</span>
+							<Path path={label} />
 							<small className={styles.suiteCounts}>
 								{outcomes
 									.filter(({ key }) => counts[key] > 0)
@@ -253,7 +330,7 @@ function SuiteResults({ cases }: { cases: TestCase[] }) {
 							<OutcomeBar
 								counts={counts}
 								testsPerBlock={10}
-								label={`${suite || "Test suite"}: ${tests.length} tests, 10 tests per block`}
+								label={`${label}: ${tests.length} tests, 10 tests per block`}
 							/>
 						</summary>
 						<ul>
@@ -275,11 +352,13 @@ export function TestResults({
 	scale,
 	diagramCommitSha,
 	onShowConnection,
+	showReporterCounts = true,
 }: {
 	verification: Verification;
 	scale?: TestOutcomeScale;
 	diagramCommitSha?: string | null;
 	onShowConnection?: () => void;
+	showReporterCounts?: boolean;
 }) {
 	const { name, connection } = verification;
 	const result = currentResult(verification, diagramCommitSha);
@@ -305,9 +384,7 @@ export function TestResults({
 			{result ? (
 				<>
 					<div className={styles.summary}>
-						<span>
-							<strong className={styles.total}>{total}</strong> {total === 1 ? "test" : "tests"}
-						</span>
+						{showReporterCounts && <TestOutcomeTokens counts={result} />}
 						<output>{failed ? "Failed" : result.passing ? "Passed" : "No tests executed"}</output>
 					</div>
 					<div
@@ -324,7 +401,10 @@ export function TestResults({
 						{outcomes.map(({ key, label, status }) => (
 							<li key={key}>
 								<i aria-hidden="true" data-status={status} />
-								{label} <strong>{result[key]}</strong>
+								{label}{" "}
+								{(key === "errors" || key === "skipped") && (
+									<strong>{countFormat.format(result[key])}</strong>
+								)}
 							</li>
 						))}
 					</ul>
@@ -341,14 +421,13 @@ export function TestResults({
 						</div>
 					)}
 					<SuiteResults cases={orderedCases} />
-					<div className={styles.actions}>
-						{result.reportUrl && <EvidenceLink url={result.reportUrl}>Open run</EvidenceLink>}
-						{failed && connection && onShowConnection && (
+					{failed && connection && onShowConnection && (
+						<div className={styles.actions}>
 							<button type="button" onClick={onShowConnection}>
 								Show failing connection
 							</button>
-						)}
-					</div>
+						</div>
+					)}
 				</>
 			) : (
 				<p role="status">No results for this commit.</p>

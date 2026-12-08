@@ -1,0 +1,43 @@
+"""A storefront architecture with a web frontend, API, and database."""
+
+from scryr import (
+    Classification,
+    Diagram,
+    Info,
+    Manifest,
+    Markdown,
+    ProgrammingLanguage,
+    WebFramework,
+)
+
+database = Manifest(
+    name="PostgreSQL",
+    manifest_id="storefront/database",
+    classification=Classification.database,
+    info=Info(description=Markdown("Stores products, customers, and orders.")),
+)
+
+api = Manifest(
+    name="Storefront API",
+    manifest_id="storefront/api",
+    classification=Classification.rest,
+    connections=[database],
+    info=Info(
+        description=Markdown("Serves the product catalog and handles checkout."),
+        languages=[ProgrammingLanguage.python],
+        frameworks=[WebFramework.fastapi],
+    ),
+)
+
+web = Manifest(
+    name="Storefront Web",
+    manifest_id="storefront/web",
+    classification=Classification.public_ui,
+    connections=[api],
+    info=Info(
+        description=Markdown("Lets shoppers browse products and place orders."),
+        languages=[ProgrammingLanguage.typescript],
+    ),
+)
+
+storefront = Diagram(name="Storefront", manifests=[web, api, database])

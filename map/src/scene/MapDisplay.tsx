@@ -1,16 +1,27 @@
+import { ChildDiagramReveal } from "./ChildDiagramReveal";
 import { Text } from "@react-three/drei/core/Text";
 import { useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { Block } from "@/block";
 import { CameraController } from "@/camera";
 import { identifyCards, matchesDiagramCommit } from "@/cards/cardTypes";
 import { getFocusCardId, useCardFocus } from "@/cards/CardFocusContext";
 import { getTestOutcomeScale } from "@/cards/TestResults";
-import { type GetBlocksQuery, useGetScryrMapsQuery } from "@/graphql/generated";
+import {
+	type DiagramOption,
+	selectedMapEquals,
+	selectedMapFromScryrMap,
+} from "@/graphql/diagramNavigation";
+import {
+	ConnectionType,
+	type GetBlocksQuery,
+	useGetActiveCollectorManifestIdsQuery,
+	useGetScryrMapsQuery,
+} from "@/graphql/generated";
 import { useSelectedMap } from "@/graphql/sampleStore";
 import { useBlocksData } from "@/graphql/useBlocksData";
+import { EditorScope } from "@/graphql/useManifestEditor";
 import { currentTheme } from "@/theme/theme";
-import { Line } from "./Line";
 import {
 	calculateRegionCorners,
 	getBlockHeight,
@@ -20,10 +31,12 @@ import {
 	type LayoutResult,
 	toWorldCoordinates,
 } from "./layout";
+import { MapConnection, useReducedConnectionMotion } from "./MapConnection";
 import { MapFloor } from "./MapFloor";
 import { MapOverview } from "./MapOverview";
 import { darkenHexColor, getRegionColor } from "./mapColors";
 import { Region, Sign } from "./Region";
+import { useConnectionHover } from "./useConnectionHover";
 import { useMapLayout } from "./useMapLayout";
 
 interface MapStatusTextProps {
@@ -92,56 +105,90 @@ function MapRegionSigns({ layout }: { layout: LayoutResult }) {
 
 type Connection = Pick<LayoutEdge, "source" | "target">;
 
-function MapEdges({
+function MapConnections({
 	layout,
+	blocks,
 	highlightedConnection,
 }: {
 	layout: LayoutResult;
+	blocks: GetBlocksQuery["blocks"];
 	highlightedConnection?: Connection;
 }) {
-	return (
-		<>
-			{layout.edges.map((edge) => {
-				const pathPoints = getEdgeWorldPath(edge.id, layout);
-				if (!pathPoints || pathPoints.length < 2) {
-					return null;
-				}
-
-				const sourceHeight = edge.source ? getEdgeHeight(edge.source, layout) : 0.1;
-				const targetHeight = edge.target ? getEdgeHeight(edge.target, layout) : 0.1;
-				const highlighted =
-					edge.source === highlightedConnection?.source &&
-					edge.target === highlightedConnection.target;
-
-				return pathPoints.slice(0, -1).map((start, index) => {
-					const end = pathPoints[index + 1];
-					if (!end) {
-						return null;
-					}
-
-					const startLifted: [number, number, number] = [
-						start[0],
-						start[1] + sourceHeight,
-						start[2],
-					];
-					const endLifted: [number, number, number] = [end[0], end[1] + targetHeight, end[2]];
-
-					return (
-						<Line
-							key={`edge-${edge.id}-${start.join(",")}-${end.join(",")}`}
-							start={startLifted}
-							end={endLifted}
-							color={highlighted ? currentTheme.errorColor : currentTheme.connectionColor}
-							thickness={highlighted ? 0.1 : 0.04}
-						/>
-					);
-				});
-			})}
-		</>
+	const scope = useContext(EditorScope);
+	const reducedMotion = useReducedConnectionMotion();
+	const blockByName = useMemo(
+		() => new Map(blocks.map((block) => [block.name?.trim(), block])),
+		[blocks],
 	);
+	const routes = useMemo(
+		() =>
+			layout.edges.flatMap((edge) => {
+				const path = getEdgeWorldPath(edge);
+				if (!path || path.length < 2) return [];
+
+				const sourceHeight = getEdgeHeight(edge.source, layout);
+				const targetHeight = getEdgeHeight(edge.target, layout);
+				const distances = [0];
+				for (let index = 1; index < path.length; index++) {
+					const [x, , z] = path[index];
+					const [previousX, , previousZ] = path[index - 1];
+					distances.push(distances[index - 1] + Math.hypot(x - previousX, z - previousZ));
+				}
+				const length = distances.at(-1) ?? 0;
+				if (length === 0) return [];
+				const points = path.map(([x, y, z], index): [number, number, number] => [
+					x,
+					y + sourceHeight + (targetHeight - sourceHeight) * (distances[index] / length),
+					z,
+				]);
+				return [{ edge, points }];
+			}),
+		[layout],
+	);
+	const hover = useConnectionHover(routes);
+	const activity = useGetActiveCollectorManifestIdsQuery(undefined, {
+		queryKey: ["GetActiveCollectorManifestIds", scope],
+		enabled: routes.some(({ edge }) =>
+			Boolean(blockByName.get(edge.source)?.manifestId || blockByName.get(edge.target)?.manifestId),
+		),
+		refetchInterval: 1_000,
+		retry: false,
+	});
+	const activeIds = new Set(activity.isError ? [] : activity.data?.activeCollectorManifestIds);
+
+	return routes.map(({ edge, points }, index) => {
+		const sourceBlock = blockByName.get(edge.source);
+		const targetBlock = blockByName.get(edge.target);
+		return (
+			<MapConnection
+				key={edge.id}
+				source={edge.source}
+				target={edge.target}
+				points={points}
+				details={(sourceBlock?.connectionDetails ?? []).filter(
+					(connection) =>
+						connection.kind !== ConnectionType.ContainsDiagram &&
+						connection.target.trim() === edge.target,
+				)}
+				index={index}
+				active={
+					activeIds.has(sourceBlock?.manifestId ?? "") ||
+					activeIds.has(targetBlock?.manifestId ?? "")
+				}
+				highlighted={
+					edge.source === highlightedConnection?.source &&
+					edge.target === highlightedConnection.target
+				}
+				reducedMotion={reducedMotion}
+				hover={hover?.id === edge.id ? hover : undefined}
+			/>
+		);
+	});
 }
 
 interface MapBlocksProps {
+	diagrams: DiagramOption[] | undefined;
+	currentDiagram: DiagramOption | undefined;
 	blocks: GetBlocksQuery["blocks"];
 	layout: LayoutResult;
 	diagramCommitSha?: string | null;
@@ -150,6 +197,8 @@ interface MapBlocksProps {
 }
 
 function MapBlocks({
+	diagrams,
+	currentDiagram,
 	blocks,
 	layout,
 	diagramCommitSha,
@@ -176,7 +225,7 @@ function MapBlocks({
 				const blockId = block.name ?? "";
 				if (!nodeById.has(blockId)) return [];
 				const color = currentTheme.getColorByIndex(index);
-				return identifyCards(block.cards).map(({ key, label }) => ({
+				return identifyCards(block.cards, block.connectionDetails).map(({ key, label }) => ({
 					id: getFocusCardId(blockId, key),
 					blockId,
 					label,
@@ -219,7 +268,6 @@ function MapBlocks({
 						version={block.version || undefined}
 						languages={block.languages}
 						frameworks={block.frameworks}
-						deployments={block.deployments}
 						owners={block.owners || undefined}
 						metricTools={block.metricTools}
 						docs={block.docs}
@@ -232,6 +280,9 @@ function MapBlocks({
 						onShowVerificationConnection={(target) =>
 							onShowVerificationConnection({ source: blockName, target })
 						}
+						diagramCatalog={
+							currentDiagram && diagrams ? { parent: currentDiagram, diagrams } : undefined
+						}
 					/>
 				);
 			})}
@@ -240,23 +291,67 @@ function MapBlocks({
 }
 
 export function MapDisplay({ onLoadingChange }: { onLoadingChange: (loading: boolean) => void }) {
-	const selectedMap = useSelectedMap();
-	const [selection, setSelection] = useState<{ map: typeof selectedMap; connection: Connection }>();
-	const { blocks, error, isLoading } = useBlocksData(
-		selectedMap.id ? { scryIdentifier: selectedMap.id } : { sample: selectedMap.key || undefined },
+	const requestedMap = useSelectedMap();
+	const [selection, setSelection] = useState<{
+		map: typeof requestedMap;
+		connection: Connection;
+	}>();
+	const {
+		blocks: requestedBlocks,
+		error,
+		isLoading,
+	} = useBlocksData(
+		requestedMap.id
+			? { scryIdentifier: requestedMap.id }
+			: { sample: requestedMap.key || undefined },
 	);
-	// The diagram picker already fetches this metadata. Observe its cache without a second request.
-	const { data: diagramCommitSha } = useGetScryrMapsQuery(undefined, {
-		enabled: false,
-		select: (data) =>
-			data.scryrMaps.find((map) => (map.scryIdentifier || map.id) === selectedMap.id)
-				?.gitCommitSha ?? null,
-	});
+	// The diagram picker fetches the catalog for this organization.
+	const { data } = useGetScryrMapsQuery(undefined, { enabled: false });
+	const diagrams = data?.scryrMaps;
+	const requestedDiagram = diagrams?.find((map) =>
+		selectedMapEquals(selectedMapFromScryrMap(map), requestedMap),
+	);
+
 	const size = useThree((state) => state.size);
 	const aspect = size.width / Math.max(1, size.height);
 	const view = useMemo(() => ({ ...currentTheme.appearance.view, aspect }), [aspect]);
-	const { layout, layoutError, layoutView } = useMapLayout(blocks, view);
+	const pending = useMapLayout(requestedBlocks, view);
+	const { layoutError } = pending;
+	const [ready, setReady] = useState<{
+		map: typeof requestedMap;
+		blocks: typeof requestedBlocks;
+		diagram: typeof requestedDiagram;
+		layout: LayoutResult;
+		view: NonNullable<typeof pending.layoutView>;
+	}>();
+	if (
+		pending.layout &&
+		pending.layoutView &&
+		!isLoading &&
+		(ready?.map !== requestedMap ||
+			ready.blocks !== requestedBlocks ||
+			ready.layout !== pending.layout ||
+			ready.diagram !== requestedDiagram)
+	) {
+		setReady({
+			map: requestedMap,
+			blocks: requestedBlocks,
+			diagram: requestedDiagram,
+			layout: pending.layout,
+			view: pending.layoutView,
+		});
+	}
+	const selectedMap = ready?.map ?? requestedMap;
+	const blocks = ready?.blocks ?? requestedBlocks;
+	const currentDiagram = ready?.diagram;
+	const diagramCommitSha = currentDiagram?.gitCommitSha;
+	const layout = ready?.layout;
+	const layoutView = ready?.view;
 	const { registerCards, closeFocus } = useCardFocus();
+	useEffect(() => {
+		window.addEventListener("scryr-enter-child", closeFocus);
+		return () => window.removeEventListener("scryr-enter-child", closeFocus);
+	}, [closeFocus]);
 	useEffect(() => {
 		if (error || layoutError || (!isLoading && blocks.length === 0)) registerCards([]);
 	}, [error, layoutError, isLoading, blocks.length, registerCards]);
@@ -274,7 +369,7 @@ export function MapDisplay({ onLoadingChange }: { onLoadingChange: (loading: boo
 		return <MapStatusText fontSize={0.5}>{`Layout Error: ${layoutError.message}`}</MapStatusText>;
 	}
 
-	if (isLoading || !layout || !layoutView) return null;
+	if (!layout || !layoutView) return null;
 
 	const connection = selection?.map === selectedMap ? selection.connection : undefined;
 	const hasFailedSuite = blocks
@@ -294,21 +389,29 @@ export function MapDisplay({ onLoadingChange }: { onLoadingChange: (loading: boo
 	return (
 		<>
 			<CameraController />
-			<MapOverview layout={layout} view={layoutView} />
-			<MapFloor />
-			<MapRegions layout={layout} />
-			<MapRegionSigns layout={layout} />
-			<MapEdges layout={layout} highlightedConnection={highlightedConnection} />
-			<MapBlocks
-				blocks={blocks}
-				layout={layout}
-				diagramCommitSha={diagramCommitSha}
-				onBlockSelect={() => setSelection(undefined)}
-				onShowVerificationConnection={(connection) => {
-					setSelection({ map: selectedMap, connection });
-					closeFocus();
-				}}
-			/>
+			<MapOverview key={selectedMap.id ?? selectedMap.key} layout={layout} view={layoutView} />
+			<ChildDiagramReveal key={selectedMap.id ?? selectedMap.key}>
+				<MapFloor />
+				<MapRegions layout={layout} />
+				<MapRegionSigns layout={layout} />
+				<MapConnections
+					layout={layout}
+					blocks={blocks}
+					highlightedConnection={highlightedConnection}
+				/>
+				<MapBlocks
+					diagrams={diagrams}
+					currentDiagram={currentDiagram}
+					blocks={blocks}
+					layout={layout}
+					diagramCommitSha={diagramCommitSha}
+					onBlockSelect={() => setSelection(undefined)}
+					onShowVerificationConnection={(connection) => {
+						setSelection({ map: selectedMap, connection });
+						closeFocus();
+					}}
+				/>
+			</ChildDiagramReveal>
 		</>
 	);
 }

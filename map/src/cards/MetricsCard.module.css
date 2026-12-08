@@ -1,0 +1,160 @@
+.metadata,
+.note {
+	color: var(--card-muted);
+}
+
+.metadata {
+	margin: 0;
+	font-size: 0.9em;
+}
+
+.metrics {
+	--metric-column-gap: 12px;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px var(--metric-column-gap);
+	margin: 6px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.metric {
+	display: grid;
+	container: metric-plot / inline-size;
+	flex: 1 1 min(100%, max(11rem, calc((100% - 3 * var(--metric-column-gap)) / 4)));
+	min-width: 0;
+	gap: 2px;
+	align-content: start;
+	padding-block: 4px;
+	border-top: 1px solid color-mix(in srgb, var(--card-muted) 30%, transparent);
+}
+
+.metricHeading {
+	display: grid;
+	grid-template-columns: minmax(1ch, 1fr) minmax(0, max-content);
+	align-items: baseline;
+	column-gap: 5px;
+	font-variant-numeric: tabular-nums;
+}
+
+.value {
+	font-size: var(--card-value-size);
+	font-weight: 700;
+	line-height: 1.15;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.note {
+	font-size: var(--card-detail-size);
+}
+
+.trend {
+	display: block;
+	width: 100%;
+	height: clamp(2.5rem, 20cqi, 7rem);
+	color: var(--chart-2);
+	cursor: crosshair;
+	overflow: visible;
+}
+
+.trend > * {
+	pointer-events: none;
+}
+
+.plotBorder {
+	fill: none;
+	stroke: color-mix(in srgb, var(--card-text) 35%, transparent);
+	vector-effect: non-scaling-stroke;
+}
+
+.trend:focus-visible {
+	outline: none;
+}
+
+.trend:focus-visible .plotBorder {
+	stroke: var(--card-link);
+	stroke-width: 2;
+}
+
+.trend polyline {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	vector-effect: non-scaling-stroke;
+}
+
+.trend circle {
+	fill: currentColor;
+}
+
+.cursor {
+	stroke: var(--card-text);
+	stroke-width: 1;
+	stroke-dasharray: 3 2;
+	vector-effect: non-scaling-stroke;
+}
+
+.timeAxis {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 4px;
+	border-top: 1px solid color-mix(in srgb, var(--card-muted) 45%, transparent);
+	padding-block-start: 3px;
+	text-align: center;
+}
+
+.timeAxis :nth-child(2) {
+	display: none;
+}
+
+@container metric-plot (min-width: 10.5rem) {
+	.timeAxis {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+
+	.timeAxis :nth-child(2) {
+		display: inline;
+	}
+}
+
+.timeAxis :first-child {
+	text-align: start;
+}
+
+.timeAxis :last-child {
+	text-align: end;
+}
+
+.timeAxis,
+.highlightedTime {
+	color: var(--card-muted);
+	font-size: 0.8em;
+	font-variant-numeric: tabular-nums;
+}
+
+.highlightedTime {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-block-size: 1.6rem;
+}
+
+.highlightedTime time {
+	color: var(--card-text);
+}
+
+.highlightedTime button {
+	margin-inline-start: auto;
+	padding: 0 5px;
+	border-radius: 4px;
+	color: var(--card-link);
+	cursor: pointer;
+}
+
+.highlightedTime button:focus-visible {
+	outline: 2px solid var(--card-link);
+}

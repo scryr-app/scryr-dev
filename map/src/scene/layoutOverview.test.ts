@@ -21,6 +21,7 @@ function block(name: string, connections: string[] = [], tags: string[] = []): B
 	return {
 		name,
 		connections,
+		connectionDetails: [],
 		tags,
 		docs: [],
 		frameworks: [],

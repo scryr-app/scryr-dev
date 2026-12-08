@@ -1,13 +1,17 @@
-import { Check, ChevronDown, FileCode2, Search } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, FileCode2, Search } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { isLocalAuthMode } from "@/auth/env";
-import { type GetScryrMapsQuery, useGetScryrMapsQuery } from "@/graphql/generated";
 import {
-	getMapLabel,
-	mapSelectionStore,
-	type SelectedMap,
-	useSelectedMap,
-} from "@/graphql/sampleStore";
+	currentDiagramParam,
+	diagramDisplayName,
+	type DiagramOption,
+	diagramParent,
+	selectDiagram,
+	selectedMapEquals,
+	selectedMapFromScryrMap,
+} from "@/graphql/diagramNavigation";
+import { useGetScryrMapsQuery } from "@/graphql/generated";
+import { getMapLabel, mapSelectionStore, useSelectedMap } from "@/graphql/sampleStore";
 import styles from "./DiagramButton.module.css";
 import { Loading } from "./Loading";
 
@@ -16,54 +20,19 @@ interface Props {
 	className?: string;
 }
 
-type ScryrMapOption = GetScryrMapsQuery["scryrMaps"][number];
+const EMPTY_MAPS: DiagramOption[] = [];
 
-const EMPTY_MAPS: ScryrMapOption[] = [];
-const DIAGRAM_SEARCH_PARAM = "diagram";
-
-function isBundledSample(map: ScryrMapOption): boolean {
+function isBundledSample(map: DiagramOption): boolean {
 	const folder = map.folderPath.trim().replaceAll("\\", "/").replace(/\/+$/, "");
 	return /^(?:manifest\/)?tests\/samples\/[^/]+$/.test(folder);
 }
 
-function diagramSourcePath(map: ScryrMapOption): string {
+function diagramSourcePath(map: DiagramOption): string {
 	const folder = map.folderPath.trim().replaceAll("\\", "/").replace(/\/+$/, "");
 	return [folder, map.fileName.trim()].filter(Boolean).join("/") || map.key;
 }
 
-function diagramDisplayName(map: ScryrMapOption): string {
-	return map.name.trim() || map.scryIdentifier || map.key;
-}
-
-function diagramUrlValue(map: ScryrMapOption): string {
-	return map.scryIdentifier || map.id || map.key;
-}
-
-function selectedMapFromScryrMap(map: ScryrMapOption): SelectedMap {
-	return {
-		id: map.scryIdentifier || map.id,
-		key: map.key,
-	};
-}
-
-function selectedMapEquals(left: SelectedMap, right: SelectedMap): boolean {
-	return left.id === right.id && left.key === right.key;
-}
-
-function currentDiagramParam(): string | null {
-	return new URLSearchParams(window.location.search).get(DIAGRAM_SEARCH_PARAM);
-}
-
-function updateDiagramParam(value: string): void {
-	const url = new URL(window.location.href);
-	url.searchParams.set(DIAGRAM_SEARCH_PARAM, value);
-	window.history.pushState({}, "", `${url.pathname}${url.search}${url.hash}`);
-}
-
-function matchDiagramParam(
-	maps: ScryrMapOption[],
-	value: string | null,
-): ScryrMapOption | undefined {
+function matchDiagramParam(maps: DiagramOption[], value: string | null): DiagramOption | undefined {
 	const normalizedValue = value?.trim();
 	if (!normalizedValue) {
 		return undefined;
@@ -94,6 +63,7 @@ export function DiagramButton({ className = "" }: Props) {
 	const activeOptionRef = useRef<HTMLButtonElement>(null);
 	const currentMap = maps.find((map) => selectedMapEquals(selectedMapFromScryrMap(map), current));
 	const currentName = currentMap ? diagramDisplayName(currentMap) : getMapLabel(current.key);
+	const parent = currentMap && diagramParent(currentMap, maps);
 	const currentSource = currentMap ? diagramSourcePath(currentMap) : current.key;
 
 	useEffect(() => {
@@ -170,16 +140,14 @@ export function DiagramButton({ className = "" }: Props) {
 		if (open) activeOptionRef.current?.scrollIntoView?.({ block: "nearest" });
 	}, [open, currentMap]);
 
-	function select(map: ScryrMapOption) {
-		updateDiagramParam(diagramUrlValue(map));
-		const next = selectedMapFromScryrMap(map);
-		if (!selectedMapEquals(current, next)) mapSelectionStore.set(next);
+	function select(map: DiagramOption) {
+		selectDiagram(map);
 		setOpen(false);
 		triggerRef.current?.focus();
 	}
 
 	const query = search.trim().toLowerCase();
-	const mapsByFile = new Map<string, ScryrMapOption[]>();
+	const mapsByFile = new Map<string, DiagramOption[]>();
 	for (const map of maps) {
 		const path = diagramSourcePath(map);
 		if (
@@ -214,6 +182,18 @@ export function DiagramButton({ className = "" }: Props) {
 				</span>
 				<ChevronDown size={16} className={styles.chevron} aria-hidden="true" />
 			</button>
+
+			{parent && (
+				<button
+					type="button"
+					className={styles.parentLink}
+					onClick={() => window.history.back()}
+					title={`Return to ${parent.block} in ${diagramDisplayName(parent.map)}`}
+				>
+					<ArrowLeft size={15} aria-hidden="true" />
+					<span>Back to {diagramDisplayName(parent.map)}</span>
+				</button>
+			)}
 
 			{open && (
 				<section id={panelId} aria-labelledby={`${panelId}-title`} className={styles.panel}>

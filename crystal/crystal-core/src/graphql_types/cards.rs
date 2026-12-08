@@ -26,6 +26,8 @@ pub enum CardType {
     Deployments,
     /// Live service status and controls on the local machine.
     Runtime,
+    /// Performance metrics and load-test observations.
+    Metrics,
 }
 
 /// One typed card exposed by a block.
@@ -45,6 +47,8 @@ pub enum Card {
     Deployments(DeploymentsCard),
     /// Local service references.
     Runtime(RuntimeCard),
+    /// Live and synthetic performance metrics.
+    Metrics(MetricsCard),
 }
 
 /// Static card backed by the block's Info fields.
@@ -67,6 +71,49 @@ pub struct HealthCard {
     pub checks: Vec<HealthChecksObservation>,
     /// Configured check collectors without evidence for the diagram commit.
     pub missing_collectors: Vec<String>,
+}
+
+/// Live and synthetic performance evidence.
+#[derive(SimpleObject)]
+pub struct MetricsCard {
+    /// Category shared by the map's selectors.
+    pub r#type: CardType,
+    /// Latest window for each declared live collector.
+    pub reports: Vec<MetricsResult>,
+    /// Load-test evidence for the selected diagram revision.
+    pub performance: Option<PerformanceResult>,
+}
+
+/// A configured live collector and the most recent matching collection.
+#[derive(Deserialize, Serialize, SimpleObject)]
+#[serde(rename_all = "camelCase")]
+pub struct MetricsResult {
+    /// Collector name.
+    pub name: String,
+    /// Target environment.
+    pub environment: String,
+    /// Configured lookback in seconds.
+    pub window_seconds: u32,
+    /// Configured interval between query evaluations.
+    pub step_seconds: u32,
+    /// Most recent matching collection, if ever collected.
+    pub observation: Option<MetricsObservation>,
+}
+
+/// Normalized evidence for a single collection.
+#[derive(Deserialize, Serialize, SimpleObject)]
+#[serde(rename_all = "camelCase")]
+pub struct MetricsObservation {
+    /// Capture time.
+    pub observed_at: String,
+    /// Stable identity for the collected window.
+    pub run_id: String,
+    /// Inclusive start of the window in epoch seconds.
+    pub window_start: f64,
+    /// Inclusive end of the window in epoch seconds.
+    pub window_end: f64,
+    /// Collected results in configuration order.
+    pub series: Vec<crate::metrics::MetricSeries>,
 }
 
 /// CI observation for one named collector.
@@ -318,10 +365,12 @@ pub(crate) fn validate_card_declarations(
     if services.is_empty() && cards.is_some_and(|kinds| kinds.contains(&CardType::Runtime)) {
         return Err("Runtime card requires localServices".into());
     }
+    let has_metrics = has_metrics_collector(fields.get("collectors"));
     let requirements = secret_requirements(fields.get("secrets"))?;
     if !requirements.is_empty()
         || has_health_collector(fields.get("collectors"))
         || has_settings_collector(fields.get("collectors"))
+        || has_metrics
     {
         crate::reports::validate_manifest_id(
             fields
@@ -353,6 +402,12 @@ fn has_settings_collector(collectors: Option<&Value>) -> bool {
         .is_some_and(|entries| entries.iter().any(|entry| entry["provider"] == "settings"))
 }
 
+fn has_metrics_collector(collectors: Option<&Value>) -> bool {
+    collectors
+        .and_then(Value::as_array)
+        .is_some_and(|entries| entries.iter().any(|entry| entry["provider"] == "metrics"))
+}
+
 /// Return the card types for a block, including cards inferred for older manifests.
 pub(super) fn resolved_cards(value: &Value) -> Result<Vec<CardType>, String> {
     if let Some(cards) = explicit_cards(value.get("cardTypes"))? {
@@ -361,11 +416,12 @@ pub(super) fn resolved_cards(value: &Value) -> Result<Vec<CardType>, String> {
 
     let has_section = |key: &str| value.get(key).is_some_and(|section| !section.is_null());
     let has_delivery = has_section("delivery");
+    let has_metrics = has_metrics_collector(value.get("collectors"));
     Ok([
         (true, CardType::Info),
         (
             has_section("verification")
-                || has_section("performance")
+                || (has_section("performance") && !has_metrics)
                 || has_health_collector(value.get("collectors")),
             CardType::Health,
         ),
@@ -393,6 +449,7 @@ pub(super) fn resolved_cards(value: &Value) -> Result<Vec<CardType>, String> {
                 .is_some_and(|ids| !ids.is_empty()),
             CardType::Runtime,
         ),
+        (has_metrics, CardType::Metrics),
     ]
     .into_iter()
     .filter_map(|(enabled, kind)| enabled.then_some(kind))

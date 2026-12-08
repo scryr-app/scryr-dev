@@ -19,21 +19,34 @@ export type GetScryrMapsQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type GetScryrMapsQuery = { scryrMaps: Array<{ id: string, key: string, scryIdentifier: string, name: string, clerkOrgId: string, orgSlug: string | null, folderPath: string, fileName: string, gitCommitSha: string | null, updatedAt: string }> };
 
+export type GetChildDiagramBlocksQueryVariables = Exact<{
+  scryIdentifier: string;
+}>;
+
+
+export type GetChildDiagramBlocksQuery = { blocks: Array<{ name: string | null, icon: string | null, consumerType: string | null, connections: Array<string> }> };
+
 export type GetBlocksQueryVariables = Exact<{
   scryIdentifier?: string | null | undefined;
   sample?: string | null | undefined;
 }>;
 
 
-export type GetBlocksQuery = { blocks: Array<{ manifestId: string | null, name: string | null, description: string | null, version: string | null, lineNumber: number | null, consumerType: string | null, icon: string | null, languages: Array<string>, frameworks: Array<string>, deployments: Array<string>, sourceCodeUrl: string | null, connections: Array<string>, owners: string | null, tags: Array<string>, metricTools: Array<string>, cicdTool: string | null, rawJsonString: string, cards: Array<
-      | { __typename: 'ArtifactsCard', type: Schema.CardType }
-      | { __typename: 'DeploymentsCard', type: Schema.CardType }
-      | { __typename: 'HealthCard', type: Schema.CardType, missingCollectors: Array<string>, verification: { name: string, connection: string | null, result: { passing: number, failing: number, errors: number, skipped: number, commitSha: string | null, observedAt: string, reportUrl: string | null, cases: Array<{ name: string, suite: string, status: string, durationSeconds: number | null, output: string | null }> } | null } | null, performance: { name: string, scenario: string, environment: string, result: { commitSha: string, observedAt: string, reportUrl: string | null, requestsPerSecond: number, p95Ms: number, p95LimitMs: number, errorRate: number, errorRateLimit: number } | null } | null, checks: Array<{ name: string, commitSha: string, observedAt: string, checks: Array<{ name: string, category: Schema.HealthCategory, status: Schema.HealthCheckStatus }> }> }
+export type GetBlocksQuery = { blocks: Array<{ manifestId: string | null, name: string | null, description: string | null, version: string | null, lineNumber: number | null, consumerType: string | null, icon: string | null, languages: Array<string>, frameworks: Array<string>, sourceCodeUrl: string | null, connections: Array<string>, owners: string | null, tags: Array<string>, metricTools: Array<string>, cicdTool: string | null, rawJsonString: string, cards: Array<
+      | { __typename: 'ArtifactsCard' }
+      | { __typename: 'DeploymentsCard' }
+      | { __typename: 'HealthCard', type: Schema.CardType, missingCollectors: Array<string>, verification: { name: string, connection: string | null, result: { passing: number, failing: number, errors: number, skipped: number, commitSha: string | null, observedAt: string, reportUrl: string | null, cases: Array<{ name: string, suite: string, sourcePath: string | null, status: string, durationSeconds: number | null, output: string | null }> } | null } | null, performance: { name: string, scenario: string, environment: string, result: { commitSha: string, observedAt: string, reportUrl: string | null, requestsPerSecond: number, p95Ms: number, p95LimitMs: number, errorRate: number, errorRateLimit: number } | null } | null, checks: Array<{ name: string, commitSha: string, observedAt: string, checks: Array<{ name: string, category: Schema.HealthCategory, status: Schema.HealthCheckStatus }> }> }
       | { __typename: 'InfoCard', type: Schema.CardType }
+      | { __typename: 'MetricsCard', type: Schema.CardType, reports: Array<{ name: string, environment: string, windowSeconds: number, stepSeconds: number, observation: { observedAt: string, runId: string, windowStart: number, windowEnd: number, series: Array<{ name: string, unit: string, upperLimit: number | null, status: Schema.MetricStatus, points: Array<{ timestamp: number, value: number | null }> }> } | null }>, performance: { name: string, scenario: string, environment: string, result: { runId: string | null, commitSha: string, observedAt: string, reportUrl: string | null, requestsPerSecond: number, p95Ms: number, p95LimitMs: number, errorRate: number, errorRateLimit: number } | null } | null }
       | { __typename: 'RuntimeCard', type: Schema.CardType, serviceIds: Array<string>, services: Array<{ id: string, name: string, start: Array<string>, health: string, servicePort: number | null }> }
       | { __typename: 'SecretsCard', type: Schema.CardType, settings: { secretNames: Array<string>, uncollectedLayers: Array<string>, variables: Array<{ name: string, environment: string, sources: Array<{ layer: string, sourceName: string, value: string, observedAt: string }> }> } }
       | { __typename: 'VulnerabilitiesCard', type: Schema.CardType, reports: Array<{ name: string, source: string, result: { commitSha: string | null, observedAt: string, reportUrl: string | null, target: string | null, imageDigest: string | null, rawReportId: string | null, findings: Array<{ id: string, target: string, packageName: string, installedVersion: string, fixedVersion: string | null, affectedVersions: string | null, message: string | null, severity: Schema.SecuritySeverity }> } | null }> }
-    >, delivery: { kind: Schema.DeliveryProvider, tasks: { collect: { limit: number, verifyAttestations: boolean }, verify: { limit: number, verifyAttestations: boolean } }, repository: { host: string, owner: string, name: string }, builds: { workflow: string, artifactNames: Array<string> }, releases: { includeDrafts: boolean, includePrereleases: boolean }, environments: Array<{ name: string, deployments: { environment: string, task: string }, runtime: { workflow: string, artifactName: string, schema: string, maxAgeSeconds: number } | null, compatibility: { workflow: string, artifactName: string, schema: string, maxAgeSeconds: number } | null, rollback: { requireArtifactAvailable: boolean, requireVerifiedProvenance: boolean, requireCompatibilityEvidence: boolean } }> } | null, deliverySnapshot: { host: string, repository: string, observedAt: string, sources: Array<{ category: Schema.DeliverySourceCategory, environment: string | null, state: Schema.DeliveryEvidenceState, message: string | null }>, builds: Array<{ id: string, attempt: number, workflow: string, name: string, commitSha: string, status: Schema.DeliveryRunStatus, conclusion: Schema.DeliveryConclusion | null, createdAt: string, updatedAt: string, url: string, jobs: Array<{ id: string, name: string, status: Schema.DeliveryRunStatus, conclusion: Schema.DeliveryConclusion | null, url: string }> }>, artifacts: Array<{ id: string, kind: Schema.DeliveryArtifactKind, name: string, digestIdentity: Schema.DeliveryDigestIdentity, digest: string | null, runId: string | null, releaseId: string | null, expired: boolean, url: string | null, provenance: Schema.DeliveryVerification }>, releases: Array<{ id: string, tag: string, name: string | null, publishedAt: string | null, draft: boolean, prerelease: boolean, url: string, assetIds: Array<string> }>, deployments: Array<{ id: string, environment: string, commitSha: string, status: Schema.DeliveryDeploymentStatus, createdAt: string, updatedAt: string, url: string | null, statuses: Array<{ status: Schema.DeliveryDeploymentStatus, createdAt: string, url: string | null }> }>, links: Array<{ schema: string, manifestId: string, environment: string, deploymentId: string, buildRunId: string, buildAttempt: number, sourceRevision: string, artifactDigest: string, releaseId: string | null, configurationRevision: string }>, runtime: Array<{ schema: string, manifestId: string, environment: string, deploymentId: string, configurationRevision: string, schemaRevision: string, observedAt: string, workloads: Array<{ name: string, artifactDigest: string, replicas: number, readyReplicas: number }> }>, compatibility: Array<{ schema: string, manifestId: string, environment: string, candidateDigest: string, currentSchemaRevision: string, currentConfigurationRevision: string, candidateConfigurationRevision: string | null, suiteRevision: string, observedAt: string, checks: Array<{ name: string, outcome: Schema.DeliveryCheckOutcome, message: string | null }> }> } | null, deliveryAssessments: Array<{ environment: string, runtimeState: Schema.DeliveryEvidenceState, runningMatchesDeployment: boolean | null, candidateDeploymentId: string | null, candidateDigest: string | null, eligibility: Schema.DeliveryEligibility, checks: Array<{ name: string, outcome: Schema.DeliveryCheckOutcome, message: string | null }> }>, docs: Array<{ siteName: string | null, httpUrl: string | null }>, website: Array<{ siteName: string | null, httpUrl: string | null }> }> };
+    >, connectionDetails: Array<{ target: string, kind: Schema.ConnectionType | null, description: string | null }>, docs: Array<{ siteName: string | null, httpUrl: string | null }>, website: Array<{ siteName: string | null, httpUrl: string | null }> }> };
+
+export type GetActiveCollectorManifestIdsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type GetActiveCollectorManifestIdsQuery = { activeCollectorManifestIds: Array<string> };
 
 export type ExportSecurityReportQueryVariables = Exact<{
   id: string;
@@ -129,6 +142,37 @@ useGetScryrMapsQuery.document = GetScryrMapsDocument;
 
 useGetScryrMapsQuery.getKey = (variables?: GetScryrMapsQueryVariables) => variables === undefined ? ['GetScryrMaps'] : ['GetScryrMaps', variables];
 
+export const GetChildDiagramBlocksDocument = new TypedDocumentString(`
+    query GetChildDiagramBlocks($scryIdentifier: String!) {
+  blocks(scryIdentifier: $scryIdentifier) {
+    name
+    icon
+    consumerType
+    connections
+  }
+}
+    `);
+
+export const useGetChildDiagramBlocksQuery = <
+      TData = GetChildDiagramBlocksQuery,
+      TError = unknown
+    >(
+      variables: GetChildDiagramBlocksQueryVariables,
+      options?: Omit<UseQueryOptions<GetChildDiagramBlocksQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetChildDiagramBlocksQuery, TError, TData>['queryKey'] }
+    ) => {
+    
+    return useQuery<GetChildDiagramBlocksQuery, TError, TData>(
+      {
+    queryKey: ['GetChildDiagramBlocks', variables],
+    queryFn: graphqlFetcher<GetChildDiagramBlocksQuery, GetChildDiagramBlocksQueryVariables>(GetChildDiagramBlocksDocument, variables),
+    ...options
+  }
+    )};
+
+useGetChildDiagramBlocksQuery.document = GetChildDiagramBlocksDocument;
+
+useGetChildDiagramBlocksQuery.getKey = (variables: GetChildDiagramBlocksQueryVariables) => ['GetChildDiagramBlocks', variables];
+
 export const GetBlocksDocument = new TypedDocumentString(`
     query GetBlocks($scryIdentifier: String, $sample: String) {
   blocks(scryIdentifier: $scryIdentifier, sample: $sample) {
@@ -148,6 +192,7 @@ export const GetBlocksDocument = new TypedDocumentString(`
             cases {
               name
               suite
+              sourcePath
               status
               durationSeconds
               output
@@ -212,6 +257,47 @@ export const GetBlocksDocument = new TypedDocumentString(`
           }
         }
       }
+      ... on MetricsCard {
+        type
+        reports {
+          name
+          environment
+          windowSeconds
+          stepSeconds
+          observation {
+            observedAt
+            runId
+            windowStart
+            windowEnd
+            series {
+              name
+              unit
+              upperLimit
+              status
+              points {
+                timestamp
+                value
+              }
+            }
+          }
+        }
+        performance {
+          name
+          scenario
+          environment
+          result {
+            runId
+            commitSha
+            observedAt
+            reportUrl
+            requestsPerSecond
+            p95Ms
+            p95LimitMs
+            errorRate
+            errorRateLimit
+          }
+        }
+      }
       ... on SecretsCard {
         type
         settings {
@@ -229,12 +315,6 @@ export const GetBlocksDocument = new TypedDocumentString(`
           }
         }
       }
-      ... on ArtifactsCard {
-        type
-      }
-      ... on DeploymentsCard {
-        type
-      }
       ... on RuntimeCard {
         type
         serviceIds
@@ -247,178 +327,6 @@ export const GetBlocksDocument = new TypedDocumentString(`
         }
       }
     }
-    delivery {
-      kind
-      tasks {
-        collect {
-          limit
-          verifyAttestations
-        }
-        verify {
-          limit
-          verifyAttestations
-        }
-      }
-      repository {
-        host
-        owner
-        name
-      }
-      builds {
-        workflow
-        artifactNames
-      }
-      releases {
-        includeDrafts
-        includePrereleases
-      }
-      environments {
-        name
-        deployments {
-          environment
-          task
-        }
-        runtime {
-          workflow
-          artifactName
-          schema
-          maxAgeSeconds
-        }
-        compatibility {
-          workflow
-          artifactName
-          schema
-          maxAgeSeconds
-        }
-        rollback {
-          requireArtifactAvailable
-          requireVerifiedProvenance
-          requireCompatibilityEvidence
-        }
-      }
-    }
-    deliverySnapshot {
-      host
-      repository
-      observedAt
-      sources {
-        category
-        environment
-        state
-        message
-      }
-      builds {
-        id
-        attempt
-        workflow
-        name
-        commitSha
-        status
-        conclusion
-        createdAt
-        updatedAt
-        url
-        jobs {
-          id
-          name
-          status
-          conclusion
-          url
-        }
-      }
-      artifacts {
-        id
-        kind
-        name
-        digestIdentity
-        digest
-        runId
-        releaseId
-        expired
-        url
-        provenance
-      }
-      releases {
-        id
-        tag
-        name
-        publishedAt
-        draft
-        prerelease
-        url
-        assetIds
-      }
-      deployments {
-        statuses {
-          status
-          createdAt
-          url
-        }
-        id
-        environment
-        commitSha
-        status
-        createdAt
-        updatedAt
-        url
-      }
-      links {
-        schema
-        manifestId
-        environment
-        deploymentId
-        buildRunId
-        buildAttempt
-        sourceRevision
-        artifactDigest
-        releaseId
-        configurationRevision
-      }
-      runtime {
-        schema
-        manifestId
-        environment
-        deploymentId
-        configurationRevision
-        schemaRevision
-        observedAt
-        workloads {
-          name
-          artifactDigest
-          replicas
-          readyReplicas
-        }
-      }
-      compatibility {
-        schema
-        manifestId
-        environment
-        candidateDigest
-        currentSchemaRevision
-        currentConfigurationRevision
-        candidateConfigurationRevision
-        suiteRevision
-        observedAt
-        checks {
-          name
-          outcome
-          message
-        }
-      }
-    }
-    deliveryAssessments {
-      environment
-      runtimeState
-      runningMatchesDeployment
-      candidateDeploymentId
-      candidateDigest
-      eligibility
-      checks {
-        name
-        outcome
-        message
-      }
-    }
     name
     description
     version
@@ -427,9 +335,13 @@ export const GetBlocksDocument = new TypedDocumentString(`
     icon
     languages
     frameworks
-    deployments
     sourceCodeUrl
     connections
+    connectionDetails {
+      target
+      kind
+      description
+    }
     docs {
       siteName
       httpUrl
@@ -466,6 +378,32 @@ export const useGetBlocksQuery = <
 useGetBlocksQuery.document = GetBlocksDocument;
 
 useGetBlocksQuery.getKey = (variables?: GetBlocksQueryVariables) => variables === undefined ? ['GetBlocks'] : ['GetBlocks', variables];
+
+export const GetActiveCollectorManifestIdsDocument = new TypedDocumentString(`
+    query GetActiveCollectorManifestIds {
+  activeCollectorManifestIds
+}
+    `);
+
+export const useGetActiveCollectorManifestIdsQuery = <
+      TData = GetActiveCollectorManifestIdsQuery,
+      TError = unknown
+    >(
+      variables?: GetActiveCollectorManifestIdsQueryVariables,
+      options?: Omit<UseQueryOptions<GetActiveCollectorManifestIdsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetActiveCollectorManifestIdsQuery, TError, TData>['queryKey'] }
+    ) => {
+    
+    return useQuery<GetActiveCollectorManifestIdsQuery, TError, TData>(
+      {
+    queryKey: variables === undefined ? ['GetActiveCollectorManifestIds'] : ['GetActiveCollectorManifestIds', variables],
+    queryFn: graphqlFetcher<GetActiveCollectorManifestIdsQuery, GetActiveCollectorManifestIdsQueryVariables>(GetActiveCollectorManifestIdsDocument, variables),
+    ...options
+  }
+    )};
+
+useGetActiveCollectorManifestIdsQuery.document = GetActiveCollectorManifestIdsDocument;
+
+useGetActiveCollectorManifestIdsQuery.getKey = (variables?: GetActiveCollectorManifestIdsQueryVariables) => variables === undefined ? ['GetActiveCollectorManifestIds'] : ['GetActiveCollectorManifestIds', variables];
 
 export const ExportSecurityReportDocument = new TypedDocumentString(`
     query ExportSecurityReport($id: String!) {

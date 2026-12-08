@@ -8,6 +8,8 @@ type Performance = NonNullable<HealthCardData["performance"]>;
 interface PerformanceResultsProps {
 	performance: Performance;
 	diagramCommitSha?: string | null;
+	runId?: string | null;
+	title?: string;
 }
 
 const number = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 6 });
@@ -16,7 +18,12 @@ const percent = new Intl.NumberFormat(undefined, {
 	maximumSignificantDigits: 6,
 });
 
-export function PerformanceResults({ performance, diagramCommitSha }: PerformanceResultsProps) {
+export function PerformanceResults({
+	performance,
+	diagramCommitSha,
+	runId,
+	title = "Performance",
+}: PerformanceResultsProps) {
 	const { name, scenario, environment, result } = performance;
 	const currentResult = matchesDiagramCommit(result?.commitSha, diagramCommitSha) ? result : null;
 
@@ -30,8 +37,8 @@ export function PerformanceResults({ performance, diagramCommitSha }: Performanc
 	}
 
 	return (
-		<section className={contentStyles.panel} aria-label="Performance">
-			<h3>Performance</h3>
+		<section className={contentStyles.panel} aria-label={title}>
+			<h3>{title}</h3>
 			<p className={styles.summary}>
 				<span>
 					<strong>{scenario}</strong> · {environment}
@@ -45,30 +52,48 @@ export function PerformanceResults({ performance, diagramCommitSha }: Performanc
 			)}
 			{currentResult && (
 				<dl className={styles.facts}>
-					<dt>Throughput</dt>
-					<dd>{number.format(currentResult.requestsPerSecond)} requests/sec</dd>
-					<dt>p95 latency</dt>
-					<dd>
-						{number.format(currentResult.p95Ms)} ms{" "}
-						<span className={styles.limit}>
-							(&lt; {number.format(currentResult.p95LimitMs)} ms required)
-						</span>
-					</dd>
-					<dt>HTTP error rate</dt>
-					<dd>
-						{percent.format(currentResult.errorRate)}{" "}
-						<span className={styles.limit}>
-							(&lt; {percent.format(currentResult.errorRateLimit)} required)
-						</span>
-					</dd>
-					<dt>Tested commit</dt>
-					<dd>
-						<code>{currentResult.commitSha}</code>
-					</dd>
-					<dt>Tested at</dt>
-					<dd>
-						<time dateTime={currentResult.observedAt}>{currentResult.observedAt}</time>
-					</dd>
+					<div className={styles.primaryFact}>
+						<dt>Throughput</dt>
+						<dd>{number.format(currentResult.requestsPerSecond)} requests/sec</dd>
+					</div>
+					<div className={styles.primaryFact}>
+						<dt>p95 latency</dt>
+						<dd>
+							{number.format(currentResult.p95Ms)} ms{" "}
+							<span className={styles.limit}>
+								(&lt; {number.format(currentResult.p95LimitMs)} ms required)
+							</span>
+						</dd>
+					</div>
+					<div className={styles.primaryFact}>
+						<dt>HTTP error rate</dt>
+						<dd>
+							{percent.format(currentResult.errorRate)}{" "}
+							<span className={styles.limit}>
+								(&lt; {percent.format(currentResult.errorRateLimit)} required)
+							</span>
+						</dd>
+					</div>
+					<div className={styles.runFact}>
+						<dt>Tested commit</dt>
+						<dd>
+							<code>{currentResult.commitSha}</code>
+						</dd>
+					</div>
+					{runId && (
+						<div className={styles.runFact}>
+							<dt>Run</dt>
+							<dd>
+								<code>{runId}</code>
+							</dd>
+						</div>
+					)}
+					<div className={styles.runFact}>
+						<dt>Tested at</dt>
+						<dd>
+							<time dateTime={currentResult.observedAt}>{currentResult.observedAt}</time>
+						</dd>
+					</div>
 				</dl>
 			)}
 			{currentResult?.reportUrl && (

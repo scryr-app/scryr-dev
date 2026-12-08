@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import {
+	ConnectionType,
 	type GetBlocksQuery,
 	type GetBlocksQueryVariables,
 	useGetBlocksQuery,
@@ -95,12 +96,14 @@ function normalizeLinks(value: unknown): Block["docs"] {
 	});
 }
 
-export function normalizeBlock(block: Block): Block {
+function normalizeDiagramGlyphs(value: string): string {
+	return value.replaceAll("…", "...").replaceAll("—", "-");
+}
+
+export function normalizeBlock({ connectionDetails, ...block }: Block): Block {
 	// The 3D text font does not include these Unicode punctuation glyphs.
 	// Normalize them at the data boundary so labels and metadata cards are safe.
-	const sanitizedBlock = JSON.parse(
-		JSON.stringify(block).replaceAll("…", "...").replaceAll("—", "-"),
-	) as Block;
+	const sanitizedBlock = JSON.parse(normalizeDiagramGlyphs(JSON.stringify(block))) as Block;
 	const raw = parseRawJsonString(sanitizedBlock.rawJsonString);
 	const rawDocs = getValue(raw, ["info", "docs"]) ?? getValue(raw, ["docs"]);
 	const rawWebsite = getValue(raw, ["info", "website"]) ?? getValue(raw, ["website"]);
@@ -108,6 +111,13 @@ export function normalizeBlock(block: Block): Block {
 	return {
 		...sanitizedBlock,
 		connections: asStringArray(sanitizedBlock.connections),
+		connectionDetails: (connectionDetails ?? []).map((connection) => ({
+			...connection,
+			target:
+				connection.kind === ConnectionType.ContainsDiagram
+					? connection.target
+					: normalizeDiagramGlyphs(connection.target),
+		})),
 		description:
 			nonEmptyString(sanitizedBlock.description) ??
 			firstString(raw, [["info", "description"], ["description"]]),
@@ -119,9 +129,6 @@ export function normalizeBlock(block: Block): Block {
 			asStringArray(sanitizedBlock.frameworks).length > 0
 				? asStringArray(sanitizedBlock.frameworks)
 				: firstStringArray(raw, [["info", "frameworks"], ["frameworks"]]),
-		deployments: Array.isArray(sanitizedBlock.deployments)
-			? asStringArray(sanitizedBlock.deployments)
-			: firstStringArray(raw, [["info", "deployments"], ["deployments"]]),
 		docs: normalizeLinks(sanitizedBlock.docs?.length ? sanitizedBlock.docs : rawDocs),
 		owners: sanitizedBlock.owners ?? firstString(raw, [["info", "owners"], ["owners"]]),
 		metricTools: Array.isArray(sanitizedBlock.metricTools)

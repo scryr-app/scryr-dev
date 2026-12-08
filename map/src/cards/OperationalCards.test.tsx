@@ -98,7 +98,15 @@ it("charts current JUnit reports and marks missing or stale reports", () => {
 					verification: {
 						name: "Integration tests",
 						connection: null,
-						result: { ...result, commitSha: "b".repeat(40) },
+						result: { ...result, passing: 5, failing: 0, errors: 2, skipped: 3 },
+					},
+				},
+				{
+					...emptyHealth,
+					verification: {
+						name: "Previous tests",
+						connection: null,
+						result: { ...result, commitSha: "b".repeat(40), passing: 100 },
 					},
 				},
 				{
@@ -108,10 +116,16 @@ it("charts current JUnit reports and marks missing or stale reports", () => {
 			]}
 		/>,
 	);
+	const totals = within(screen.getByLabelText("Total test outcomes"));
+	expect(totals.getByText("Total Passed").nextElementSibling?.textContent).toBe("8");
+	expect(totals.getByText("Total Failed").nextElementSibling?.textContent).toBe("1");
+	expect(screen.getByText("2 errors · 3 skipped")).toBeDefined();
 	const chart = within(screen.getByRole("figure", { name: "JUnit Test Summaries" }));
-	for (const name of ["Unit tests", "Integration tests", "Browser journeys"]) {
+	for (const name of ["Unit tests", "Integration tests", "Previous tests", "Browser journeys"]) {
 		expect(chart.getByText(`${name} JUnit`)).toBeDefined();
 	}
+	expect(chart.getByText("3 passed · 1 failed")).toBeDefined();
+	expect(chart.getByText("5 passed · 0 failed")).toBeDefined();
 	expect(chart.getAllByLabelText("3 passed, 1 failed, 0 errors, 0 skipped")).toHaveLength(1);
 	expect(chart.getAllByText("No results for this commit.")).toHaveLength(2);
 });
@@ -119,7 +133,6 @@ it("charts current JUnit reports and marks missing or stale reports", () => {
 it("shows layered values and only names in the Secrets section", () => {
 	render(
 		<SettingCard
-			blockName="Orders API"
 			settings={{
 				variables: [
 					{
@@ -138,6 +151,12 @@ it("shows layered values and only names in the Secrets section", () => {
 								value: "9090",
 								observedAt: "2026-12-01T09:00:00Z",
 							},
+							{
+								layer: "Dockerfile",
+								sourceName: "PORT",
+								value: "",
+								observedAt: "2026-12-01T09:00:00Z",
+							},
 						],
 					},
 				],
@@ -148,8 +167,12 @@ it("shows layered values and only names in the Secrets section", () => {
 	);
 	const variables = within(screen.getByRole("region", { name: "Env Vars" }));
 	expect(variables.getByText("PORT")).toBeDefined();
-	expect(variables.getByText("8080")).toBeDefined();
-	expect(variables.getByText("9090")).toBeDefined();
+	const sources = within(variables.getByRole("list", { name: "Sources setting PORT in staging" }));
+	expect(sources.getAllByRole("listitem").map((source) => source.textContent)).toEqual([
+		"Docker8080",
+		"HelmHTTP_PORT9090",
+		"DockerfileEmpty string",
+	]);
 	expect(variables.getByText(/Awaiting collection from Kubernetes/)).toBeDefined();
 	const secrets = within(screen.getByRole("region", { name: "Secrets" }));
 	expect(secrets.getByRole("listitem").textContent).toBe("API_TOKEN");

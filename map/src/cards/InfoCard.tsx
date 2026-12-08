@@ -6,6 +6,7 @@ import { getClassificationMetadata } from "./ClassificationIcons";
 import { LogosDictionary } from "./LogosDictionary";
 import { MarkdownDescription } from "./MarkdownDescription";
 import styles from "./CardContent.module.css";
+import infoStyles from "./InfoCard.module.css";
 
 // Let the browser render complete SVG files, including gradients, masks and filters.
 const assets = import.meta.glob<string>("../icons/*.svg", {
@@ -59,7 +60,9 @@ function technologyLogos(values: string[]): TechnologyLogo[] {
 }
 
 function Technology({ label, source, url }: TechnologyLogo) {
-	const logo = <img src={source} alt="" className={styles.technologyIcon} />;
+	const logo = (
+		<img src={source} alt="" className={`${styles.technologyIcon} ${infoStyles.technologyIcon}`} />
+	);
 	return url ? (
 		<a
 			className={styles.chip}
@@ -121,8 +124,6 @@ export interface InfoCardProps {
 	languages?: string[];
 	/** Web frameworks in use */
 	frameworks?: string[];
-	/** Deployment targets and infrastructure tooling */
-	deployments?: string[];
 	/** Owners responsible for this service */
 	owners?: string;
 	/** Monitoring, tracing, and log aggregation tools */
@@ -140,7 +141,6 @@ export function InfoCard({
 	version,
 	languages = [],
 	frameworks = [],
-	deployments = [],
 	owners,
 	metricTools = [],
 	docs = [],
@@ -148,7 +148,7 @@ export function InfoCard({
 }: InfoCardProps) {
 	const info = classification ? getClassificationMetadata(classification) : undefined;
 	const ClassificationIcon = info?.icon;
-	const stack = technologyLogos([...languages, ...frameworks, ...deployments]);
+	const stack = technologyLogos([...languages, ...frameworks]);
 	const operations = technologyLogos(metricTools);
 	const externalLinks = [
 		...docs.map((link) => ({
@@ -165,26 +165,26 @@ export function InfoCard({
 	);
 
 	return (
-		<article className={styles.card} aria-label="Service information">
+		<article className={`${styles.card} ${infoStyles.card}`} aria-label="Service information">
 			<header className={styles.header}>
 				<CardTitle icon={<Info aria-hidden="true" />}>Info</CardTitle>
 				<CardCloseButton />
 			</header>
 			<div
 				inert={!useContext(CardContentInteractiveContext)}
-				className={styles.sections}
+				className={`${styles.sections} ${infoStyles.sections}`}
 				data-columns={hasDetails && (stack.length > 0 || operations.length > 0) ? "two" : "one"}
 			>
 				{hasDetails && (
 					<section
-						className={`${styles.panel} ${styles.serviceDetails}`}
+						className={`${styles.panel} ${styles.serviceDetails} ${infoStyles.serviceDetails}`}
 						aria-label="Service details"
 					>
 						{description?.trim() && (
 							<MarkdownDescription key={description} source={description.trim()} />
 						)}
 						{(info || version || owners) && (
-							<dl className={styles.metadata}>
+							<dl className={`${styles.metadata} ${infoStyles.metadata}`}>
 								{version && (
 									<div className={styles.chip}>
 										<dt className={styles.caption}>Version</dt>
@@ -223,7 +223,7 @@ export function InfoCard({
 					</section>
 				)}
 				{(stack.length > 0 || operations.length > 0) && (
-					<div className={styles.technicalPanels}>
+					<div className={`${styles.technicalPanels} ${infoStyles.technicalPanels}`}>
 						{stack.length > 0 && (
 							<Panel title="Stack">
 								<TechnologyList logos={stack} />

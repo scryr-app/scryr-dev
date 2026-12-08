@@ -9,6 +9,7 @@ pub(super) mod health;
 pub(super) mod junit;
 pub(super) mod k6;
 mod local_report;
+pub(super) mod metrics;
 mod parsers;
 pub(super) mod secret_presence;
 pub(super) mod security;
@@ -35,6 +36,16 @@ fn read_files(args: &ObservationArgs) -> Result<Vec<String>, String> {
             std::fs::read_to_string(p).map_err(|e| e.to_string())
         })
         .collect()
+}
+fn read_test_results(args: &ObservationArgs) -> Result<ReportData, String> {
+    let reports = read_files(args)?;
+    parsers::tests(
+        args.file
+            .iter()
+            .zip(&reports)
+            .map(|(path, xml)| (Some(path.as_path()), xml.as_str())),
+        args.format.as_deref().unwrap_or("junit"),
+    )
 }
 fn client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
@@ -171,10 +182,7 @@ pub(crate) async fn run(args: &ReportsArgs) -> Result<(), String> {
     }
     let args = &resolved;
     let (a, data) = match &args.command {
-        ReportCommand::Tests(a) => (
-            a,
-            parsers::tests(&read_files(a)?, a.format.as_deref().unwrap_or("junit"))?,
-        ),
+        ReportCommand::Tests(a) => (a, read_test_results(a)?),
         ReportCommand::Coverage(a) => (
             a,
             parsers::coverage(&read_files(a)?, required(a.format.as_deref(), "format")?)?,

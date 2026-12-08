@@ -75,6 +75,8 @@ export type Block = {
   cards: Array<Card>;
   /** CI/CD pipeline platform (`github_actions`, `jenkins`, `circleci`, etc.). */
   cicdTool?: Maybe<Scalars['String']['output']>;
+  /** Typed relationships and descriptions for the block's connections. */
+  connectionDetails: Array<BlockConnection>;
   /** Named connections to other components in the graph. */
   connections: Array<Scalars['String']['output']>;
   /** Service classification (e.g. `public_api`, `worker`, `database`). */
@@ -151,8 +153,19 @@ export type Block = {
   website: Array<Link>;
 };
 
+/** A declared relationship to another block or to a child diagram. */
+export type BlockConnection = {
+  __typename?: 'BlockConnection';
+  /** Markdown explaining what the connection does. */
+  description?: Maybe<Scalars['String']['output']>;
+  /** How the declaring block interacts with the target. */
+  kind?: Maybe<ConnectionType>;
+  /** A block name, or a diagram identifier for a child diagram connection. */
+  target: Scalars['String']['output'];
+};
+
 /** One typed card exposed by a block. */
-export type Card = ArtifactsCard | DeploymentsCard | HealthCard | InfoCard | RuntimeCard | SecretsCard | VulnerabilitiesCard;
+export type Card = ArtifactsCard | DeploymentsCard | HealthCard | InfoCard | MetricsCard | RuntimeCard | SecretsCard | VulnerabilitiesCard;
 
 /** Presentation and evidence category selected by a manifest. */
 export enum CardType {
@@ -164,12 +177,46 @@ export enum CardType {
   Health = 'HEALTH',
   /** Static description, technology, and links. */
   Info = 'INFO',
+  /** Performance metrics and load-test observations. */
+  Metrics = 'METRICS',
   /** Live service status and controls on the local machine. */
   Runtime = 'RUNTIME',
   /** Availability of required secret names. */
   Secrets = 'SECRETS',
   /** Dependency or image vulnerabilities. */
   Vulnerabilities = 'VULNERABILITIES'
+}
+
+/** Event in a collector run's lifecycle. */
+export enum CollectorActivityPhase {
+  /** Close the lease after success or failure. */
+  Finished = 'FINISHED',
+  /** Extend a lease while its collector keeps running. */
+  Heartbeat = 'HEARTBEAT',
+  /** Open the lease before calling the collector. */
+  Started = 'STARTED'
+}
+
+/** How a block relates to the target of a connection. */
+export enum ConnectionType {
+  /** API or RPC call. */
+  Calls = 'CALLS',
+  /** Opens a child diagram that details the declaring block. */
+  ContainsDiagram = 'CONTAINS_DIAGRAM',
+  /** Build or runtime dependency. */
+  DependsOn = 'DEPENDS_ON',
+  /** Publishes events to a topic or queue. */
+  PublishesTo = 'PUBLISHES_TO',
+  /** Polls, fetches, or reads data. */
+  PullsFrom = 'PULLS_FROM',
+  /** Writes data or sends a webhook. */
+  PushesTo = 'PUSHES_TO',
+  /** Copies state to a replica. */
+  ReplicatesTo = 'REPLICATES_TO',
+  /** Receives events from a topic or stream. */
+  SubscribesTo = 'SUBSCRIBES_TO',
+  /** Synchronizes in both directions. */
+  SyncsWith = 'SYNCS_WITH'
 }
 
 /** Typed `DeliveryArtifact` record. */
@@ -657,6 +704,8 @@ export type GeneratedManifestMutationRoot = {
   __typename?: 'GeneratedManifestMutationRoot';
   /** Record one GitHub Actions observation without rewriting a generated Manifest. */
   recordActionRun: Scalars['Boolean']['output'];
+  /** Start, renew, or finish a collector run's short-lived activity lease. */
+  recordCollectorActivity: Scalars['Boolean']['output'];
   /** Append a typed operational observation for the active organization. */
   recordReport: Scalars['Boolean']['output'];
   /** Save source and all its diagram artifacts with optimistic concurrency. */
@@ -671,6 +720,13 @@ export type GeneratedManifestMutationRootRecordActionRunArgs = {
   manifestId: Scalars['String']['input'];
   run: Scalars['JSON']['input'];
   source?: Scalars['String']['input'];
+};
+
+
+export type GeneratedManifestMutationRootRecordCollectorActivityArgs = {
+  manifestId: Scalars['String']['input'];
+  phase: CollectorActivityPhase;
+  runId: Scalars['UUID']['input'];
 };
 
 
@@ -838,6 +894,81 @@ export type LocalService = {
   start: Array<Scalars['String']['output']>;
 };
 
+/** A single evaluation of a metrics query. */
+export type MetricPoint = {
+  __typename?: 'MetricPoint';
+  /** Seconds since the Unix epoch. */
+  timestamp: Scalars['Float']['output'];
+  /** A finite sample, or a gap. */
+  value?: Maybe<Scalars['Float']['output']>;
+};
+
+/** Samples and definition of a named query within one collection window. */
+export type MetricSeries = {
+  __typename?: 'MetricSeries';
+  /** Manifest-defined display name. */
+  name: Scalars['String']['output'];
+  /** Samples in increasing timestamp order. */
+  points: Array<MetricPoint>;
+  /** Query outcome. */
+  status: MetricStatus;
+  /** Manifest-defined unit of measure. */
+  unit: Scalars['String']['output'];
+  /** Inclusive upper limit in the configured unit. */
+  upperLimit?: Maybe<Scalars['Float']['output']>;
+};
+
+/** The outcome of one configured range query. */
+export enum MetricStatus {
+  /** The backend returned numeric samples. */
+  Available = 'AVAILABLE',
+  /** The backend could not complete the query. */
+  Failed = 'FAILED',
+  /** The backend returned no usable samples. */
+  Missing = 'MISSING'
+}
+
+/** Live and synthetic performance evidence. */
+export type MetricsCard = {
+  __typename?: 'MetricsCard';
+  /** Load-test evidence for the selected diagram revision. */
+  performance?: Maybe<PerformanceResult>;
+  /** Latest window for each declared live collector. */
+  reports: Array<MetricsResult>;
+  /** Category shared by the map's selectors. */
+  type: CardType;
+};
+
+/** Normalized evidence for a single collection. */
+export type MetricsObservation = {
+  __typename?: 'MetricsObservation';
+  /** Capture time. */
+  observedAt: Scalars['String']['output'];
+  /** Stable identity for the collected window. */
+  runId: Scalars['String']['output'];
+  /** Collected results in configuration order. */
+  series: Array<MetricSeries>;
+  /** Inclusive end of the window in epoch seconds. */
+  windowEnd: Scalars['Float']['output'];
+  /** Inclusive start of the window in epoch seconds. */
+  windowStart: Scalars['Float']['output'];
+};
+
+/** A configured live collector and the most recent matching collection. */
+export type MetricsResult = {
+  __typename?: 'MetricsResult';
+  /** Target environment. */
+  environment: Scalars['String']['output'];
+  /** Collector name. */
+  name: Scalars['String']['output'];
+  /** Most recent matching collection, if ever collected. */
+  observation?: Maybe<MetricsObservation>;
+  /** Configured interval between query evaluations. */
+  stepSeconds: Scalars['Int']['output'];
+  /** Configured lookback in seconds. */
+  windowSeconds: Scalars['Int']['output'];
+};
+
 /** Load-test results for an identified code revision. */
 export type PerformanceObservation = {
   __typename?: 'PerformanceObservation';
@@ -857,6 +988,8 @@ export type PerformanceObservation = {
   reportUrl?: Maybe<Scalars['String']['output']>;
   /** Actual HTTP requests per second during the run. */
   requestsPerSecond: Scalars['Float']['output'];
+  /** Identity of the load-test run. */
+  runId?: Maybe<Scalars['String']['output']>;
 };
 
 /** A declared load-test collector and its available evidence. */
@@ -876,6 +1009,8 @@ export type QueryRoot = {
   __typename?: 'QueryRoot';
   /** Read complete workflow attempts, newest first, scoped to the active organization. */
   actionHistory: Scalars['JSON']['output'];
+  /** Stable manifest IDs with collectors currently running in the active organization. */
+  activeCollectorManifestIds: Array<Scalars['String']['output']>;
   /**
    * Loads and returns blocks from generated manifest artifacts in the configured database.
    * Pass `scry_identifier` to load an exact Scryr map, or `sample` for legacy lookup.
@@ -1144,6 +1279,8 @@ export type VerificationCase = {
   name: Scalars['String']['output'];
   /** Short runner output excerpt, when included in the `JUnit` report. */
   output?: Maybe<Scalars['String']['output']>;
+  /** Source file path relative to the repository root, when known. */
+  sourcePath?: Maybe<Scalars['String']['output']>;
   /** Normalized outcome: passed, failed, error, or skipped. */
   status: Scalars['String']['output'];
   /** Group or class containing this test. */
