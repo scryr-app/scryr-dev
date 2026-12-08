@@ -1,3 +1,4 @@
+import { translucent } from "@/theme/sceneColors";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { currentTheme } from "./theme";
@@ -5,6 +6,7 @@ import { currentTheme } from "./theme";
 /** Soft material depth with only a hint of mineral facets. */
 export function useWallTexture(color: string): THREE.CanvasTexture | null {
 	const { wall, wallBrightness } = currentTheme.appearance.textures;
+	const inks = currentTheme.scene;
 	const texture = useMemo(() => {
 		const size = 256;
 		const surface = document.createElement("canvas");
@@ -18,13 +20,13 @@ export function useWallTexture(color: string): THREE.CanvasTexture | null {
 			for (let i = 0; i < 4500; i++) {
 				const x = (i * 73.31) % size,
 					y = (i * 37.19) % size;
-				ctx.fillStyle = "rgba(255,255,255,0.035)";
+				ctx.fillStyle = translucent(inks["--scene-material-highlight"], 0.035);
 				ctx.fillRect(x, y, 1, 1);
 			}
 			for (let x = 0; x < size; x += 8) {
-				ctx.fillStyle = "rgba(255,255,255,0.04)";
+				ctx.fillStyle = translucent(inks["--scene-material-highlight"], 0.04);
 				ctx.fillRect(x, 0, 1, size);
-				ctx.fillStyle = "rgba(0,0,0,0.03)";
+				ctx.fillStyle = translucent(inks["--scene-material-shadow"], 0.03);
 				ctx.fillRect(x + 4, 0, 1, size);
 			}
 		} else if (wall === "leather") {
@@ -32,13 +34,16 @@ export function useWallTexture(color: string): THREE.CanvasTexture | null {
 			for (let i = 0; i < 7000; i++) {
 				const x = (i * 67.13) % size,
 					y = (i * 31.79) % size;
-				ctx.fillStyle = i % 3 === 0 ? "rgba(240,215,164,0.09)" : "rgba(10,6,3,0.1)";
+				ctx.fillStyle =
+					i % 3 === 0
+						? translucent(inks["--scene-texture-fiber"], 0.09)
+						: translucent(inks["--scene-texture-depth"], 0.1);
 				ctx.fillRect(x, y, 1.5, 0.7);
 			}
-			ctx.strokeStyle = "rgba(210,169,91,0.48)";
+			ctx.strokeStyle = translucent(inks["--scene-texture-engraving"], 0.48);
 			ctx.lineWidth = 1.2;
 			ctx.strokeRect(10, 10, size - 20, size - 20);
-			ctx.strokeStyle = "rgba(210,169,91,0.22)";
+			ctx.strokeStyle = translucent(inks["--scene-texture-engraving"], 0.22);
 			ctx.strokeRect(15, 15, size - 30, size - 30);
 			for (const x of [24, size - 24]) {
 				for (const y of [24, size - 24]) {
@@ -53,7 +58,7 @@ export function useWallTexture(color: string): THREE.CanvasTexture | null {
 			}
 		} else if (wall === "celestial") {
 			// Radial instrument engraving, fine brass rulings and fixed star points.
-			ctx.strokeStyle = "rgba(222,184,105,0.34)";
+			ctx.strokeStyle = translucent(inks["--scene-texture-engraving"], 0.34);
 			ctx.lineWidth = 0.8;
 			for (const radius of [34, 62, 94, 118]) {
 				ctx.beginPath();
@@ -65,25 +70,28 @@ export function useWallTexture(color: string): THREE.CanvasTexture | null {
 				const radius = 12 + ((i * 47) % 112);
 				const x = 128 + Math.cos(angle) * radius;
 				const y = 128 + Math.sin(angle) * radius * 0.72;
-				ctx.fillStyle = i % 9 === 0 ? "rgba(255,239,184,0.9)" : "rgba(210,224,244,0.55)";
+				ctx.fillStyle =
+					i % 9 === 0
+						? translucent(inks["--scene-texture-star-accent"], 0.9)
+						: translucent(inks["--scene-texture-star"], 0.55);
 				ctx.beginPath();
 				ctx.arc(x, y, i % 9 === 0 ? 1.25 : 0.55, 0, Math.PI * 2);
 				ctx.fill();
 			}
 			for (let y = 0; y < size; y += 3) {
-				ctx.fillStyle = "rgba(232,199,126,0.022)";
+				ctx.fillStyle = translucent(inks["--scene-texture-fiber"], 0.022);
 				ctx.fillRect(0, y, size, 1);
 			}
 		} else if (wall === "porcelain") {
 			const glaze = ctx.createRadialGradient(86, 64, 8, 128, 128, 190);
-			glaze.addColorStop(0, "rgba(255,255,255,0.32)");
-			glaze.addColorStop(1, "rgba(177,192,207,0.08)");
+			glaze.addColorStop(0, translucent(inks["--scene-material-highlight"], 0.32));
+			glaze.addColorStop(1, translucent(inks["--scene-texture-grain"], 0.08));
 			ctx.fillStyle = glaze;
 			ctx.fillRect(0, 0, size, size);
-			ctx.strokeStyle = "rgba(30,77,139,0.52)";
+			ctx.strokeStyle = translucent(inks["--scene-texture-engraving"], 0.52);
 			ctx.lineWidth = 2;
 			ctx.strokeRect(8, 8, size - 16, size - 16);
-			ctx.strokeStyle = "rgba(192,151,66,0.32)";
+			ctx.strokeStyle = translucent(inks["--scene-texture-ornament"], 0.32);
 			ctx.lineWidth = 0.8;
 			ctx.beginPath();
 			ctx.moveTo(168, 8);
@@ -98,7 +106,7 @@ export function useWallTexture(color: string): THREE.CanvasTexture | null {
 				[34, 218],
 				[220, 35],
 			]) {
-				ctx.strokeStyle = "rgba(32,80,145,0.42)";
+				ctx.strokeStyle = translucent(inks["--scene-texture-engraving"], 0.42);
 				ctx.beginPath();
 				ctx.arc(x, y, 7, 0, Math.PI * 2);
 				ctx.moveTo(x - 12, y);
@@ -107,12 +115,12 @@ export function useWallTexture(color: string): THREE.CanvasTexture | null {
 			}
 		} else if (wall === "sunkenStone") {
 			const depth = ctx.createLinearGradient(0, 0, 0, size);
-			depth.addColorStop(0, "rgba(113,229,242,0.24)");
-			depth.addColorStop(1, "rgba(0,19,65,0.3)");
+			depth.addColorStop(0, translucent(inks["--scene-texture-wave"], 0.24));
+			depth.addColorStop(1, translucent(inks["--scene-texture-depth"], 0.3));
 			ctx.fillStyle = depth;
 			ctx.fillRect(0, 0, size, size);
 			for (let band = -1; band < 10; band++) {
-				ctx.strokeStyle = "rgba(181,248,255,0.28)";
+				ctx.strokeStyle = translucent(inks["--scene-texture-wave"], 0.28);
 				ctx.lineWidth = 1.6;
 				ctx.beginPath();
 				for (let x = 0; x <= size; x += 2) {
@@ -125,23 +133,26 @@ export function useWallTexture(color: string): THREE.CanvasTexture | null {
 		} else if (wall === "velvet") {
 			// Broad directional shading and fine nap give the velvet its fabric depth.
 			const nap = ctx.createLinearGradient(0, size, size, 0);
-			nap.addColorStop(0, "rgba(50,24,63,0.14)");
-			nap.addColorStop(0.45, "rgba(239,222,255,0.025)");
-			nap.addColorStop(0.7, "rgba(239,222,255,0.16)");
-			nap.addColorStop(1, "rgba(50,24,63,0.05)");
+			nap.addColorStop(0, translucent(inks["--scene-texture-depth"], 0.14));
+			nap.addColorStop(0.45, translucent(inks["--scene-texture-fiber"], 0.025));
+			nap.addColorStop(0.7, translucent(inks["--scene-texture-fiber"], 0.16));
+			nap.addColorStop(1, translucent(inks["--scene-texture-depth"], 0.05));
 			ctx.fillStyle = nap;
 			ctx.fillRect(0, 0, size, size);
 			for (let i = 0; i < 5200; i++) {
 				const x = (i * 73.17) % size;
 				const y = (i * 41.39) % size;
-				ctx.fillStyle = i % 3 ? "rgba(239,222,255,0.065)" : "rgba(50,24,63,0.055)";
+				ctx.fillStyle =
+					i % 3
+						? translucent(inks["--scene-texture-fiber"], 0.065)
+						: translucent(inks["--scene-texture-depth"], 0.055);
 				ctx.fillRect(x, y, 0.6, 1.8);
 			}
 		} else {
 			const depth = ctx.createLinearGradient(0, size, size, 0);
-			depth.addColorStop(0, "rgba(0, 0, 0, 0.16)");
-			depth.addColorStop(0.48, "rgba(255, 255, 255, 0.02)");
-			depth.addColorStop(1, "rgba(255, 255, 255, 0.035)");
+			depth.addColorStop(0, translucent(inks["--scene-material-shadow"], 0.16));
+			depth.addColorStop(0.48, translucent(inks["--scene-material-highlight"], 0.02));
+			depth.addColorStop(1, translucent(inks["--scene-material-highlight"], 0.035));
 			ctx.fillStyle = depth;
 			ctx.fillRect(0, 0, size, size);
 			for (const [points, alpha] of [
@@ -153,14 +164,14 @@ export function useWallTexture(color: string): THREE.CanvasTexture | null {
 				ctx.moveTo(points[0], points[1]);
 				for (let i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
 				ctx.closePath();
-				ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+				ctx.fillStyle = translucent(inks["--scene-material-highlight"], alpha);
 				ctx.fill();
 			}
 		}
 		const result = new THREE.CanvasTexture(surface);
 		result.colorSpace = THREE.SRGBColorSpace;
 		return result;
-	}, [color, wall, wallBrightness]);
+	}, [color, wall, wallBrightness, inks]);
 	useEffect(() => () => texture?.dispose(), [texture]);
 	return texture;
 }
@@ -208,6 +219,7 @@ export function useGroundTexture(
 	height: number,
 ): THREE.CanvasTexture | null {
 	const wallStyle = currentTheme.appearance.textures.wall;
+	const inks = currentTheme.scene;
 	const groundTexture = useMemo(() => {
 		const size = 512;
 		const surface = document.createElement("canvas");
@@ -235,32 +247,32 @@ export function useGroundTexture(
 			const x = grain() * size;
 			const y = grain() * size;
 			const a = 0.004 + grain() * 0.012;
-			ctx.fillStyle = `rgba(255, 255, 255, ${a})`;
+			ctx.fillStyle = translucent(inks["--scene-material-highlight"], a);
 			ctx.fillRect(x, y, 1, 1);
-			ctx.fillStyle = `rgba(0, 0, 0, ${a * 0.6})`;
+			ctx.fillStyle = translucent(inks["--scene-material-shadow"], a * 0.6);
 			ctx.fillRect(x + 0.5, y + 0.5, 1, 1);
 		}
 
 		// Soft tile lines.
 		for (let x = 0; x <= size; x += 64) {
-			ctx.fillStyle = "rgba(220, 210, 185, 0.06)";
+			ctx.fillStyle = translucent(inks["--scene-texture-grain"], 0.06);
 			ctx.fillRect(x, 0, 1, size);
 		}
 		for (let y = 0; y <= size; y += 64) {
-			ctx.fillStyle = "rgba(220, 210, 185, 0.06)";
+			ctx.fillStyle = translucent(inks["--scene-texture-grain"], 0.06);
 			ctx.fillRect(0, y, size, 1);
 		}
 
 		// Carry the selected theme's surface language onto every region plane.
 		if (wallStyle === "ribbed") {
 			for (let x = 0; x < size; x += 16) {
-				ctx.fillStyle = "rgba(255,255,255,0.045)";
+				ctx.fillStyle = translucent(inks["--scene-material-highlight"], 0.045);
 				ctx.fillRect(x, 0, 1, size);
-				ctx.fillStyle = "rgba(0,0,0,0.035)";
+				ctx.fillStyle = translucent(inks["--scene-material-shadow"], 0.035);
 				ctx.fillRect(x + 7, 0, 1, size);
 			}
 		} else if (wallStyle === "crystal") {
-			ctx.strokeStyle = "rgba(219,211,255,0.12)";
+			ctx.strokeStyle = translucent(inks["--scene-texture-ornament"], 0.12);
 			ctx.lineWidth = 1;
 			for (let x = -128; x < size; x += 96) {
 				ctx.beginPath();
@@ -270,16 +282,19 @@ export function useGroundTexture(
 				ctx.stroke();
 			}
 		} else if (wallStyle === "leather") {
-			ctx.strokeStyle = "rgba(210,169,91,0.2)";
+			ctx.strokeStyle = translucent(inks["--scene-texture-engraving"], 0.2);
 			ctx.lineWidth = 2;
 			ctx.strokeRect(14, 14, size - 28, size - 28);
 			ctx.strokeRect(22, 22, size - 44, size - 44);
 			for (let i = 0; i < 1800; i++) {
-				ctx.fillStyle = i % 3 ? "rgba(10,6,3,0.055)" : "rgba(240,215,164,0.04)";
+				ctx.fillStyle =
+					i % 3
+						? translucent(inks["--scene-texture-depth"], 0.055)
+						: translucent(inks["--scene-texture-fiber"], 0.04);
 				ctx.fillRect((i * 67.13) % size, (i * 31.79) % size, 1.4, 0.7);
 			}
 		} else if (wallStyle === "celestial") {
-			ctx.strokeStyle = "rgba(222,184,105,0.24)";
+			ctx.strokeStyle = translucent(inks["--scene-texture-engraving"], 0.24);
 			ctx.lineWidth = 1;
 			for (const radius of [68, 122, 182, 232]) {
 				ctx.beginPath();
@@ -287,11 +302,14 @@ export function useGroundTexture(
 				ctx.stroke();
 			}
 			for (let i = 0; i < 76; i++) {
-				ctx.fillStyle = i % 9 ? "rgba(220,231,246,0.42)" : "rgba(250,222,151,0.72)";
+				ctx.fillStyle =
+					i % 9
+						? translucent(inks["--scene-texture-star"], 0.42)
+						: translucent(inks["--scene-texture-star-accent"], 0.72);
 				ctx.fillRect((i * 157) % 503, (i * 89) % 499, i % 9 ? 1 : 2, i % 9 ? 1 : 2);
 			}
 		} else if (wallStyle === "porcelain") {
-			ctx.strokeStyle = "rgba(30,77,139,0.24)";
+			ctx.strokeStyle = translucent(inks["--scene-texture-engraving"], 0.24);
 			ctx.lineWidth = 2;
 			ctx.strokeRect(12, 12, size - 24, size - 24);
 			for (const [x, y] of [
@@ -306,7 +324,7 @@ export function useGroundTexture(
 				ctx.quadraticCurveTo(x, y - 18, x + 22, y);
 				ctx.stroke();
 			}
-			ctx.strokeStyle = "rgba(193,151,62,0.07)";
+			ctx.strokeStyle = translucent(inks["--scene-texture-ornament"], 0.07);
 			ctx.beginPath();
 			ctx.moveTo(350, 12);
 			ctx.lineTo(338, 70);
@@ -316,7 +334,10 @@ export function useGroundTexture(
 			for (let i = 0; i < 4400; i++) {
 				const x = (i * 73.17) % size;
 				const y = (i * 41.39) % size;
-				ctx.fillStyle = i % 3 ? "rgba(239,222,255,0.04)" : "rgba(50,24,63,0.035)";
+				ctx.fillStyle =
+					i % 3
+						? translucent(inks["--scene-texture-fiber"], 0.04)
+						: translucent(inks["--scene-texture-depth"], 0.035);
 				ctx.fillRect(x, y, 0.7, 2);
 			}
 		}
@@ -328,7 +349,7 @@ export function useGroundTexture(
 		texture.colorSpace = THREE.SRGBColorSpace;
 		texture.needsUpdate = true;
 		return texture;
-	}, [color, width, height, wallStyle]);
+	}, [color, width, height, wallStyle, inks]);
 	useEffect(() => () => groundTexture?.dispose(), [groundTexture]);
 	return groundTexture;
 }
@@ -336,6 +357,7 @@ export function useGroundTexture(
 /** Paper fibers, darkened margins and a fine manuscript border; no image downloads. */
 export function useCardTexture(): THREE.CanvasTexture | null {
 	const style = currentTheme.appearance.textures.card;
+	const inks = currentTheme.scene;
 	const texture = useMemo(() => {
 		if (!style) return null;
 		const size = 512;
@@ -345,23 +367,32 @@ export function useCardTexture(): THREE.CanvasTexture | null {
 		if (!ctx) return null;
 		// Neutral surface shading preserves the material color applied by Three.js.
 		const wash = ctx.createRadialGradient(256, 225, 50, 256, 256, 350);
-		wash.addColorStop(0, "#ffffff");
-		wash.addColorStop(0.75, style === "seaGlass" ? "#d9eeee" : "#eeeeee");
-		wash.addColorStop(1, style === "seaGlass" ? "#80aaa7" : "#b7b7b7");
+		wash.addColorStop(0, inks["--scene-texture-glaze"]);
+		wash.addColorStop(0.75, inks["--scene-texture-glaze-middle"]);
+		wash.addColorStop(1, inks["--scene-texture-glaze-edge"]);
 		ctx.fillStyle = wash;
 		ctx.fillRect(0, 0, size, size);
 		const grainCount = style === "oracle" ? 3500 : 9000;
 		for (let i = 0; i < grainCount; i++) {
 			const x = (i * 71.17) % size,
 				y = (i * 43.73) % size;
-			ctx.fillStyle = i % 2 ? "rgba(20,20,20,0.045)" : "rgba(255,255,255,0.14)";
+			ctx.fillStyle =
+				i % 2
+					? translucent(inks["--scene-texture-depth"], 0.045)
+					: translucent(inks["--scene-material-highlight"], 0.14);
 			ctx.fillRect(x, y, 1 + (i % 4), 0.6);
 		}
 		if (style === "parchment" || style === "porcelain") {
-			ctx.strokeStyle = style === "porcelain" ? "rgba(24,71,140,0.68)" : "rgba(86,59,28,0.4)";
+			ctx.strokeStyle =
+				style === "porcelain"
+					? translucent(inks["--scene-texture-engraving"], 0.68)
+					: translucent(inks["--scene-texture-engraving"], 0.4);
 			ctx.lineWidth = 1;
 			ctx.strokeRect(10, 10, size - 20, size - 20);
-			ctx.strokeStyle = style === "porcelain" ? "rgba(190,145,55,0.52)" : "rgba(86,59,28,0.16)";
+			ctx.strokeStyle =
+				style === "porcelain"
+					? translucent(inks["--scene-texture-ornament"], 0.52)
+					: translucent(inks["--scene-texture-engraving"], 0.16);
 			ctx.strokeRect(14, 14, size - 28, size - 28);
 			// Small corner ornaments remain outside the reading area.
 			for (const x of [18, size - 18])
@@ -373,7 +404,7 @@ export function useCardTexture(): THREE.CanvasTexture | null {
 		}
 		if (style === "porcelain") {
 			// Painted cobalt sprigs and restrained gold-filled cracks.
-			ctx.strokeStyle = "rgba(28,77,145,0.52)";
+			ctx.strokeStyle = translucent(inks["--scene-texture-engraving"], 0.52);
 			for (const side of [-1, 1]) {
 				ctx.beginPath();
 				ctx.moveTo(256 + side * 210, 390);
@@ -385,7 +416,7 @@ export function useCardTexture(): THREE.CanvasTexture | null {
 					ctx.stroke();
 				}
 			}
-			ctx.strokeStyle = "rgba(193,151,62,0.1)";
+			ctx.strokeStyle = translucent(inks["--scene-texture-ornament"], 0.1);
 			ctx.beginPath();
 			ctx.moveTo(350, 10);
 			ctx.lineTo(342, 53);
@@ -396,7 +427,7 @@ export function useCardTexture(): THREE.CanvasTexture | null {
 		const paper = new THREE.CanvasTexture(surface);
 		paper.colorSpace = THREE.SRGBColorSpace;
 		return paper;
-	}, [style]);
+	}, [style, inks]);
 	useEffect(() => () => texture?.dispose(), [texture]);
 	return texture;
 }

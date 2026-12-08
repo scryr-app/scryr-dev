@@ -34,7 +34,7 @@ export function Walls({ color, hw, hh, hd }: WallsProps) {
 			{/* Outer texture has color baked in; use white to avoid double-multiply */}
 			<mesh geometry={geometry} castShadow receiveShadow>
 				<meshPhysicalMaterial
-					color={outerTexture ? "#ffffff" : color}
+					color={outerTexture ? currentTheme.scene["--scene-material-neutral"] : color}
 					map={outerTexture ?? undefined}
 					side={THREE.DoubleSide}
 					{...walls}

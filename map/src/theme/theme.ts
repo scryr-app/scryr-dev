@@ -1,3 +1,7 @@
+import { cardTokens } from "./cardColors";
+import { chromeTokens } from "./chrome";
+import { sceneColors } from "./sceneColors";
+import { consoleTokens } from "./console";
 import { useSyncExternalStore } from "react";
 import { isLocalAuthMode } from "@/auth/env";
 import {
@@ -29,29 +33,8 @@ export interface ThemeAttributes {
 	mode: DiagramMode;
 	appearance: ThemeAppearance;
 	console: ConsolePalette;
-	// Block colors (10 named colors)
-	dawn: string;
-	dusk: string;
-	tide: string;
-	grove: string;
-	pulse: string;
-	flare: string;
-	ember: string;
-	mist: string;
-	drift: string;
-	slate: string;
-
-	// Region colors (10 named regions)
-	regionAlpha: string;
-	regionBeta: string;
-	regionGamma: string;
-	regionDelta: string;
-	regionEpsilon: string;
-	regionZeta: string;
-	regionEta: string;
-	regionTheta: string;
-	regionIota: string;
-	regionKappa: string;
+	blockFills: readonly string[];
+	regionFills: readonly string[];
 
 	// Diagram/UI properties
 	backgroundColor: string;
@@ -64,9 +47,11 @@ export type DiagramMode = "light" | "dark";
 
 export class Theme {
 	private attributes: ThemeAttributes;
+	readonly scene: ReturnType<typeof sceneColors>;
 
 	constructor(attributes: ThemeAttributes) {
 		this.attributes = attributes;
+		this.scene = sceneColors(attributes);
 	}
 
 	get id() {
@@ -82,140 +67,14 @@ export class Theme {
 		return this.attributes.console;
 	}
 
-	// Basic colors
-	get dawnColor(): string {
-		return this.attributes.dawn;
-	}
-
-	get duskColor(): string {
-		return this.attributes.dusk;
-	}
-
-	get tideColor(): string {
-		return this.attributes.tide;
-	}
-
-	get groveColor(): string {
-		return this.attributes.grove;
-	}
-
-	get pulseColor(): string {
-		return this.attributes.pulse;
-	}
-
-	get flareColor(): string {
-		return this.attributes.flare;
-	}
-
-	get emberColor(): string {
-		return this.attributes.ember;
-	}
-
-	get mistColor(): string {
-		return this.attributes.mist;
-	}
-
-	get driftColor(): string {
-		return this.attributes.drift;
-	}
-
-	get slateColor(): string {
-		return this.attributes.slate;
-	}
-
-	getColorByIndex(index: number): string {
-		switch (index % 10) {
-			case 9:
-				return this.dawnColor;
-			case 8:
-				return this.duskColor;
-			case 2:
-				return this.tideColor;
-			case 3:
-				return this.groveColor;
-			case 0:
-				return this.pulseColor;
-			case 5:
-				return this.flareColor;
-			case 6:
-				return this.emberColor;
-			case 7:
-				return this.mistColor;
-			case 1:
-				return this.driftColor;
-			case 4:
-				return this.slateColor;
-			default:
-				return this.dawnColor;
-		}
-	}
-
-	// Region colors
-	get regionAlphaColor(): string {
-		return this.attributes.regionAlpha;
-	}
-
-	get regionBetaColor(): string {
-		return this.attributes.regionBeta;
-	}
-
-	get regionGammaColor(): string {
-		return this.attributes.regionGamma;
-	}
-
-	get regionDeltaColor(): string {
-		return this.attributes.regionDelta;
-	}
-
-	get regionEpsilonColor(): string {
-		return this.attributes.regionEpsilon;
-	}
-
-	get regionZetaColor(): string {
-		return this.attributes.regionZeta;
-	}
-
-	get regionEtaColor(): string {
-		return this.attributes.regionEta;
-	}
-
-	get regionThetaColor(): string {
-		return this.attributes.regionTheta;
-	}
-
-	get regionIotaColor(): string {
-		return this.attributes.regionIota;
-	}
-
-	get regionKappaColor(): string {
-		return this.attributes.regionKappa;
+	getBlockColorByIndex(index: number): string {
+		const fills = this.attributes.blockFills;
+		return fills[index % fills.length] ?? fills[fills.length - 1];
 	}
 
 	getRegionColorByIndex(index: number): string {
-		switch (index % 10) {
-			case 0:
-				return this.regionAlphaColor;
-			case 1:
-				return this.regionBetaColor;
-			case 2:
-				return this.regionGammaColor;
-			case 3:
-				return this.regionDeltaColor;
-			case 4:
-				return this.regionEpsilonColor;
-			case 5:
-				return this.regionZetaColor;
-			case 6:
-				return this.regionEtaColor;
-			case 7:
-				return this.regionThetaColor;
-			case 8:
-				return this.regionIotaColor;
-			case 9:
-				return this.regionKappaColor;
-			default:
-				return this.regionAlphaColor;
-		}
+		const fills = this.attributes.regionFills;
+		return fills[index % fills.length] ?? fills[0];
 	}
 
 	// Diagram basics
@@ -249,78 +108,107 @@ export class Theme {
 
 	// Additional derived colors for UI elements
 	get cardTextColor(): string {
-		return this.appearance.content?.text ?? "#FFFFFF";
+		return this.appearance.content.text;
 	}
 
 	get cardMutedTextColor() {
-		return this.appearance.content?.muted ?? "rgba(255,255,255,0.40)";
+		return this.appearance.content.muted;
 	}
 	get cardLinkColor() {
-		return this.appearance.content?.link ?? "#93c5fd";
+		return this.appearance.content.link;
 	}
 	get cardInsetColor() {
-		return this.appearance.content?.inset ?? "rgba(0,0,0,0.22)";
+		return this.appearance.content.inset;
 	}
 
 	get cardHighlightColor(): string {
-		return "#ffffff";
+		return this.scene["--scene-material-highlight"];
 	}
 
 	get innerWallColor(): string {
-		return "#ffffff";
+		return this.scene["--scene-material-highlight"];
 	}
 
 	get errorColor(): string {
-		return "#ff0000";
+		return this.scene["--scene-error"];
 	}
 
 	toCSSVariables(): Record<string, string> {
 		return {
-			// Basic colors
-			"--alpha": this.dawnColor,
-			"--beta": this.duskColor,
-			"--gamma": this.tideColor,
-			"--delta": this.groveColor,
-			"--epsilon": this.pulseColor,
-			"--zeta": this.flareColor,
-			"--eta": this.emberColor,
-			"--theta": this.mistColor,
-			"--iota": this.driftColor,
-			"--kappa": this.slateColor,
-
-			// Diagram basics
-			"--background": this.background,
-			"--surface": this.surface,
-			"--font-face": this.fontFace,
-			"--font-color": this.fontColor,
+			...chromeTokens(this.console, this.appearance.cardPalette),
+			...cardTokens(this.appearance),
+			...consoleTokens(this.console),
+			...this.scene,
+			...Object.fromEntries(
+				this.attributes.blockFills.map((fill, index) => [`--block-fill-${index + 1}`, fill]),
+			),
+			...Object.fromEntries(
+				this.attributes.regionFills.map((fill, index) => [`--region-fill-${index + 1}`, fill]),
+			),
+			"--scene-connection": this.connectionColor,
+			"--scene-floor-even": this.appearance.floor.tiles[0],
+			"--scene-floor-odd": this.appearance.floor.tiles[1],
+			"--scene-grid-major": this.appearance.floor.gridMajor,
+			"--scene-grid-minor": this.appearance.floor.gridMinor,
+			"--scene-light-sky": this.appearance.lighting.hemisphere.sky,
+			"--scene-light-ground": this.appearance.lighting.hemisphere.ground,
+			"--scene-light-key": this.appearance.lighting.key.color,
+			...Object.fromEntries(
+				this.appearance.lighting.fill.map((light, i) => [
+					`--scene-light-fill-${i + 1}`,
+					light.color,
+				]),
+			),
+			...Object.fromEntries(
+				this.appearance.lighting.reflections.map((light, i) => [
+					`--scene-light-reflection-${i + 1}`,
+					light.color,
+				]),
+			),
+			...Object.fromEntries(
+				Object.entries({
+					"--scene-paper": this.appearance.textures.paperColor,
+					"--scene-wall-sheen": this.appearance.walls.sheenColor,
+					"--scene-inner-wall-sheen": this.appearance.innerWalls.sheenColor,
+					"--scene-card-sheen": this.appearance.cards.sheenColor,
+				}).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
+			),
+			"--diagram-background": this.background,
+			"--diagram-surface": this.surface,
+			"--card-background": this.surface,
+			"--diagram-label": this.fontColor,
 		};
 	}
 }
 
 const originalPalette = {
 	// Colors for blocks, warm autumn palette with rich earthy tones
-	dawn: "#B5451B", // Deep brick red
-	dusk: "#C47A3A", // Amber-brown
-	tide: "#E8A630", // Golden harvest
-	grove: "#6B8C3F", // Olive green
-	pulse: "#D4652A", // Pumpkin orange
-	flare: "#9E3B30", // Cranberry
-	ember: "#CC5566", // Dusty rose
-	mist: "#8A9E6A", // Sage green
-	drift: "#5B8095", // Slate blue
-	slate: "#6B574A", // Warm dark taupe (was near-white, now visible)
+	blockFills: [
+		"#D4652A",
+		"#5B8095",
+		"#E8A630",
+		"#6B8C3F",
+		"#6B574A",
+		"#9E3B30",
+		"#CC5566",
+		"#8A9E6A",
+		"#C47A3A",
+		"#B5451B",
+	],
 
 	// Region colors - warm light pastel tones
-	regionAlpha: "#F5CDB4", // Light peach
-	regionBeta: "#F2B89A", // Light coral
-	regionGamma: "#EDD0A8", // Light apricot
-	regionDelta: "#C8E6A0", // Light sage green
-	regionEpsilon: "#F0DFC0", // Light caramel
-	regionZeta: "#F2C9A0", // Light tan
-	regionEta: "#F5B8B8", // Light rose
-	regionTheta: "#EDB8C8", // Light mauve
-	regionIota: "#B8E0D8", // Light sea green
-	regionKappa: "#F5ECD0", // Light cream
+	regionFills: [
+		"#F5CDB4",
+		"#F2B89A",
+		"#EDD0A8",
+		"#C8E6A0",
+		"#F0DFC0",
+		"#F2C9A0",
+		"#F5B8B8",
+		"#EDB8C8",
+		"#B8E0D8",
+		"#F5ECD0",
+	],
 
 	// Diagram basics
 	backgroundColor: "#FFFBF5", // Warm cream
@@ -361,26 +249,30 @@ export const ThemePresets = {
 		backgroundColor: "#191611",
 		surfaceColor: "#2b2118",
 		fontColor: "#fff0cf",
-		dawn: "#8a4c50",
-		dusk: "#8a6649",
-		tide: "#947846",
-		grove: "#5c704f",
-		pulse: "#985f4c",
-		flare: "#96603d",
-		ember: "#875361",
-		mist: "#75815b",
-		drift: "#4d727b",
-		slate: "#75604b",
-		regionAlpha: "#b79d70",
-		regionBeta: "#ad987a",
-		regionGamma: "#a8a28a",
-		regionDelta: "#a2aa8a",
-		regionEpsilon: "#c0a271",
-		regionZeta: "#b39a77",
-		regionEta: "#b09483",
-		regionTheta: "#a99891",
-		regionIota: "#94a399",
-		regionKappa: "#c4b18b",
+		blockFills: [
+			"#985f4c",
+			"#4d727b",
+			"#947846",
+			"#5c704f",
+			"#75604b",
+			"#96603d",
+			"#875361",
+			"#75815b",
+			"#8a6649",
+			"#8a4c50",
+		],
+		regionFills: [
+			"#b79d70",
+			"#ad987a",
+			"#a8a28a",
+			"#a2aa8a",
+			"#c0a271",
+			"#b39a77",
+			"#b09483",
+			"#a99891",
+			"#94a399",
+			"#c4b18b",
+		],
 	},
 	CelestialObservatory: {
 		...originalPalette,
@@ -393,26 +285,30 @@ export const ThemePresets = {
 		backgroundColor: "#030a18",
 		surfaceColor: "#0b1830",
 		fontColor: "#f5efd8",
-		dawn: "#bd8550",
-		dusk: "#d3a45f",
-		tide: "#e0c170",
-		grove: "#6389a7",
-		pulse: "#ad8355",
-		flare: "#9c5d72",
-		ember: "#c78891",
-		mist: "#88a2ae",
-		drift: "#4e83b2",
-		slate: "#70798b",
-		regionAlpha: "#172b4c",
-		regionBeta: "#1d3556",
-		regionGamma: "#263b57",
-		regionDelta: "#193f4e",
-		regionEpsilon: "#3b3548",
-		regionZeta: "#4b3d45",
-		regionEta: "#373657",
-		regionTheta: "#253b5b",
-		regionIota: "#1f4558",
-		regionKappa: "#403d52",
+		blockFills: [
+			"#ad8355",
+			"#4e83b2",
+			"#e0c170",
+			"#6389a7",
+			"#70798b",
+			"#9c5d72",
+			"#c78891",
+			"#88a2ae",
+			"#d3a45f",
+			"#bd8550",
+		],
+		regionFills: [
+			"#172b4c",
+			"#1d3556",
+			"#263b57",
+			"#193f4e",
+			"#3b3548",
+			"#4b3d45",
+			"#373657",
+			"#253b5b",
+			"#1f4558",
+			"#403d52",
+		],
 	},
 	PorcelainReverie: {
 		...originalPalette,
@@ -425,58 +321,66 @@ export const ThemePresets = {
 		backgroundColor: "#f8f4ea",
 		surfaceColor: "#fffaf0",
 		fontColor: "#183a67",
-		dawn: "#315f9d",
-		dusk: "#527aae",
-		tide: "#c5a04f",
-		grove: "#5e8292",
-		pulse: "#24528d",
-		flare: "#82617e",
-		ember: "#b77975",
-		mist: "#799b91",
-		drift: "#49779c",
-		slate: "#777c85",
-		regionAlpha: "#e9edf1",
-		regionBeta: "#e7e5e2",
-		regionGamma: "#f1e8d8",
-		regionDelta: "#e1ece7",
-		regionEpsilon: "#f2e9d1",
-		regionZeta: "#e8e1d7",
-		regionEta: "#f0e0df",
-		regionTheta: "#e8e0eb",
-		regionIota: "#deebec",
-		regionKappa: "#f1ecdf",
+		blockFills: [
+			"#24528d",
+			"#49779c",
+			"#c5a04f",
+			"#5e8292",
+			"#777c85",
+			"#82617e",
+			"#b77975",
+			"#799b91",
+			"#527aae",
+			"#315f9d",
+		],
+		regionFills: [
+			"#e9edf1",
+			"#e7e5e2",
+			"#f1e8d8",
+			"#e1ece7",
+			"#f2e9d1",
+			"#e8e1d7",
+			"#f0e0df",
+			"#e8e0eb",
+			"#deebec",
+			"#f1ecdf",
+		],
 	},
 	SunkenSanctuary: {
 		...originalPalette,
 		id: "SunkenSanctuary",
 		name: "Sunken Sanctuary",
-		description: "Ocean blues, sea-glass cards and rolling waves",
+		description: "Ocean blues, sea-glass cards and a still seabed",
 		mode: "dark",
 		appearance: sunkenAppearance,
 		console: sunkenConsole,
 		backgroundColor: "#031d37",
 		surfaceColor: "#084764",
 		fontColor: "#e5f2e9",
-		dawn: "#2995bc",
-		dusk: "#427ac2",
-		tide: "#8cddd9",
-		grove: "#28a99e",
-		pulse: "#39a9a0",
-		flare: "#527dc7",
-		ember: "#72cddc",
-		mist: "#79bda7",
-		drift: "#4f91bd",
-		slate: "#7e82a8",
-		regionAlpha: "#286f78",
-		regionBeta: "#347f91",
-		regionGamma: "#267b9e",
-		regionDelta: "#2b8b78",
-		regionEpsilon: "#388eaa",
-		regionZeta: "#396e9f",
-		regionEta: "#4e7eae",
-		regionTheta: "#3f7896",
-		regionIota: "#2c8e91",
-		regionKappa: "#3996a0",
+		blockFills: [
+			"#39a9a0",
+			"#4f91bd",
+			"#8cddd9",
+			"#28a99e",
+			"#7e82a8",
+			"#527dc7",
+			"#72cddc",
+			"#79bda7",
+			"#427ac2",
+			"#2995bc",
+		],
+		regionFills: [
+			"#286f78",
+			"#347f91",
+			"#267b9e",
+			"#2b8b78",
+			"#388eaa",
+			"#396e9f",
+			"#4e7eae",
+			"#3f7896",
+			"#2c8e91",
+			"#3996a0",
+		],
 	},
 	VelvetOracle: {
 		...originalPalette,
@@ -489,26 +393,30 @@ export const ThemePresets = {
 		backgroundColor: "#eee6f4",
 		surfaceColor: "#faf5ff",
 		fontColor: "#32183f",
-		dawn: "#54245f",
-		dusk: "#713b79",
-		tide: "#9270b5",
-		grove: "#68416f",
-		pulse: "#b38a3f",
-		flare: "#cfad65",
-		ember: "#86516e",
-		mist: "#b69bca",
-		drift: "#796092",
-		slate: "#8d769b",
-		regionAlpha: "#d8c0df",
-		regionBeta: "#e0cde9",
-		regionGamma: "#cec2e5",
-		regionDelta: "#d9c8df",
-		regionEpsilon: "#eadcbb",
-		regionZeta: "#e3cda1",
-		regionEta: "#dec1d1",
-		regionTheta: "#e3d4ef",
-		regionIota: "#d2c7e2",
-		regionKappa: "#ddd0e5",
+		blockFills: [
+			"#b38a3f",
+			"#796092",
+			"#9270b5",
+			"#68416f",
+			"#8d769b",
+			"#cfad65",
+			"#86516e",
+			"#b69bca",
+			"#713b79",
+			"#54245f",
+		],
+		regionFills: [
+			"#d8c0df",
+			"#e0cde9",
+			"#cec2e5",
+			"#d9c8df",
+			"#eadcbb",
+			"#e3cda1",
+			"#dec1d1",
+			"#e3d4ef",
+			"#d2c7e2",
+			"#ddd0e5",
+		],
 	},
 } satisfies Record<string, ThemeAttributes>;
 export type ThemeId = keyof typeof ThemePresets;
@@ -560,4 +468,22 @@ export function setThemePreset(id: ThemeId): void {
 	if (currentTheme.id === id) return;
 	currentTheme = new Theme(ThemePresets[id]);
 	for (const listener of listeners) listener();
+}
+
+let previousTokens: Record<string, string> = {};
+
+export function applyDocumentTheme() {
+	const root = document.documentElement;
+	root.style.colorScheme = currentTheme.diagramMode;
+	const tokens = currentTheme.toCSSVariables();
+	document
+		.querySelector('meta[name="theme-color"]')
+		?.setAttribute("content", tokens["--background"]);
+	for (const name of Object.keys(previousTokens)) {
+		if (!(name in tokens)) root.style.removeProperty(name);
+	}
+	previousTokens = tokens;
+	for (const [name, value] of Object.entries(tokens)) {
+		root.style.setProperty(name, value);
+	}
 }

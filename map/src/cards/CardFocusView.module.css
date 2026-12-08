@@ -31,7 +31,7 @@
 	color: var(--popover-foreground);
 	border: 1px solid var(--border);
 	border-radius: var(--radius);
-	box-shadow: 0 4px 18px rgb(0 0 0 / 15%);
+	box-shadow: 0 4px 18px var(--chrome-shadow);
 }
 .toolbar {
 	flex-wrap: wrap;

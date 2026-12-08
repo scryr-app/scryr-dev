@@ -34,7 +34,7 @@ import {
 import { MapConnection, useReducedConnectionMotion } from "./MapConnection";
 import { MapFloor } from "./MapFloor";
 import { MapOverview } from "./MapOverview";
-import { darkenHexColor, getRegionColor } from "./mapColors";
+import { getRegionColor } from "./mapColors";
 import { Region, Sign } from "./Region";
 import { useConnectionHover } from "./useConnectionHover";
 import { useMapLayout } from "./useMapLayout";
@@ -69,7 +69,6 @@ function MapRegions({ layout }: { layout: LayoutResult }) {
 						p3={p3}
 						p4={p4}
 						color={groupColor}
-						labelColor={darkenHexColor(groupColor)}
 						zIndex={groupIndex}
 					/>
 				);
@@ -89,13 +88,7 @@ function MapRegionSigns({ layout }: { layout: LayoutResult }) {
 
 				return (
 					<group key={`sign-${group.id}`} position={[(p3[0] + p4[0]) / 2, p3[1] + 0.42, p3[2]]}>
-						<Sign
-							label={group.tag}
-							color={signColor}
-							labelColor={darkenHexColor(signColor)}
-							fontSize={0.36}
-							margin={0.2}
-						/>
+						<Sign label={group.tag} color={signColor} fontSize={0.36} margin={0.2} />
 					</group>
 				);
 			})}
@@ -224,7 +217,7 @@ function MapBlocks({
 			blocks.flatMap((block, index) => {
 				const blockId = block.name ?? "";
 				if (!nodeById.has(blockId)) return [];
-				const color = currentTheme.getColorByIndex(index);
+				const color = currentTheme.getBlockColorByIndex(index);
 				return identifyCards(block.cards, block.connectionDetails).map(({ key, label }) => ({
 					id: getFocusCardId(blockId, key),
 					blockId,
@@ -260,7 +253,7 @@ function MapBlocks({
 					<Block
 						key={blockName || `building-${layoutNode.x}-${layoutNode.y}`}
 						position={[worldPos[0], blockHeight, worldPos[2]]}
-						color={currentTheme.getColorByIndex(index)}
+						color={currentTheme.getBlockColorByIndex(index)}
 						name={blockName}
 						icon={block.icon || ""}
 						classification={block.consumerType || undefined}

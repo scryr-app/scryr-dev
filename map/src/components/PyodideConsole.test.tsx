@@ -2,8 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { MapTrayProvider } from "@/cards/MapTrayContext";
-import { consoleTextColor } from "@/theme/console";
-import { getTheme, setThemePreset, type Theme } from "@/theme/theme";
+import { setThemePreset, type Theme } from "@/theme/theme";
 import { PyodideConsole } from "./PyodideConsole";
 import styles from "./PyodideConsole.module.css";
 
@@ -82,12 +81,12 @@ it("updates the console palette with each theme without remounting the editor", 
 		"VelvetOracle",
 	] as const) {
 		act(() => setThemePreset(id));
-		const palette = getTheme().console;
+
 		expect(screen.getByTestId("code")).toBe(code);
 		expect(code.getAttribute("data-theme")).toBe(id);
-		expect(panel.style.color).toBe(consoleTextColor(palette.text));
+		expect(panel.style.color).toBe("var(--editor-text)");
 		const expected = document.createElement("div");
-		expected.style.backgroundColor = palette.background;
+		expected.style.backgroundColor = "var(--editor-background)";
 		expect(code.parentElement?.style.backgroundColor).toBe(expected.style.backgroundColor);
 		expect(panel.classList.contains(styles.panel)).toBe(true);
 	}

@@ -118,13 +118,15 @@ The palette button selects a complete theme:
 - **Luminous Crystal** includes Dark Mode, dark crystal materials, layered glowing edges, violet connections, a subdued grid, and an elevated camera view.
 - **Celestial Observatory** includes Dark Mode, midnight-blue precision instruments, brushed-brass orbital engravings, starlight, and a slowly moving celestial highlight.
 - **Porcelain Reverie** includes Light Mode, glazed ivory ceramic, cobalt botanical borders, delicate gold details, and kintsugi cracks.
-- **Sunken Sanctuary** includes Dark Mode, ocean-blue wave-carved blocks, translucent sea-glass surfaces, and a rolling sea-foam wave floor.
+- **Sunken Sanctuary** includes Dark Mode, ocean-blue wave-carved blocks, translucent sea-glass surfaces, and a still ocean-blue floor.
 - **Velvet Oracle** includes Light Mode, deep plum velvet with a soft lavender sheen, warm gold lighting, and gold connections.
 
 Each preset in `src/theme/theme.ts` owns its mode and palette. Its typed
 `ThemeAppearance` in `src/theme/appearance.ts` defines textures, face and card
 shapes, materials, lighting, floor, regions, connections, and view. Add a preset
 and appearance definition to extend the chooser; mode is never stored separately.
+
+`Theme.toCSSVariables()` supplies semantic colors on the document root at startup and on each theme change, including portaled controls and card DOM roots. Use those properties in DOM styles. WebGL materials and canvas textures consume the corresponding resolved theme colors directly. Card backgrounds also inherit the rendered block tint. See [Map color tokens](THEME-COLORS.md) for the full inventory and values for each preset.
 
 Each `ThemeAppearance.cardPalette` defines foreground and background pairs for card
 status and actions. Card surfaces expose these as `--card-status-<tone>`,

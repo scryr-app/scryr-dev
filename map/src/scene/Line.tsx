@@ -30,7 +30,7 @@ export function Line({
 	color = currentTheme.connectionColor,
 	thickness = 0.05,
 	label,
-	labelColor = currentTheme.fontColor,
+	labelColor = currentTheme.scene["--scene-connection-label"],
 	labelSize = 0.2,
 }: LineProps) {
 	const { connections } = currentTheme.appearance;

@@ -14,6 +14,7 @@ import { useMapTray } from "@/cards/MapTrayContext";
 import type { TestOutcomeScale } from "@/cards/TestResults";
 import type { GetBlocksQuery } from "@/graphql/generated";
 import { CardType } from "@/graphql/schema.generated";
+import { sceneLabelColor } from "@/theme/sceneColors";
 import { currentTheme } from "@/theme/theme";
 import { CardSlots } from "./CardSlots";
 import { BLOCK_CENTER_HEIGHT, BLOCK_DIMENSIONS } from "./dimensions";
@@ -67,7 +68,12 @@ export function Block({
 	color = currentTheme.surface,
 	name = "",
 	icon = "",
-	fontColor = currentTheme.fontColor,
+	fontColor = sceneLabelColor(
+		currentTheme.scene,
+		currentTheme.fontColor,
+		color,
+		currentTheme.appearance.textures.wallBrightness,
+	),
 	width = BLOCK_DIMENSIONS.width,
 	height = BLOCK_DIMENSIONS.height,
 	depth = BLOCK_DIMENSIONS.depth,
@@ -206,12 +212,12 @@ export function Block({
 					{[0.1, 0.28, 0.46].map((z) => (
 						<mesh key={z} position={[0, 0, z]} raycast={() => {}}>
 							<boxGeometry args={[0.038, 0.014, 0.11]} />
-							<meshBasicMaterial color={currentTheme.appearance.cardPalette.action.background} />
+							<meshBasicMaterial color={currentTheme.scene["--scene-child-diagram-link"]} />
 						</mesh>
 					))}
 					<mesh position={[0, 0, 0.62]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => {}}>
 						<ringGeometry args={[0.045, 0.075, 18]} />
-						<meshBasicMaterial color={currentTheme.appearance.cardPalette.action.background} />
+						<meshBasicMaterial color={currentTheme.scene["--scene-child-diagram-link"]} />
 					</mesh>
 				</group>
 			)}

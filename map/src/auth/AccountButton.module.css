@@ -7,19 +7,19 @@
 	gap: 0.5rem;
 	border-radius: 9999px;
 	padding: 0.375rem 0.75rem;
-	color: rgb(255 255 255 / 0.6);
+	color: var(--muted-foreground);
 	transition:
 		color 0.15s cubic-bezier(0.4, 0, 0.2, 1),
 		background-color 0.15s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .standaloneButton {
-	border: 1px solid oklch(0.372 0.044 257.287);
+	border: 1px solid var(--input);
 	border-radius: calc(var(--radius) + 4px);
-	background: rgb(0 0 0 / 0.45);
+	background: var(--popover);
 	padding: 0.375rem;
 	box-shadow:
-		0 10px 15px -3px rgb(0 0 0 / 0.3),
-		0 4px 6px -4px rgb(0 0 0 / 0.3);
+		0 10px 15px -3px var(--chrome-shadow),
+		0 4px 6px -4px var(--chrome-shadow);
 	backdrop-filter: blur(24px);
 	transition:
 		color 0.15s cubic-bezier(0.4, 0, 0.2, 1),
@@ -30,17 +30,17 @@
 .embeddedButton:focus,
 .standaloneButton:focus {
 	outline: none;
-	box-shadow: 0 0 0 2px oklch(0.789 0.154 211.53);
+	box-shadow: 0 0 0 2px var(--ring);
 }
 .standaloneButton:focus {
 	box-shadow:
-		0 0 0 2px oklch(0.789 0.154 211.53),
-		0 10px 15px -3px rgb(0 0 0 / 0.3),
-		0 4px 6px -4px rgb(0 0 0 / 0.3);
+		0 0 0 2px var(--ring),
+		0 10px 15px -3px var(--chrome-shadow),
+		0 4px 6px -4px var(--chrome-shadow);
 }
 .embeddedAvatar,
 .standaloneAvatar {
-	box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1);
+	box-shadow: 0 0 0 1px var(--border);
 }
 .embeddedAvatar {
 	width: 1.5rem;
@@ -56,11 +56,11 @@
 	top: calc(100% + 0.75rem);
 	min-width: 14rem;
 	border-radius: 1rem;
-	border: 1px solid rgb(255 255 255 / 0.1);
-	background: rgb(0 0 0 / 0.55);
+	border: 1px solid var(--border);
+	background: var(--popover);
 	padding: 0.5rem;
-	color: oklch(0.968 0.007 247.896);
-	box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
+	color: var(--foreground);
+	box-shadow: 0 25px 50px -12px var(--chrome-shadow);
 	backdrop-filter: blur(40px);
 }
 .menuItem {
@@ -73,7 +73,7 @@
 	text-align: left;
 	font-size: 0.875rem;
 	line-height: 1.25rem;
-	color: oklch(0.929 0.013 255.508);
+	color: var(--foreground);
 	transition:
 		color 0.15s cubic-bezier(0.4, 0, 0.2, 1),
 		background-color 0.15s cubic-bezier(0.4, 0, 0.2, 1),
@@ -83,29 +83,30 @@
 	opacity: 0.5;
 }
 .menuIcon {
-	color: oklch(0.704 0.04 256.788);
+	color: var(--muted-foreground);
 }
 .divider {
 	margin-block: 0.25rem;
-	border-top: 1px solid rgb(255 255 255 / 0.1);
+	border-top: 1px solid var(--border);
 }
 .error {
 	padding: 0.5rem 0.75rem;
 	font-size: 0.875rem;
 	line-height: 1.25rem;
-	color: oklch(0.808 0.114 19.571);
+	background: var(--destructive-surface);
+	color: var(--destructive);
 }
 @media (hover: hover) {
 	.embeddedButton:hover {
-		background: rgb(255 255 255 / 0.1);
-		color: rgb(255 255 255 / 0.9);
+		background: var(--accent);
+		color: var(--foreground);
 	}
 	.standaloneButton:hover {
-		border-color: oklch(0.554 0.046 257.417);
-		background: rgb(0 0 0 / 0.6);
+		border-color: var(--input);
+		background: var(--popover);
 	}
 	.menuItem:hover {
-		background: rgb(255 255 255 / 0.1);
-		color: white;
+		background: var(--accent);
+		color: var(--foreground);
 	}
 }

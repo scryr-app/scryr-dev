@@ -45,8 +45,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 						whiteSpace: "pre-wrap",
 						padding: "12px",
 						fontSize: "12px",
-						color: "#f8fafc",
-						background: "rgba(15, 23, 42, 0.95)",
+						color: "var(--popover-foreground)",
+						background: "var(--popover)",
 					}}
 				>
 					{`Error: ${this.state.message ?? "Unknown error"}\n${this.state.componentStack ?? ""}`}

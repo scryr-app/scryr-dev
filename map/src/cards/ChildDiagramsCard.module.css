@@ -78,13 +78,13 @@
 	fill: color-mix(in srgb, var(--card-action) 24%, transparent);
 }
 .top {
-	fill: color-mix(in srgb, var(--card-action) 60%, white);
+	fill: color-mix(in srgb, var(--card-action) 60%, var(--scene-material-highlight));
 }
 .front {
 	fill: var(--card-action);
 }
 .side {
-	fill: color-mix(in srgb, var(--card-action) 65%, black);
+	fill: color-mix(in srgb, var(--card-action) 65%, var(--scene-material-shadow));
 }
 .preview .rim {
 	stroke: var(--card-link);
