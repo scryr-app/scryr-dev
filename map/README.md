@@ -210,6 +210,14 @@ chips combine monitoring, tracing, and logging tools. Ownership uses the single
 `owners` string.
 Authentication is not an Info card field.
 
+## Child diagrams
+
+A block with a `contains_diagram` connection opens with its **Child Diagrams**
+card docked. The card lists each child diagram's components and previews their
+connections. Hover over the card or focus a control to highlight its floor
+connection. Use **Open diagram** to enter the child map and the back control
+above the map to return to the parent.
+
 ## Manifest card types
 
 `Manifest.card_types` controls the cards each block exposes. The bottom toolbar

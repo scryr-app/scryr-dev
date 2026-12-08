@@ -21,6 +21,15 @@ query GetScryrMaps {
 	}
 }
 
+query GetChildDiagramBlocks($scryIdentifier: String!) {
+	blocks(scryIdentifier: $scryIdentifier) {
+		name
+		icon
+		consumerType
+		connections
+	}
+}
+
 query GetBlocks($scryIdentifier: String, $sample: String) {
 	blocks(scryIdentifier: $scryIdentifier, sample: $sample) {
 		manifestId

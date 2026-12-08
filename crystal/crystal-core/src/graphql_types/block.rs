@@ -30,12 +30,14 @@ pub enum ConnectionType {
     ReplicatesTo,
     /// Synchronizes in both directions.
     SyncsWith,
+    /// Opens a child diagram that details the declaring block.
+    ContainsDiagram,
 }
 
-/// A declared relationship to another diagram block.
+/// A declared relationship to another block or to a child diagram.
 #[derive(SimpleObject)]
 pub struct BlockConnection {
-    /// The target block's name.
+    /// A block name, or a diagram identifier for a child diagram connection.
     pub target: String,
     /// How the declaring block interacts with the target.
     pub kind: Option<ConnectionType>,
@@ -382,6 +384,7 @@ impl Block {
     /// Named connections to other components in the graph.
     pub async fn connections(&self) -> Vec<String> {
         block_connections(&self.raw_json)
+            .filter(|connection| connection.kind != Some(ConnectionType::ContainsDiagram))
             .map(|connection| connection.target)
             .collect()
     }
@@ -556,6 +559,11 @@ mod tests {
                         "docs": [{"site_name": "User guide", "http_url": "https://docs.example.com"}],
                         "website": [{"site_name": "Project", "http_url": "https://example.com"}]
                     },
+                    "connections": [
+                        {"target": "shared_identifier", "kind": "contains_diagram"},
+                        {"target": "shared_identifier", "kind": "calls"},
+                        {"target": "details_diagram", "kind": "contains_diagram"}
+                    ],
                     "localServices": [
                         {"id": "example-api", "name": "API", "start": ["mise", "run", "api"],
                          "health": "http://127.0.0.1:8080/ready", "servicePort": 8000},
@@ -762,6 +770,27 @@ mod tests {
             connections[2].description.as_deref(),
             Some("**Order events**")
         );
+    }
+
+    #[tokio::test]
+    async fn child_diagrams_are_excluded_from_block_edges() -> Result<(), serde_json::Error> {
+        let schema = Schema::build(InfoQuery, EmptyMutation, EmptySubscription).finish();
+        let response = schema
+            .execute("{ block { connections connectionDetails { kind target } } }")
+            .await;
+        assert_eq!(response.errors, Vec::new());
+        assert_eq!(
+            response.data.into_json()?,
+            json!({"block": {
+                "connections": ["shared_identifier"],
+                "connectionDetails": [
+                    {"target": "shared_identifier", "kind": "CONTAINS_DIAGRAM"},
+                    {"target": "shared_identifier", "kind": "CALLS"},
+                    {"target": "details_diagram", "kind": "CONTAINS_DIAGRAM"}
+                ]
+            }})
+        );
+        Ok(())
     }
 
     #[test]

@@ -1,8 +1,12 @@
-import { Activity, FlaskConical, Info, Power, Settings2, Shield } from "lucide-react";
-import type { GetBlocksQuery } from "@/graphql/generated";
-import { CardType } from "@/graphql/schema.generated";
+import { Activity, FlaskConical, Info, Network, Power, Settings2, Shield } from "lucide-react";
+import type { BlockConnection, GetBlocksQuery } from "@/graphql/generated";
+import { CardType, ConnectionType } from "@/graphql/schema.generated";
+
+export const CHILD_DIAGRAMS = "CHILD_DIAGRAMS";
+export type MapCardType = CardType | typeof CHILD_DIAGRAMS;
 
 export const cardTypes = {
+	[CHILD_DIAGRAMS]: { label: "Child Diagrams", icon: Network },
 	[CardType.Info]: { label: "Info", icon: Info },
 	[CardType.Health]: { label: "Tests", icon: FlaskConical },
 	[CardType.Vulnerabilities]: { label: "Vulnerabilities", icon: Shield },
@@ -10,7 +14,7 @@ export const cardTypes = {
 	[CardType.Runtime]: { label: "Runtime", icon: Power },
 	[CardType.Metrics]: { label: "Metrics", icon: Activity },
 } satisfies Record<
-	Exclude<CardType, CardType.Artifacts | CardType.Deployments>,
+	Exclude<MapCardType, CardType.Artifacts | CardType.Deployments>,
 	{ label: string; icon: typeof Info }
 >;
 
@@ -21,12 +25,19 @@ export type MetricsCardData = Extract<ManifestCard, { __typename: "MetricsCard" 
 export type VulnerabilitiesCardData = Extract<ManifestCard, { __typename: "VulnerabilitiesCard" }>;
 export type SettingCardData = Extract<ManifestCard, { __typename: "SecretsCard" }>;
 
+export type ChildDiagramConnection = Pick<BlockConnection, "target" | "description">;
+
 export type DisplayCard =
+	| {
+			__typename: "ChildDiagramsCard";
+			type: typeof CHILD_DIAGRAMS;
+			targets: ChildDiagramConnection[];
+	  }
 	| Exclude<ManifestCard, { __typename: "ArtifactsCard" | "DeploymentsCard" | "HealthCard" }>
 	| { __typename: "HealthCard"; type: CardType.Health; evidence: HealthCardData[] };
 
 /** Keep the slot and focus picker in sync when several reports feed one Tests card. */
-export function identifyCards(cards: ManifestCard[]) {
+export function identifyCards(cards: ManifestCard[], connections: BlockConnection[] = []) {
 	const evidence = cards.filter((card) => card.__typename === "HealthCard");
 	const occurrences = new Map<string, number>();
 	const identified: { card: DisplayCard; key: string; label: string }[] = [];
@@ -51,6 +62,22 @@ export function identifyCards(cards: ManifestCard[]) {
 					: card,
 			key,
 			label,
+		});
+	}
+	const childTargets = new Map(
+		connections
+			.filter(({ kind }) => kind === ConnectionType.ContainsDiagram)
+			.map(({ target, description }) => [target, { target, description }]),
+	);
+	if (childTargets.size > 0) {
+		identified.push({
+			card: {
+				__typename: "ChildDiagramsCard",
+				type: CHILD_DIAGRAMS,
+				targets: [...childTargets.values()],
+			},
+			key: CHILD_DIAGRAMS,
+			label: cardTypes[CHILD_DIAGRAMS].label,
 		});
 	}
 	return identified;

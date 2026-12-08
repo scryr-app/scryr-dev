@@ -22,6 +22,10 @@ const connectionKinds = {
 	[ConnectionType.SyncsWith]: { label: "syncs with", flow: "both" },
 } as const;
 
+function blockConnectionKind(kind: BlockConnection["kind"]) {
+	return kind && kind !== ConnectionType.ContainsDiagram ? connectionKinds[kind] : undefined;
+}
+
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
 const tooltipZIndex = CARD_HTML_Z_RANGE[0] / 2 + 1;
 
@@ -71,7 +75,7 @@ export function MapConnection({
 		}
 		return curve;
 	}, [points]);
-	const flows = new Set(details.flatMap(({ kind }) => (kind ? [connectionKinds[kind].flow] : [])));
+	const flows = new Set(details.flatMap(({ kind }) => blockConnectionKind(kind)?.flow ?? []));
 	const flow = flows.size > 1 ? "both" : (flows.values().next().value ?? "undirected");
 
 	if (path.curves.length === 0) return null;
@@ -118,7 +122,7 @@ export function MapConnection({
 						{(details.length ? details : [{ kind: null, description: null }]).map((detail, i) => (
 							<div key={i} className={styles.relationship}>
 								<div>
-									<strong>{source}</strong> {detail.kind ? connectionKinds[detail.kind].label : "—"}{" "}
+									<strong>{source}</strong> {blockConnectionKind(detail.kind)?.label ?? "—"}{" "}
 									<strong>{target}</strong>
 								</div>
 								{detail.description && (

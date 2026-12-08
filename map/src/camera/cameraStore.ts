@@ -14,6 +14,32 @@ const registeredBlocks = new Map<string, FocusBlock>();
 export const cameraStore = {
 	controls: null as OrbitControls | null,
 
+	async enterBlock(id: string) {
+		const ctrl = this.controls;
+		const block = registeredBlocks.get(id);
+		if (!ctrl || !block || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+		const start = ctrl.object.position.clone();
+		const target = ctrl.target.clone();
+		const destination = new Vector3(...block.position);
+		const direction = start.clone().sub(target).normalize();
+		const end = destination
+			.clone()
+			.addScaledVector(direction, Math.max(block.width, block.height) * 1.1);
+		const began = performance.now();
+		await new Promise<void>((resolve) => {
+			const step = (now: number) => {
+				const progress = Math.min(1, (now - began) / 1200);
+				const eased = progress * progress * (3 - 2 * progress);
+				ctrl.object.position.lerpVectors(start, end, eased);
+				ctrl.target.lerpVectors(target, destination, eased);
+				ctrl.update();
+				if (progress < 1 && this.controls === ctrl) requestAnimationFrame(step);
+				else resolve();
+			};
+			requestAnimationFrame(step);
+		});
+	},
+
 	registerBlock(block: FocusBlock & { id: string }) {
 		registeredBlocks.set(block.id, block);
 

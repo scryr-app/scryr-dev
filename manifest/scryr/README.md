@@ -54,6 +54,23 @@ connection in Map to see its type and Markdown description. Pulses follow the
 direction indicated below. Links on an active collector's block pulse more
 prominently while it runs.
 
+Use `ConnectionType.contains_diagram` to open a more detailed diagram from a
+block. Set `target` to the published Diagram's variable name. Map shows
+an **Open** link on the block and a return control in the child diagram.
+
+```python
+from scryr import Connection, ConnectionType, Diagram, Manifest
+
+api = Manifest(name="Orders API")
+orders_detail = Diagram(name="Orders Internals", manifests=[api])
+
+orders = Manifest(
+    name="Orders",
+    connections=[Connection(target="orders_detail", kind=ConnectionType.contains_diagram)],
+)
+overview = Diagram(name="System Overview", manifests=[orders])
+```
+
 | Type | Use | Pulse direction |
 | --- | --- | --- |
 | `calls` | API or RPC call | Toward target |

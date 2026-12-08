@@ -81,6 +81,18 @@ def test_manifest_serializes_typed_connections_as_name_references() -> None:
             Connection.model_validate({"target": "API", "kind": kind})
 
 
+def test_manifest_serializes_child_diagram_connections() -> None:
+    """Child diagram links use stable diagram identifiers in the same connections list."""
+    connection = Connection(target="orders-detail", kind=ConnectionType.contains_diagram)
+    parent = Manifest(name="Orders", connections=[connection])
+    assert parent.to_dict()["connections"] == [
+        {"target": "orders-detail", "kind": "contains_diagram", "description": None},
+    ]
+    assert Manifest.model_validate_json(parent.model_dump_json()).connections == [connection]
+    with pytest.raises(ValidationError, match="must be a Diagram identifier"):
+        Connection(target=Manifest(name="Orders"), kind=ConnectionType.contains_diagram)
+
+
 def test_manifest_accepts_typed_documentation_and_website_links() -> None:
     """The Manifest constructor can set both link lists on Info."""
     docs = [Link(site_name="Architecture RFC", http_url="https://docs.example.com/rfc")]

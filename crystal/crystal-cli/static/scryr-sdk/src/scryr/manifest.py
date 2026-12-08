@@ -664,14 +664,17 @@ class ConnectionType(StrEnum):
     subscribes_to = "subscribes_to"
     replicates_to = "replicates_to"
     syncs_with = "syncs_with"
+    contains_diagram = "contains_diagram"
 
 
 class Connection(BaseModel):
-    """A typed connection from the declaring component to another diagram block."""
+    """A typed connection from the declaring block to another block or a child diagram."""
 
     model_config = ConfigDict(extra="forbid", validate_default=True)
 
-    target: Manifest | str = Field(description="Target manifest or its diagram block name")
+    target: Manifest | str = Field(
+        description="Target block reference, or the Diagram variable name for contains_diagram"
+    )
     kind: ConnectionType | None = Field(
         default=None, description="How this component relates to the target"
     )
@@ -686,6 +689,15 @@ class Connection(BaseModel):
             msg = "Connection target must have a block name"
             raise ValueError(msg)
         return target
+
+    @model_validator(mode="after")
+    def _validate_diagram_target(self) -> Connection:
+        if self.kind is ConnectionType.contains_diagram and (
+            not isinstance(self.target, str) or self.target != self.target.strip()
+        ):
+            msg = "A contains_diagram target must be a Diagram identifier without outer whitespace"
+            raise ValueError(msg)
+        return self
 
     @field_serializer("target")
     def _serialize_target(self, target: Manifest | str) -> str:
@@ -728,7 +740,7 @@ class Manifest(BaseModel):
     )
     connections: list[Manifest | Connection] = Field(
         default_factory=list,
-        description="Named connections to other components or services",
+        description="Named connections to other blocks or child diagrams",
     )
     forges: list[Label | str] = Field(
         default_factory=list,
@@ -965,6 +977,8 @@ class Manifest(BaseModel):
         targets = (
             connection.target if isinstance(connection, Connection) else connection
             for connection in self.connections
+            if not isinstance(connection, Connection)
+            or connection.kind is not ConnectionType.contains_diagram
         )
         if dependency is not None and not any(
             (target.name if isinstance(target, Manifest) else target) == dependency

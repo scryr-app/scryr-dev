@@ -21,8 +21,8 @@ import { Button } from "@/components/button";
 import { ThemeOptions } from "@/theme/ThemeSwitcher";
 import { cn } from "@/utils";
 import { CardType } from "@/graphql/schema.generated";
-import { cardTypes } from "./cardTypes";
-import { useCardFocus } from "./CardFocusContext";
+import { cardTypes, CHILD_DIAGRAMS, type MapCardType } from "./cardTypes";
+import { getFocusCardId, useCardFocus } from "./CardFocusContext";
 import styles from "./MapTray.module.css";
 import { useMapTray } from "./MapTrayContext";
 
@@ -75,7 +75,10 @@ interface MapTrayProps {
 
 export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 	const { activeCardType, toggleCard } = useMapTray();
-	const { isSelecting, toggleSelection } = useCardFocus();
+	const { cards, isSelecting, toggleSelection } = useCardFocus();
+	const hasChildDiagrams = cards.some(
+		({ id, blockId }) => id === getFocusCardId(blockId, CHILD_DIAGRAMS),
+	);
 	const [themeOpen, setThemeOpen] = useState(false);
 	const [viewMenuOpen, setViewMenuOpen] = useState(false);
 	const [viewMode, setViewMode] = useState<"top-down" | "isometric" | null>("isometric");
@@ -84,7 +87,7 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 		action();
 	};
 	const [hoveredControl, setHoveredControl] = useState<
-		| CardType
+		| MapCardType
 		| "enlarge"
 		| "editor"
 		| "theme"
@@ -367,27 +370,29 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 				{/* Vertical divider */}
 				<div className={styles.divider} />
 
-				{toolbarCards.map((type) => {
-					const { icon: Icon, label } = cardTypes[type];
-					return (
-						<div key={type} className={styles.control}>
-							{hoveredControl === type && <div className={styles.tooltip}>{label}</div>}
-							<Button
-								type="button"
-								variant="ghost"
-								size="icon"
-								className={cn(styles.trayButton, activeCardType === type && styles.selectedCard)}
-								aria-label={label}
-								aria-pressed={activeCardType === type}
-								onClick={() => toggleCard(type)}
-								onMouseEnter={() => setHoveredControl(type)}
-								onMouseLeave={() => setHoveredControl(null)}
-							>
-								<Icon size={18} />
-							</Button>
-						</div>
-					);
-				})}
+				{(hasChildDiagrams ? ([...toolbarCards, CHILD_DIAGRAMS] as const) : toolbarCards).map(
+					(type) => {
+						const { icon: Icon, label } = cardTypes[type];
+						return (
+							<div key={type} className={styles.control}>
+								{hoveredControl === type && <div className={styles.tooltip}>{label}</div>}
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon"
+									className={cn(styles.trayButton, activeCardType === type && styles.selectedCard)}
+									aria-label={label}
+									aria-pressed={activeCardType === type}
+									onClick={() => toggleCard(type)}
+									onMouseEnter={() => setHoveredControl(type)}
+									onMouseLeave={() => setHoveredControl(null)}
+								>
+									<Icon size={18} />
+								</Button>
+							</div>
+						);
+					},
+				)}
 
 				{/* Divider between card selection and the editor */}
 				<div className={styles.divider} />

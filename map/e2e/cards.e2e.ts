@@ -1103,3 +1103,83 @@ test("docked and focused metric charts share a time cursor", async ({ page }) =>
 	await card.getByRole("button", { name: "Clear selection" }).click();
 	await expect(rate.locator("line")).toHaveCount(0);
 });
+
+test("shows child components in a docked card and opens their diagram", async ({ page }) => {
+	const diagrams = [
+		{ id: "orders_overview", name: "Orders Overview" },
+		{ id: "orders_detail", name: "Orders Internals" },
+	].map((diagram) => ({
+		...diagram,
+		key: diagram.id,
+		scryIdentifier: diagram.id,
+		clerkOrgId: "fixture",
+		orgSlug: null,
+		folderPath: "fixtures",
+		fileName: "index.scry",
+		gitCommitSha: null,
+		updatedAt: "",
+	}));
+	await page.route("**/graphql", async (route) => {
+		const { operationName, variables } = route.request().postDataJSON();
+		const responses: Record<string, unknown> = {
+			GetScryrMaps: { scryrMaps: diagrams },
+			GetChildDiagramBlocks: {
+				blocks: [
+					{ name: "Order Worker", icon: null, consumerType: null, connections: ["Order Store"] },
+					{ name: "Order Store", icon: null, consumerType: "database", connections: [] },
+				],
+			},
+			GetBlocks: {
+				blocks:
+					variables?.scryIdentifier === "orders_detail"
+						? [{ ...blocks[1], name: "Order Worker" }]
+						: [
+								{
+									...blocks[0],
+									connections: [],
+									connectionDetails: [
+										{ target: "orders_detail", kind: "CONTAINS_DIAGRAM", description: null },
+									],
+								},
+							],
+			},
+			HealthCheck: { health: { status: "ok", databaseOk: true } },
+			GetManifestDocument: { manifestDocument: null },
+		};
+		await route.fulfill({ json: { data: responses[operationName] } });
+	});
+
+	await page.goto(base);
+	await page.getByRole("button", { name: "Hide diagram editor", exact: true }).click();
+	const card = surface(page, "Orders API", "CHILD_DIAGRAMS");
+	await expect(card).toBeVisible({ timeout: 60_000 });
+	await settled(card);
+	const list = card.getByRole("list", { name: "Components in Orders Internals" });
+	await expect(list.getByText("Order Worker")).toBeVisible();
+	await expect(list.getByText("Order Store")).toBeVisible();
+	await expect(card.getByRole("img", { name: "Child component connections" })).toBeVisible();
+	await focus(page, card);
+	const originalCanvas = await page.locator("canvas").first().elementHandle();
+	const documentIdentity = await page.evaluate(() => {
+		document.documentElement.dataset.navigationIdentity = "child-transition";
+		return performance.timeOrigin;
+	});
+	const enteredAt = Date.now();
+	await card.getByRole("button", { name: "Open Orders Internals" }).click();
+	await expect(card.getByRole("button", { name: "Open Orders Internals" })).toBeDisabled();
+	await expect(page).toHaveURL(/\?diagram=orders_detail$/);
+	await settled(surface(page, "Order Worker"));
+	expect(Date.now() - enteredAt).toBeGreaterThanOrEqual(1100);
+	expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentIdentity);
+	await expect(page.locator("html")).toHaveAttribute(
+		"data-navigation-identity",
+		"child-transition",
+	);
+	expect(await originalCanvas?.evaluate((canvas) => canvas.isConnected)).toBe(true);
+	await expect(surface(page, "Orders API")).toHaveCount(0);
+
+	await page.getByRole("button", { name: "Back to Orders Overview" }).click();
+	await expect(page).toHaveURL(/\?diagram=orders_overview$/);
+	await expect(card).toBeVisible();
+	await expect(surface(page, "Order Worker")).toHaveCount(0);
+});

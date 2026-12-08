@@ -153,14 +153,14 @@ export type Block = {
   website: Array<Link>;
 };
 
-/** A declared relationship to another diagram block. */
+/** A declared relationship to another block or to a child diagram. */
 export type BlockConnection = {
   __typename?: 'BlockConnection';
   /** Markdown explaining what the connection does. */
   description?: Maybe<Scalars['String']['output']>;
   /** How the declaring block interacts with the target. */
   kind?: Maybe<ConnectionType>;
-  /** The target block's name. */
+  /** A block name, or a diagram identifier for a child diagram connection. */
   target: Scalars['String']['output'];
 };
 
@@ -201,6 +201,8 @@ export enum CollectorActivityPhase {
 export enum ConnectionType {
   /** API or RPC call. */
   Calls = 'CALLS',
+  /** Opens a child diagram that details the declaring block. */
+  ContainsDiagram = 'CONTAINS_DIAGRAM',
   /** Build or runtime dependency. */
   DependsOn = 'DEPENDS_ON',
   /** Publishes events to a topic or queue. */

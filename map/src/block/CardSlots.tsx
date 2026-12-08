@@ -1,13 +1,14 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { getFocusCardId, useCardFocus } from "@/cards/CardFocusContext";
 import { CardSlot, getCardLayout } from "@/cards";
+import { CHILD_DIAGRAMS, type MapCardType } from "@/cards/cardTypes";
 import { useMapTray } from "@/cards/MapTrayContext";
 import { CardType } from "@/graphql/schema.generated";
 
 export interface CardSlotsProps {
 	blockId: string;
 	/** Cards in manifest order */
-	cards: Array<{ key: string; type: CardType; content: ReactNode }>;
+	cards: Array<{ key: string; type: MapCardType; content: ReactNode }>;
 	/** Width of individual cards */
 	cardWidth: number;
 	/** Height of individual cards */
@@ -21,7 +22,7 @@ export interface CardSlotsProps {
 	/** Type of the currently active (front-face) card. */
 	activeCardKey: string;
 	/** Called when any card in the block is clicked. */
-	onCardSelect: (type: CardType, key: string) => void;
+	onCardSelect: (type: MapCardType, key: string) => void;
 }
 
 /**
@@ -46,7 +47,10 @@ export function CardSlots({
 	const cardLayout = getCardLayout(cards);
 	const active =
 		cardLayout.find((card) => card.key === activeCardKey) ??
-		cardLayout.find((card) => card.type === activeCardKey);
+		cardLayout.find((card) => card.type === activeCardKey) ??
+		(activeCardKey === CHILD_DIAGRAMS
+			? cardLayout.find((card) => card.type === CardType.Info)
+			: undefined);
 	const slotKeys = JSON.stringify(cardLayout.map(({ key }) => key));
 	const [hover, setHover] = useState<{ layout: string; key: string } | null>(null);
 	// Focus changes the scene's hit filter, and a refreshed layout replaces hover targets.
@@ -107,6 +111,7 @@ export function CardSlots({
 								CardType.Vulnerabilities,
 								CardType.Secrets,
 								CardType.Runtime,
+								CHILD_DIAGRAMS,
 							].includes(type)}
 							onSelect={() => onCardSelect(type, key)}
 						/>

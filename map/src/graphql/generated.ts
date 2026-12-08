@@ -19,6 +19,13 @@ export type GetScryrMapsQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type GetScryrMapsQuery = { scryrMaps: Array<{ id: string, key: string, scryIdentifier: string, name: string, clerkOrgId: string, orgSlug: string | null, folderPath: string, fileName: string, gitCommitSha: string | null, updatedAt: string }> };
 
+export type GetChildDiagramBlocksQueryVariables = Exact<{
+  scryIdentifier: string;
+}>;
+
+
+export type GetChildDiagramBlocksQuery = { blocks: Array<{ name: string | null, icon: string | null, consumerType: string | null, connections: Array<string> }> };
+
 export type GetBlocksQueryVariables = Exact<{
   scryIdentifier?: string | null | undefined;
   sample?: string | null | undefined;
@@ -134,6 +141,37 @@ export const useGetScryrMapsQuery = <
 useGetScryrMapsQuery.document = GetScryrMapsDocument;
 
 useGetScryrMapsQuery.getKey = (variables?: GetScryrMapsQueryVariables) => variables === undefined ? ['GetScryrMaps'] : ['GetScryrMaps', variables];
+
+export const GetChildDiagramBlocksDocument = new TypedDocumentString(`
+    query GetChildDiagramBlocks($scryIdentifier: String!) {
+  blocks(scryIdentifier: $scryIdentifier) {
+    name
+    icon
+    consumerType
+    connections
+  }
+}
+    `);
+
+export const useGetChildDiagramBlocksQuery = <
+      TData = GetChildDiagramBlocksQuery,
+      TError = unknown
+    >(
+      variables: GetChildDiagramBlocksQueryVariables,
+      options?: Omit<UseQueryOptions<GetChildDiagramBlocksQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetChildDiagramBlocksQuery, TError, TData>['queryKey'] }
+    ) => {
+    
+    return useQuery<GetChildDiagramBlocksQuery, TError, TData>(
+      {
+    queryKey: ['GetChildDiagramBlocks', variables],
+    queryFn: graphqlFetcher<GetChildDiagramBlocksQuery, GetChildDiagramBlocksQueryVariables>(GetChildDiagramBlocksDocument, variables),
+    ...options
+  }
+    )};
+
+useGetChildDiagramBlocksQuery.document = GetChildDiagramBlocksDocument;
+
+useGetChildDiagramBlocksQuery.getKey = (variables: GetChildDiagramBlocksQueryVariables) => ['GetChildDiagramBlocks', variables];
 
 export const GetBlocksDocument = new TypedDocumentString(`
     query GetBlocks($scryIdentifier: String, $sample: String) {
