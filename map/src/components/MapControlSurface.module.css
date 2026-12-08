@@ -1,8 +1,13 @@
 .surface {
 	border: 1px solid var(--border);
-	background: linear-gradient(160deg, var(--glass-edge), transparent 55%), var(--glass-surface);
+	background:
+		linear-gradient(175deg, var(--glass-edge), transparent 48%),
+		linear-gradient(0deg, var(--glass-bevel), transparent 22%), var(--glass-surface);
 	box-shadow:
-		inset 0 1px 0 var(--glass-highlight),
-		0 5px 18px -5px var(--chrome-shadow);
-	backdrop-filter: blur(18px) saturate(1.25);
+		inset 0 2px 1px var(--glass-highlight),
+		inset 1px 0 2px var(--glass-edge),
+		inset 0 -2px 2px var(--glass-bevel),
+		0 2px 3px -1px var(--chrome-shadow),
+		0 10px 24px -8px var(--chrome-shadow);
+	backdrop-filter: blur(24px) saturate(0.25);
 }

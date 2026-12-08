@@ -1,20 +1,21 @@
 /* Shared by the title and navigation bars, including their menus and tooltips. */
 .palette {
 	color-scheme: light;
-	--foreground: #172332;
-	--muted-foreground: #415368;
-	--popover: #f2f6fa;
+	--foreground: #202020;
+	--muted-foreground: #373737;
+	--popover: #f3f3f3;
 	--popover-foreground: var(--foreground);
-	--accent: #dbe5ef;
+	--accent: #dedede;
 	--accent-foreground: var(--foreground);
-	--selection-surface: #d0e5f9;
-	--ring: #29669b;
-	--border: #99aaba;
-	--input: #738598;
-	--chrome-shadow: rgb(25 44 65 / 24%);
-	--glass-surface: rgb(239 245 251 / 87%);
-	--glass-highlight: rgb(255 255 255 / 88%);
-	--glass-edge: rgb(255 255 255 / 48%);
+	--selection-surface: #cecece;
+	--ring: #545454;
+	--border: #979797;
+	--input: #717171;
+	--chrome-shadow: rgb(28 28 28 / 30%);
+	--glass-surface: rgb(240 240 240 / 78%);
+	--glass-highlight: rgb(255 255 255 / 94%);
+	--glass-edge: rgb(255 255 255 / 60%);
+	--glass-bevel: rgb(70 70 70 / 22%);
 	color: var(--foreground);
 	font-family: system-ui, sans-serif;
 }
