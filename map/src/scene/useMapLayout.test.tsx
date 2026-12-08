@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { PropsWithChildren } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Block } from "@/graphql/generated";
 import type { LayoutResult } from "./layout";
 import { type LayoutView, layoutBlocksForView } from "./layoutOverview";
-import { useMapLayout } from "./useMapLayout";
+import { mapLayoutQuery, useMapLayout } from "./useMapLayout";
 
 vi.mock("./layoutOverview", () => ({ layoutBlocksForView: vi.fn() }));
 const layout: LayoutResult = {
@@ -33,13 +35,20 @@ const blocks: Block[] = [
 ];
 const view: LayoutView = { position: [8, 6, 8], fov: 40, aspect: 16 / 9 };
 
+let client: QueryClient;
+function wrapper({ children }: PropsWithChildren) {
+	return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
 beforeEach(() => {
+	client = new QueryClient();
 	vi.mocked(layoutBlocksForView).mockReset().mockResolvedValue(layout);
 });
 
 describe("layout request lifecycle", () => {
 	it("preserves the layout on metadata updates and resize, then uses current aspect for a new graph", async () => {
 		const { result, rerender } = renderHook(({ blocks, view }) => useMapLayout(blocks, view), {
+			wrapper,
 			initialProps: { blocks, view },
 		});
 		await waitFor(() => expect(result.current.layout).toBe(layout));
@@ -59,8 +68,16 @@ describe("layout request lifecycle", () => {
 		expect(layoutBlocksForView).toHaveBeenCalledTimes(2);
 	});
 
+	it("reuses the fitted 3D scene prepared by a child card without running ELK again", async () => {
+		const prefetched = await client.fetchQuery(mapLayoutQuery(blocks, view));
+		const { result } = renderHook(() => useMapLayout(blocks, view), { wrapper });
+		expect(result.current).toBe(prefetched);
+		expect(layoutBlocksForView).toHaveBeenCalledTimes(1);
+	});
+
 	it("recalculates for camera preset changes", async () => {
 		const { result, rerender } = renderHook(({ view }) => useMapLayout(blocks, view), {
+			wrapper,
 			initialProps: { view },
 		});
 		await waitFor(() => expect(result.current.layout).toBe(layout));
@@ -78,6 +95,7 @@ describe("layout request lifecycle", () => {
 				}),
 		);
 		const { result, rerender } = renderHook(({ blocks }) => useMapLayout(blocks, view), {
+			wrapper,
 			initialProps: { blocks },
 		});
 		const isOldCurrent = vi.mocked(layoutBlocksForView).mock.calls[0][2];

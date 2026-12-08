@@ -14,26 +14,49 @@ const registeredBlocks = new Map<string, FocusBlock>();
 export const cameraStore = {
 	controls: null as OrbitControls | null,
 
-	async enterBlock(id: string) {
+	async enterBlock(id: string, signal: AbortSignal, onInside: () => void) {
 		const ctrl = this.controls;
 		const block = registeredBlocks.get(id);
-		if (!ctrl || !block || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+		if (!ctrl || !block || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+			if (!signal.aborted) onInside();
+			return;
+		}
+
 		const start = ctrl.object.position.clone();
 		const target = ctrl.target.clone();
-		const destination = new Vector3(...block.position);
+		const center = new Vector3(...block.position);
 		const direction = start.clone().sub(target).normalize();
-		const end = destination
+		const approach = center
 			.clone()
-			.addScaledVector(direction, Math.max(block.width, block.height) * 1.1);
+			.addScaledVector(direction, Math.max(block.width, block.height) * 1.5);
+		const inside = center
+			.clone()
+			.addScaledVector(direction, Math.min(block.width, block.height, block.depth) * 0.2);
+		const restore = () => {
+			if (this.controls !== ctrl) return;
+			ctrl.target.copy(target);
+			ctrl.object.position.copy(start);
+			ctrl.update();
+		};
+		signal.addEventListener("abort", restore, { once: true });
 		const began = performance.now();
+		let entered = false;
 		await new Promise<void>((resolve) => {
 			const step = (now: number) => {
-				const progress = Math.min(1, (now - began) / 1200);
-				const eased = progress * progress * (3 - 2 * progress);
-				ctrl.object.position.lerpVectors(start, end, eased);
-				ctrl.target.lerpVectors(target, destination, eased);
+				if (signal.aborted || this.controls !== ctrl) return resolve();
+				// Frame the selected building first, then cross its surface.
+				const progress = Math.min(1, (now - began) / 1900);
+				const framing = Math.min(1, progress / 0.48);
+				const dolly = Math.max(0, (progress - 0.48) / 0.52);
+				const ease = framing * framing * (3 - 2 * framing);
+				ctrl.target.lerpVectors(target, center, ease);
+				ctrl.object.position.lerpVectors(start, approach, ease).lerp(inside, dolly * dolly);
 				ctrl.update();
-				if (progress < 1 && this.controls === ctrl) requestAnimationFrame(step);
+				if (!entered && progress >= 0.8) {
+					entered = true;
+					onInside();
+				}
+				if (progress < 1) requestAnimationFrame(step);
 				else resolve();
 			};
 			requestAnimationFrame(step);

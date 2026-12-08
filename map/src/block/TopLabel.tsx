@@ -34,7 +34,7 @@ export function TopLabel({ icon, name, fontColor, hh, width }: TopLabelProps) {
 			rotation={[-Math.PI / 2, 0, 0]}
 			fontSize={TOP_LABEL_FONT_SIZE}
 			color={fontColor}
-			outlineWidth="6%"
+			outlineWidth="2%"
 			outlineColor={sceneLabelOutline(currentTheme.scene, fontColor)}
 			anchorX="center"
 			anchorY="middle"

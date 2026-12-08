@@ -3,6 +3,17 @@
 use super::models::{ArtifactKind, DatabasePool, GeneratedManifestMapRow};
 
 const LIST_MAPS_SQL: &str = r"
+    WITH maps AS (
+        SELECT * FROM generated_manifests WHERE artifact_kind = ? AND clerk_org_id = ?
+    ), children AS (
+        SELECT connection.value ->> '$.target' AS target
+        FROM maps AS parent,
+             json_each(parent.content, '$.manifests') AS block,
+             json_each(block.value, '$.connections') AS connection
+        WHERE connection.type = 'object'
+          AND connection.value ->> '$.kind' = 'contains_diagram'
+          AND connection.value ->> '$.target' <> parent.scry_identifier
+    )
     SELECT
         COALESCE(NULLIF(scry_identifier, ''), NULLIF(manifeset_file_name, ''), id),
         manifeset_file_name,
@@ -13,10 +24,10 @@ const LIST_MAPS_SQL: &str = r"
         folder_path,
         file_name,
         git_commit_sha,
-        updated_at
-    FROM generated_manifests
-    WHERE artifact_kind = ?
-      AND clerk_org_id = ?
+        updated_at,
+        COALESCE(NULLIF(scry_identifier, ''), NULLIF(manifeset_file_name, ''), id)
+            IN (SELECT target FROM children WHERE target IS NOT NULL)
+    FROM maps
     ORDER BY folder_path ASC, file_name ASC, name ASC, updated_at DESC
 ";
 
@@ -270,6 +281,9 @@ fn turso_manifest_map_row(row: &libsql::Row) -> Result<GeneratedManifestMapRow, 
             .map_err(|error| format!("Failed to read Turso git commit SHA: {error}"))?,
         row.get::<String>(9)
             .map_err(|error| format!("Failed to read Turso update timestamp: {error}"))?,
+        row.get::<i64>(10)
+            .map_err(|error| format!("Failed to read Turso child diagram flag: {error}"))?
+            != 0,
     ))
 }
 

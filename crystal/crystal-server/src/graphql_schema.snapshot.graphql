@@ -1745,6 +1745,10 @@ type ScryrMap {
 	"""
 	gitCommitSha: String
 	"""
+	Whether another diagram in this organization links to this diagram as a child.
+	"""
+	isChildDiagram: Boolean!
+	"""
 	Last update timestamp rendered by the database.
 	"""
 	updatedAt: String!

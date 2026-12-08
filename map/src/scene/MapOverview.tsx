@@ -15,25 +15,11 @@ export function MapOverview({ layout, view }: { layout: LayoutResult; view: Layo
 		if (!(activeCamera instanceof PerspectiveCamera) || !activeControls) return;
 		const orbit = activeControls as OrbitControls;
 		const overview = getLayoutOverview(layout, view);
-		const start = activeCamera.position.clone();
-		const startTarget = orbit.target.clone();
-		const animated =
-			Boolean(window.history.state?.diagramParent) &&
-			!window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 		activeCamera.far = overview.camera.far;
 		activeCamera.updateProjectionMatrix();
-		let frame = 0;
-		const began = performance.now();
-		const step = (now: number) => {
-			const progress = animated ? Math.min(1, (now - began) / 1800) : 1;
-			const eased = 1 - (1 - progress) ** 3;
-			activeCamera.position.lerpVectors(start, overview.camera.position, eased);
-			orbit.target.lerpVectors(startTarget, overview.target, eased);
-			orbit.update();
-			if (progress < 1) frame = requestAnimationFrame(step);
-		};
-		step(began);
-		return () => cancelAnimationFrame(frame);
+		activeCamera.position.copy(overview.camera.position);
+		orbit.target.copy(overview.target);
+		orbit.update();
 	}, [get, camera, controls, layout, view]);
 	return null;
 }

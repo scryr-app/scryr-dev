@@ -244,6 +244,41 @@ mod tests {
         Ok(())
     }
 
+    #[tokio::test]
+    async fn catalog_marks_only_children_linked_by_current_maps_in_the_same_org()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use serde_json::json;
+        let pool = test_sqlite_pool().await?;
+        ensure_table(&pool).await?;
+        let DatabasePool::Sqlite(sqlite) = &pool else {
+            return Err("expected SQLite fixture".into());
+        };
+        let link = |target: &str| json!({"kind":"contains_diagram","target":target});
+        for (org, kind, identifier, connections) in [
+            (
+                "org",
+                "value",
+                "parent",
+                json!(["ordinary", {"name":"ordinary"}, link("parent"), link("child")]),
+            ),
+            ("org", "value", "child", json!([])),
+            ("org", "value", "ordinary", json!([])),
+            ("other", "value", "external", json!([link("ordinary")])),
+            ("org", "superseded", "old", json!([link("ordinary")])),
+        ] {
+            sqlx::query("INSERT INTO generated_manifests (id, artifact_kind, scry_identifier, clerk_org_id, content) VALUES (?, ?, ?, ?, ?)")
+                .bind(identifier).bind(kind).bind(identifier).bind(org)
+                .bind(json!({"manifests":[{"connections":connections}]}).to_string())
+                .execute(sqlite).await?;
+        }
+        let maps = super::list_generated_manifest_maps(&pool, "org").await?;
+        assert_eq!(maps.len(), 3);
+        for map in maps {
+            assert_eq!(map.is_child_diagram, map.scry_identifier == "child");
+        }
+        Ok(())
+    }
+
     #[test]
     fn modern_manifest_artifact_key_excludes_legacy_file_names() {
         assert!(is_modern_manifest_artifact_key("open_saas"));

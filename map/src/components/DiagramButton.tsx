@@ -1,11 +1,12 @@
 import { ArrowLeft, Check, ChevronDown, FileCode2, Search } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { isLocalAuthMode } from "@/auth/env";
 import {
 	currentDiagramParam,
 	diagramDisplayName,
 	type DiagramOption,
 	diagramParent,
+	replaceDiagramUrl,
 	selectDiagram,
 	selectedMapEquals,
 	selectedMapFromScryrMap,
@@ -53,6 +54,7 @@ export function DiagramButton({ className = "" }: Props) {
 	const current = useSelectedMap();
 	const mapsQuery = useGetScryrMapsQuery();
 	const maps = mapsQuery.data?.scryrMaps ?? EMPTY_MAPS;
+	const rootMaps = useMemo(() => maps.filter((map) => !map.isChildDiagram), [maps]);
 	const [open, setOpen] = useState(false);
 	const [search, setSearch] = useState("");
 	const panelId = useId();
@@ -67,52 +69,50 @@ export function DiagramButton({ className = "" }: Props) {
 	const currentSource = currentMap ? diagramSourcePath(currentMap) : current.key;
 
 	useEffect(() => {
-		if (maps.length === 0) {
-			return;
-		}
-
-		const urlMap = matchDiagramParam(maps, currentDiagramParam());
-		if (urlMap) {
-			const next = selectedMapFromScryrMap(urlMap);
-			if (!selectedMapEquals(current, next)) {
-				mapSelectionStore.set(next);
-			}
-			return;
-		}
-
-		if (current.id && maps.some((map) => selectedMapFromScryrMap(map).id === current.id)) {
-			return;
-		}
-
-		const matchingMap =
-			maps.find((map) => map.key === current.key) ??
-			(!isLocalAuthMode
-				? maps.find((map) => isBundledSample(map) && map.name === "MERN Customer Path")
-				: undefined) ??
-			maps.at(0);
-		if (!matchingMap) {
-			return;
-		}
-
-		mapSelectionStore.set(selectedMapFromScryrMap(matchingMap));
-	}, [current, maps]);
-
-	useEffect(() => {
-		function handlePopState() {
-			const urlMap = matchDiagramParam(maps, currentDiagramParam());
-			if (!urlMap) {
+		function syncDiagram() {
+			if (maps.length === 0) {
 				return;
 			}
 
-			const next = selectedMapFromScryrMap(urlMap);
-			if (!selectedMapEquals(mapSelectionStore.get(), next)) {
-				mapSelectionStore.set(next);
+			const current = mapSelectionStore.get();
+			const urlMap = matchDiagramParam(maps, currentDiagramParam());
+			if (urlMap && (!urlMap.isChildDiagram || diagramParent(urlMap, maps))) {
+				const next = selectedMapFromScryrMap(urlMap);
+				if (!selectedMapEquals(current, next)) {
+					mapSelectionStore.set(next);
+				}
+				return;
 			}
-		}
 
-		window.addEventListener("popstate", handlePopState);
-		return () => window.removeEventListener("popstate", handlePopState);
-	}, [maps]);
+			if (
+				!urlMap &&
+				current.id &&
+				rootMaps.some((map) => selectedMapFromScryrMap(map).id === current.id)
+			) {
+				return;
+			}
+
+			const matchingMap =
+				rootMaps.find((map) => map.key === current.key) ??
+				(!isLocalAuthMode
+					? rootMaps.find((map) => isBundledSample(map) && map.name === "MERN Customer Path")
+					: undefined) ??
+				rootMaps.at(0);
+			if (!matchingMap) {
+				if (current.id || current.key) mapSelectionStore.set({ id: null, key: "" });
+				return;
+			}
+
+			if (urlMap?.isChildDiagram) {
+				replaceDiagramUrl(matchingMap.scryIdentifier || matchingMap.id, {});
+			}
+			const next = selectedMapFromScryrMap(matchingMap);
+			if (!selectedMapEquals(current, next)) mapSelectionStore.set(next);
+		}
+		syncDiagram();
+		window.addEventListener("popstate", syncDiagram);
+		return () => window.removeEventListener("popstate", syncDiagram);
+	}, [maps, rootMaps]);
 
 	useEffect(() => {
 		if (!open) return;
@@ -148,7 +148,7 @@ export function DiagramButton({ className = "" }: Props) {
 
 	const query = search.trim().toLowerCase();
 	const mapsByFile = new Map<string, DiagramOption[]>();
-	for (const map of maps) {
+	for (const map of rootMaps) {
 		const path = diagramSourcePath(map);
 		if (
 			!path.toLowerCase().includes(query) &&
@@ -245,7 +245,7 @@ export function DiagramButton({ className = "" }: Props) {
 									<Loading />
 								) : mapsQuery.error && maps.length === 0 ? (
 									"Unable to load diagrams"
-								) : maps.length === 0 ? (
+								) : rootMaps.length === 0 ? (
 									"No diagrams available"
 								) : (
 									"No matching diagrams"

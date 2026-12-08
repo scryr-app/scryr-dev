@@ -20,3 +20,29 @@
 	isolation: isolate;
 	z-index: 0;
 }
+
+.childCover {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	display: grid;
+	place-items: center;
+	pointer-events: none;
+	opacity: 0;
+	background: var(--background);
+	color: var(--foreground);
+	transition: opacity 1400ms ease-out;
+}
+
+.childCover[data-loading-child] {
+	opacity: 1;
+	pointer-events: auto;
+	transition-duration: 320ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.childCover,
+	.childCover[data-loading-child] {
+		transition-duration: 0s;
+	}
+}

@@ -1,3 +1,4 @@
+import { replaceDiagramUrl } from "./diagramNavigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { runPythonDocument } from "@/pyodide/pyodideRuntime";
@@ -130,9 +131,7 @@ export function useManifestEditor(isOpen: boolean) {
 				return next;
 			});
 			if (isStillSelected()) {
-				const url = new URL(window.location.href);
-				url.searchParams.set("diagram", saved.identifier);
-				window.history.replaceState({}, "", url);
+				replaceDiagramUrl(saved.identifier);
 				mapSelectionStore.set({ id: saved.identifier, key: saved.key });
 			}
 			client.setQueryData([...documentKey(saved.identifier), scope], {

@@ -77,13 +77,20 @@ export function CardSurface({
 	}, 0.5);
 
 	return (
-		<group ref={group}>
+		<group ref={group} scale={layout.scale}>
 			<Html
 				ref={html}
 				transform
 				occlude="blending"
 				distanceFactor={10}
-				scale={layout.scale}
+				geometry={
+					<planeGeometry
+						args={[
+							(layout.pixelWidth * layout.paintScale) / 40,
+							(layout.pixelHeight * layout.paintScale) / 40,
+						]}
+					/>
+				}
 				pointerEvents="none"
 				wrapperClass={styles.layer}
 				zIndexRange={CARD_HTML_Z_RANGE}

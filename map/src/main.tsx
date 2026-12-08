@@ -18,6 +18,7 @@ import "./styles.css";
 
 import { applyDocumentTheme, subscribeTheme } from "./theme/theme";
 import App from "./App.tsx";
+import { diagramHistory } from "./graphql/diagramNavigation";
 import { isLocalAuthMode } from "./auth/env.ts";
 import { isDebug } from "./utils/debug.ts";
 
@@ -68,6 +69,7 @@ const createAppRouter = () => {
 	});
 
 	return createRouter({
+		history: diagramHistory(),
 		routeTree: rootRoute.addChildren([
 			createRoute({
 				getParentRoute: () => rootRoute,

@@ -117,7 +117,6 @@ The title and bottom toolbars use their own fixed palette in `src/theme/ToolbarG
 | Token                          | Industrial Forest        | Luminous Crystal | Scholarly Grimoire | Celestial Observatory | Porcelain Reverie | Sunken Sanctuary | Velvet Oracle |
 | ------------------------------ | ------------------------ | ---------------- | ------------------ | --------------------- | ----------------- | ---------------- | ------------- |
 | `--scene-card-frame`           | `#f7f4e9`                | `#141020`        | `#272119`          | `#071225`             | `#fffaf0`         | `#09343b`        | `#fcf8ff`     |
-| `--scene-child-diagram-link`   | `#285e51`                | `#a792ff`        | `#d8b273`          | `#eccd84`             | `#255c90`         | `#8dd2c4`        | `#655171`     |
 | `--scene-connection`           | `#1f2937`                | `#b974ff`        | `#d4b276`          | `#c9aa68`             | `#b4934f`         | `#79c9bd`        | `#b38a3f`     |
 | `--scene-connection-label`     | `#293a2e`                | `#e9e1ff`        | `#f3e5c8`          | `#edf2e7`             | `#17385f`         | `#e1f3eb`        | `#32183f`     |
 | `--scene-error`                | `#70221a`                | `#ffc1b6`        | `#ffc0a5`          | `#ffc6bc`             | `#883d41`         | `#ffcbbb`        | `#873d35`     |

@@ -1097,6 +1097,8 @@ export type ScryrMap = {
   gitCommitSha?: Maybe<Scalars['String']['output']>;
   /** Public map identifier used by the UI. */
   id: Scalars['String']['output'];
+  /** Whether another diagram in this organization links to this diagram as a child. */
+  isChildDiagram: Scalars['Boolean']['output'];
   /** Artifact key used by legacy sample-based lookups. */
   key: Scalars['String']['output'];
   /** Human-readable map name from the declared Diagram. */
