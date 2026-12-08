@@ -4,31 +4,31 @@ The seven presets expose 123 distinct CSS color properties on the document root.
 
 ## Cards
 
-| Token                         | Industrial Forest | Luminous Crystal | Scholarly Grimoire   | Celestial Observatory | Porcelain Reverie      | Sunken Sanctuary    | Velvet Oracle           |
-| ----------------------------- | ----------------- | ---------------- | -------------------- | --------------------- | ---------------------- | ------------------- | ----------------------- |
-| `--card-action`               | `#285e51`         | `#a792ff`        | `#d8b273`            | `#eccd84`             | `#255c90`              | `#8dd2c4`           | `#655171`               |
-| `--card-action-text`          | `#f6fff9`         | `#24114f`        | `#352113`            | `#281f13`             | `#f7fbff`              | `#0c302e`           | `#fff4fb`               |
-| `--card-background`           | `#FFF0E6`         | `#111827`        | `#2b2118`            | `#0b1830`             | `#fffaf0`              | `#084764`           | `#faf5ff`               |
-| `--card-inset`                | `#ffffff55`       | `rgba(23,16,32,0.35)`        | `rgba(20,14,9,0.16)` | `rgba(3,10,30,0.35)`  | `rgba(22,58,103,0.07)` | `rgba(2,24,29,0.3)` | `rgba(126,111,62,0.08)` |
-| `--card-link`                 | `#102350`         | `#cebbff`        | `#d9c8ff`            | `#f0cf86`             | `#194e88`              | `#a9e0d8`           | `#295568`               |
-| `--card-muted`                | `#1c2430`         | `#dcd5eb`        | `#e1d2b5`            | `#b9c4d8`             | `#435165`              | `#b3d2cb`           | `#424d39`               |
-| `--card-status-alert`         | `#f7ebd5`         | `#48320b`        | `#573b19`            | `#533f23`             | `#f7ecd4`              | `#503c1f`           | `#f4e9d1`               |
-| `--card-status-alert-text`    | `#53390a`         | `#ffcf73`        | `#fce1a0`            | `#ffe0a3`             | `#705014`              | `#ffe0a3`           | `#724d18`               |
-| `--card-status-critical`      | `#f7dae0`         | `#57244c`        | `#5c2537`            | `#53233f`             | `#f6e0ec`              | `#56273c`           | `#f3dfeb`               |
-| `--card-status-critical-text` | `#841e3a`         | `#ffbcf0`        | `#ffb5ca`            | `#ffc1e6`             | `#842d58`              | `#ffc4d7`           | `#793150`               |
-| `--card-status-error`         | `#fae4de`         | `#56252c`        | `#532e24`            | `#552e31`             | `#f9e4e4`              | `#542f31`           | `#f6e3da`               |
-| `--card-status-error-text`    | `#70221a`         | `#ffc1b6`        | `#ffc0a5`            | `#ffc6bc`             | `#883d41`              | `#ffcbbb`           | `#873d35`               |
-| `--card-status-info`          | `#dfebf7`         | `#202f62`        | `#35304b`            | `#243c5e`             | `#e1edfb`              | `#153a4c`           | `#e1edf0`               |
-| `--card-status-info-text`     | `#244d72`         | `#c4d3ff`        | `#e3d1f9`            | `#d0e1fc`             | `#244f85`              | `#bae5f4`           | `#355563`               |
-| `--card-status-success`       | `#dceee2`         | `#103a33`        | `#244438`            | `#183c37`             | `#e2efe6`              | `#143e37`           | `#e4ecdc`               |
-| `--card-status-success-text`  | `#10422f`         | `#9ef6cd`        | `#d3edb5`            | `#b4ebc9`             | `#13543b`              | `#b3eed2`           | `#395645`               |
-| `--card-text`                 | `#18212b`         | `#f4efff`        | `#fff5df`            | `#f5f0d8`             | `#183a67`              | `#e7f5ec`           | `#353b34`               |
-| `--metric-series`             | `#102350`         | `#cebbff`        | `#eac788`            | `#f0cf86`             | `#194e88`              | `#a9e0d8`           | `#295568`               |
-| `--setting-edge-color`        | `#102350`         | `#cebbff`        | `#d9c8ff`            | `#f0cf86`             | `#194e88`              | `#a9e0d8`           | `#295568`               |
-| `--test-error`                | `#53390a`         | `#ffcf73`        | `#fce1a0`            | `#ffe0a3`             | `#705014`              | `#ffe0a3`           | `#724d18`               |
-| `--test-failed`               | `#70221a`         | `#ffc1b6`        | `#ffc0a5`            | `#ffc6bc`             | `#883d41`              | `#ffcbbb`           | `#873d35`               |
-| `--test-passed`               | `#10422f`         | `#9ef6cd`        | `#d3edb5`            | `#b4ebc9`             | `#13543b`              | `#b3eed2`           | `#395645`               |
-| `--test-skipped`              | `#1c2430`         | `#dcd5eb`        | `#e1d2b5`            | `#b9c4d8`             | `#435165`              | `#b3d2cb`           | `#424d39`               |
+| Token                         | Industrial Forest | Luminous Crystal      | Scholarly Grimoire   | Celestial Observatory | Porcelain Reverie      | Sunken Sanctuary    | Velvet Oracle           |
+| ----------------------------- | ----------------- | --------------------- | -------------------- | --------------------- | ---------------------- | ------------------- | ----------------------- |
+| `--card-action`               | `#285e51`         | `#a792ff`             | `#d8b273`            | `#eccd84`             | `#255c90`              | `#8dd2c4`           | `#655171`               |
+| `--card-action-text`          | `#f6fff9`         | `#24114f`             | `#352113`            | `#281f13`             | `#f7fbff`              | `#0c302e`           | `#fff4fb`               |
+| `--card-background`           | `#FFF0E6`         | `#111827`             | `#2b2118`            | `#0b1830`             | `#fffaf0`              | `#084764`           | `#faf5ff`               |
+| `--card-inset`                | `#ffffff55`       | `rgba(23,16,32,0.35)` | `rgba(20,14,9,0.16)` | `rgba(3,10,30,0.35)`  | `rgba(22,58,103,0.07)` | `rgba(2,24,29,0.3)` | `rgba(126,111,62,0.08)` |
+| `--card-link`                 | `#102350`         | `#cebbff`             | `#d9c8ff`            | `#f0cf86`             | `#194e88`              | `#a9e0d8`           | `#295568`               |
+| `--card-muted`                | `#1c2430`         | `#dcd5eb`             | `#e1d2b5`            | `#b9c4d8`             | `#435165`              | `#b3d2cb`           | `#424d39`               |
+| `--card-status-alert`         | `#f7ebd5`         | `#48320b`             | `#573b19`            | `#533f23`             | `#f7ecd4`              | `#503c1f`           | `#f4e9d1`               |
+| `--card-status-alert-text`    | `#53390a`         | `#ffcf73`             | `#fce1a0`            | `#ffe0a3`             | `#705014`              | `#ffe0a3`           | `#724d18`               |
+| `--card-status-critical`      | `#f7dae0`         | `#57244c`             | `#5c2537`            | `#53233f`             | `#f6e0ec`              | `#56273c`           | `#f3dfeb`               |
+| `--card-status-critical-text` | `#841e3a`         | `#ffbcf0`             | `#ffb5ca`            | `#ffc1e6`             | `#842d58`              | `#ffc4d7`           | `#793150`               |
+| `--card-status-error`         | `#fae4de`         | `#56252c`             | `#532e24`            | `#552e31`             | `#f9e4e4`              | `#542f31`           | `#f6e3da`               |
+| `--card-status-error-text`    | `#70221a`         | `#ffc1b6`             | `#ffc0a5`            | `#ffc6bc`             | `#883d41`              | `#ffcbbb`           | `#873d35`               |
+| `--card-status-info`          | `#dfebf7`         | `#202f62`             | `#35304b`            | `#243c5e`             | `#e1edfb`              | `#153a4c`           | `#e1edf0`               |
+| `--card-status-info-text`     | `#244d72`         | `#c4d3ff`             | `#e3d1f9`            | `#d0e1fc`             | `#244f85`              | `#bae5f4`           | `#355563`               |
+| `--card-status-success`       | `#dceee2`         | `#103a33`             | `#244438`            | `#183c37`             | `#e2efe6`              | `#143e37`           | `#e4ecdc`               |
+| `--card-status-success-text`  | `#10422f`         | `#9ef6cd`             | `#d3edb5`            | `#b4ebc9`             | `#13543b`              | `#b3eed2`           | `#395645`               |
+| `--card-text`                 | `#18212b`         | `#f4efff`             | `#fff5df`            | `#f5f0d8`             | `#183a67`              | `#e7f5ec`           | `#353b34`               |
+| `--metric-series`             | `#102350`         | `#cebbff`             | `#eac788`            | `#f0cf86`             | `#194e88`              | `#a9e0d8`           | `#295568`               |
+| `--setting-edge-color`        | `#102350`         | `#cebbff`             | `#d9c8ff`            | `#f0cf86`             | `#194e88`              | `#a9e0d8`           | `#295568`               |
+| `--test-error`                | `#53390a`         | `#ffcf73`             | `#fce1a0`            | `#ffe0a3`             | `#705014`              | `#ffe0a3`           | `#724d18`               |
+| `--test-failed`               | `#70221a`         | `#ffc1b6`             | `#ffc0a5`            | `#ffc6bc`             | `#883d41`              | `#ffcbbb`           | `#873d35`               |
+| `--test-passed`               | `#10422f`         | `#9ef6cd`             | `#d3edb5`            | `#b4ebc9`             | `#13543b`              | `#b3eed2`           | `#395645`               |
+| `--test-skipped`              | `#1c2430`         | `#dcd5eb`             | `#e1d2b5`            | `#b9c4d8`             | `#435165`              | `#b3d2cb`           | `#424d39`               |
 
 ## Controls
 
