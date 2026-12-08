@@ -2,7 +2,7 @@
 #![allow(clippy::unused_async_trait_impl)] // async-graphql requires async field resolvers.
 
 use super::cards::{
-    ArtifactsCard, Card, CardType, DeploymentsCard, HealthCard, InfoCard, SecretsCard,
+    ArtifactsCard, Card, CardType, DeploymentsCard, HealthCard, InfoCard, RuntimeCard, SecretsCard,
     VulnerabilitiesCard, resolved_cards,
 };
 use super::json_access::{section_string_or_top, section_value};
@@ -115,9 +115,14 @@ impl Block {
                 CardType::Secrets => Card::Secrets(SecretsCard {
                     r#type: kind,
                     requirements: self.card_data("secretStatuses")?.unwrap_or_default(),
+                    settings: self.card_data("settingEvidence")?.unwrap_or_default(),
                 }),
                 CardType::Artifacts => Card::Artifacts(ArtifactsCard { r#type: kind }),
                 CardType::Deployments => Card::Deployments(DeploymentsCard { r#type: kind }),
+                CardType::Runtime => Card::Runtime(
+                    RuntimeCard::from_manifest(self.raw_json.get("localServices"))
+                        .map_err(async_graphql::Error::new)?,
+                ),
             };
             cards.push(card);
         }
@@ -483,15 +488,43 @@ mod tests {
     impl InfoQuery {
         async fn block(&self) -> Block {
             Block {
-                raw_json: json!({"info": {
-                    "languages": ["python", "rust"],
-                    "deployments": ["ec2", "terraform"],
-                    "metricTools": ["datadog", "jaeger"], "owners": "Platform and Data",
-                    "docs": [{"site_name": "User guide", "http_url": "https://docs.example.com"}],
-                    "website": [{"site_name": "Project", "http_url": "https://example.com"}]
-                }}),
+                raw_json: json!({
+                    "info": {
+                        "languages": ["python", "rust"],
+                        "deployments": ["ec2", "terraform"],
+                        "metricTools": ["datadog", "jaeger"], "owners": "Platform and Data",
+                        "docs": [{"site_name": "User guide", "http_url": "https://docs.example.com"}],
+                        "website": [{"site_name": "Project", "http_url": "https://example.com"}]
+                    },
+                    "localServices": [
+                        {"id": "example-api", "name": "API", "start": ["mise", "run", "api"],
+                         "health": "http://127.0.0.1:8080/ready", "servicePort": 8000},
+                        "example-web"
+                    ]
+                }),
             }
         }
+    }
+
+    #[tokio::test]
+    async fn graphql_runtime_card_exposes_local_commands_and_ports() -> Result<(), serde_json::Error>
+    {
+        let schema = Schema::build(InfoQuery, EmptyMutation, EmptySubscription).finish();
+        let response = schema
+            .execute("{ block { cards { __typename ... on RuntimeCard { type serviceIds services { id name start health servicePort } } } } }")
+            .await;
+        assert_eq!(response.errors, Vec::new());
+        assert_eq!(
+            response.data.into_json()?,
+            json!({"block": {"cards": [
+                {"__typename": "InfoCard"},
+                {"__typename": "RuntimeCard", "type": "RUNTIME",
+                 "serviceIds": ["example-api", "example-web"],
+                 "services": [{"id": "example-api", "name": "API", "start": ["mise", "run", "api"],
+                               "health": "http://127.0.0.1:8080/ready", "servicePort": 8000}]}
+            ]}})
+        );
+        Ok(())
     }
 
     #[tokio::test]

@@ -63,10 +63,7 @@ export function HealthCard({
 	return (
 		<article className={styles.card} aria-label={label}>
 			<header className={styles.header}>
-				<CardTitle>
-					<TestsIcon aria-hidden="true" />
-					{label}
-				</CardTitle>
+				<CardTitle icon={<TestsIcon aria-hidden="true" />}>{label}</CardTitle>
 				<CardCloseButton />
 			</header>
 			{verifications.length > 1 ? (

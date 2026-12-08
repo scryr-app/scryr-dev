@@ -5,7 +5,8 @@ import {
 	DeploymentsCard,
 	HealthCard,
 	InfoCard,
-	SecretsCard,
+	RuntimeCard,
+	SettingCard,
 	VulnerabilitiesCard,
 } from "@/cards";
 import { type DisplayCard, identifyCards } from "@/cards/cardTypes";
@@ -140,7 +141,14 @@ export function Block({
 			case "VulnerabilitiesCard":
 				return <VulnerabilitiesCard reports={card.reports} diagramCommitSha={diagramCommitSha} />;
 			case "SecretsCard":
-				return <SecretsCard requirements={card.requirements} />;
+				return (
+					<SettingCard
+						blockName={blockFocusId}
+						settings={card.settings}
+						targets={blockData?.deployments}
+						deployments={blockData?.deliverySnapshot?.deployments}
+					/>
+				);
 			case "ArtifactsCard":
 				return (
 					<ArtifactsCard delivery={blockData?.delivery} snapshot={blockData?.deliverySnapshot} />
@@ -153,6 +161,8 @@ export function Block({
 						assessments={blockData?.deliveryAssessments ?? []}
 					/>
 				);
+			case "RuntimeCard":
+				return <RuntimeCard serviceIds={card.serviceIds} services={card.services} />;
 		}
 	};
 	const allCards = blockData

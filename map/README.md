@@ -126,6 +126,10 @@ Each preset in `src/theme/theme.ts` owns its mode and palette. Its typed
 shapes, materials, lighting, floor, regions, connections, and view. Add a preset
 and appearance definition to extend the chooser; mode is never stored separately.
 
+Each `ThemeAppearance.cardPalette` defines foreground and background pairs for card
+status and actions. Card surfaces expose these as `--card-status-<tone>`,
+`--card-status-<tone>-text`, `--card-action`, and `--card-action-text`.
+
 Selection updates immediately and persists in `selectedTheme`. Legacy palette and
 `diagramMode` settings resolve to the corresponding complete theme. Changing themes
 rebuilds the 3D scene while keeping the editor, its draft, and map selection mounted.
@@ -231,7 +235,7 @@ cards. For the Python declarations, see the [Manifest SDK](../manifest/scryr/REA
   have no recorded output.
 - **Vulnerabilities** shows Trivy findings for the selected revision, including
   the scanned target and image digest when available.
-- **Secrets** shows required names and observed availability by environment.
+- **Setting** shows public environment variable values grouped by variable and environment, with each source layer labeled. The Secrets section lists names.
   A requirement without an observation displays **Unknown**.
 - **Artifacts** shows build, release, and runnable-output evidence. Actions
   archive checksums identify archive bytes. Release assets with unknown content

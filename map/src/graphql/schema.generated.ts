@@ -152,7 +152,7 @@ export type Block = {
 };
 
 /** One typed card exposed by a block. */
-export type Card = ArtifactsCard | DeploymentsCard | HealthCard | InfoCard | SecretsCard | VulnerabilitiesCard;
+export type Card = ArtifactsCard | DeploymentsCard | HealthCard | InfoCard | RuntimeCard | SecretsCard | VulnerabilitiesCard;
 
 /** Presentation and evidence category selected by a manifest. */
 export enum CardType {
@@ -164,6 +164,8 @@ export enum CardType {
   Health = 'HEALTH',
   /** Static description, technology, and links. */
   Info = 'INFO',
+  /** Live service status and controls on the local machine. */
+  Runtime = 'RUNTIME',
   /** Availability of required secret names. */
   Secrets = 'SECRETS',
   /** Dependency or image vulnerabilities. */
@@ -821,6 +823,21 @@ export type Link = {
   siteName?: Maybe<Scalars['String']['output']>;
 };
 
+/** One service's local startup command and readiness endpoint. */
+export type LocalService = {
+  __typename?: 'LocalService';
+  /** Local HTTP readiness URL, including the host port. */
+  health: Scalars['String']['output'];
+  /** Stable identifier used by the local runner. */
+  id: Scalars['String']['output'];
+  /** Name displayed on the Runtime card. */
+  name: Scalars['String']['output'];
+  /** Internal service port when it differs from the host port. */
+  servicePort?: Maybe<Scalars['Int']['output']>;
+  /** Foreground startup command and arguments. */
+  start: Array<Scalars['String']['output']>;
+};
+
 /** Load-test results for an identified code revision. */
 export type PerformanceObservation = {
   __typename?: 'PerformanceObservation';
@@ -921,6 +938,17 @@ export type QueryRootReportHistoryArgs = {
   offset?: Scalars['Int']['input'];
 };
 
+/** Services referenced by this block's local runtime card. */
+export type RuntimeCard = {
+  __typename?: 'RuntimeCard';
+  /** Service IDs in declaration order, including legacy references. */
+  serviceIds: Array<Scalars['String']['output']>;
+  /** Service commands and ports declared in the manifest. */
+  services: Array<LocalService>;
+  /** Category shared by the map's selectors. */
+  type: CardType;
+};
+
 /** A persisted Scryr map artifact available in storage. */
 export type ScryrMap = {
   __typename?: 'ScryrMap';
@@ -969,11 +997,13 @@ export enum SecretStatus {
   Unknown = 'UNKNOWN'
 }
 
-/** Required secrets scoped to their environments. */
+/** Setting card with grouped public values and names-only secrets. */
 export type SecretsCard = {
   __typename?: 'SecretsCard';
   /** Declared secret names and their availability. */
   requirements: Array<SecretRequirementStatus>;
+  /** Configuration evidence grouped by the server. */
+  settings: SettingEvidence;
   /** Category shared by the map's selectors. */
   type: CardType;
 };
@@ -1042,6 +1072,41 @@ export enum SecuritySeverity {
   /** No severity was assigned. */
   Unknown = 'UNKNOWN'
 }
+
+/** Evidence for a block's public variables and secret names. */
+export type SettingEvidence = {
+  __typename?: 'SettingEvidence';
+  /** Unique secret names within the block. */
+  secretNames: Array<Scalars['String']['output']>;
+  /** Declared layers for which no reports have been collected. */
+  uncollectedLayers: Array<Scalars['String']['output']>;
+  /** Public variables grouped by name and target environment. */
+  variables: Array<SettingVariable>;
+};
+
+/** A public value observed in one configuration layer. */
+export type SettingSource = {
+  __typename?: 'SettingSource';
+  /** Name of the collector for the layer. */
+  layer: Scalars['String']['output'];
+  /** Time the source report was produced. */
+  observedAt: Scalars['String']['output'];
+  /** Variable name used at the source. */
+  sourceName: Scalars['String']['output'];
+  /** Public value observed at that layer. */
+  value: Scalars['String']['output'];
+};
+
+/** One logical variable in a single environment. */
+export type SettingVariable = {
+  __typename?: 'SettingVariable';
+  /** Target environment. */
+  environment: Scalars['String']['output'];
+  /** Canonical, case-sensitive name of the environment variable. */
+  name: Scalars['String']['output'];
+  /** Values reported by the layers defining the variable. */
+  sources: Array<SettingSource>;
+};
 
 /** Input payload for upserting a generated manifest artifact. */
 export type UpsertGeneratedManifestInput = {

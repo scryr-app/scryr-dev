@@ -24,6 +24,8 @@ pub enum CardType {
     Artifacts,
     /// Reported deployments and observed runtime identity.
     Deployments,
+    /// Live service status and controls on the local machine.
+    Runtime,
 }
 
 /// One typed card exposed by a block.
@@ -41,6 +43,8 @@ pub enum Card {
     Artifacts(ArtifactsCard),
     /// Deployments from the block's shared delivery evidence.
     Deployments(DeploymentsCard),
+    /// Local service references.
+    Runtime(RuntimeCard),
 }
 
 /// Static card backed by the block's Info fields.
@@ -90,13 +94,52 @@ pub struct VulnerabilitiesCard {
     pub reports: Vec<SecurityResult>,
 }
 
-/// Required secrets scoped to their environments.
+/// Setting card with grouped public values and names-only secrets.
 #[derive(SimpleObject)]
 pub struct SecretsCard {
     /// Category shared by the map's selectors.
     pub r#type: CardType,
     /// Declared secret names and their availability.
     pub requirements: Vec<SecretRequirementStatus>,
+    /// Configuration evidence grouped by the server.
+    pub settings: SettingEvidence,
+}
+
+/// Evidence for a block's public variables and secret names.
+#[derive(Default, Deserialize, Serialize, SimpleObject)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingEvidence {
+    /// Public variables grouped by name and target environment.
+    pub variables: Vec<SettingVariable>,
+    /// Unique secret names within the block.
+    pub secret_names: Vec<String>,
+    /// Declared layers for which no reports have been collected.
+    pub uncollected_layers: Vec<String>,
+}
+
+/// One logical variable in a single environment.
+#[derive(Deserialize, Serialize, SimpleObject)]
+pub struct SettingVariable {
+    /// Canonical, case-sensitive name of the environment variable.
+    pub name: String,
+    /// Target environment.
+    pub environment: String,
+    /// Values reported by the layers defining the variable.
+    pub sources: Vec<SettingSource>,
+}
+
+/// A public value observed in one configuration layer.
+#[derive(Deserialize, Serialize, SimpleObject)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingSource {
+    /// Name of the collector for the layer.
+    pub layer: String,
+    /// Variable name used at the source.
+    pub source_name: String,
+    /// Public value observed at that layer.
+    pub value: String,
+    /// Time the source report was produced.
+    pub observed_at: String,
 }
 
 /// A secret declaration with availability from the corresponding runner.
@@ -125,6 +168,99 @@ pub struct ArtifactsCard {
 pub struct DeploymentsCard {
     /// Category shared by the map's selectors.
     pub r#type: CardType,
+}
+
+/// Services referenced by this block's local runtime card.
+#[derive(SimpleObject)]
+pub struct RuntimeCard {
+    /// Category shared by the map's selectors.
+    pub r#type: CardType,
+    /// Service IDs in declaration order, including legacy references.
+    pub service_ids: Vec<String>,
+    /// Service commands and ports declared in the manifest.
+    pub services: Vec<LocalService>,
+}
+
+/// One service's local startup command and readiness endpoint.
+#[derive(Deserialize, SimpleObject)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LocalService {
+    /// Stable identifier used by the local runner.
+    pub id: String,
+    /// Name displayed on the Runtime card.
+    pub name: String,
+    /// Foreground startup command and arguments.
+    pub start: Vec<String>,
+    /// Local HTTP readiness URL, including the host port.
+    pub health: String,
+    /// Internal service port when it differs from the host port.
+    pub service_port: Option<u16>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum LocalServiceRef {
+    Legacy(String),
+    Declared(LocalService),
+}
+
+impl LocalServiceRef {
+    fn id(&self) -> &str {
+        match self {
+            Self::Legacy(id) => id,
+            Self::Declared(service) => &service.id,
+        }
+    }
+}
+
+impl RuntimeCard {
+    pub(super) fn from_manifest(value: Option<&Value>) -> Result<Self, String> {
+        let definitions = local_service_definitions(value)?;
+        let service_ids = definitions
+            .iter()
+            .map(|service| service.id().to_owned())
+            .collect();
+        let services = definitions
+            .into_iter()
+            .filter_map(|service| match service {
+                LocalServiceRef::Legacy(_) => None,
+                LocalServiceRef::Declared(definition) => Some(definition),
+            })
+            .collect();
+        Ok(Self {
+            r#type: CardType::Runtime,
+            service_ids,
+            services,
+        })
+    }
+}
+
+fn local_service_definitions(value: Option<&Value>) -> Result<Vec<LocalServiceRef>, String> {
+    let services = value
+        .map(parse::<Vec<LocalServiceRef>>)
+        .transpose()?
+        .unwrap_or_default();
+    let mut seen = HashSet::new();
+    if services.len() > 32
+        || services.iter().any(|service| {
+            let id = service.id();
+            let mut bytes = id.bytes();
+            let alphanumeric = |byte: u8| byte.is_ascii_lowercase() || byte.is_ascii_digit();
+            id.len() > 128
+                || !bytes.next().is_some_and(alphanumeric)
+                || !bytes.all(|byte| alphanumeric(byte) || b"._-".contains(&byte))
+                || !seen.insert(id)
+                || matches!(service, LocalServiceRef::Declared(definition) if
+                    definition.name.trim().is_empty()
+                    || definition.start.first().is_none_or(|arg| arg.trim().is_empty())
+                    || definition.start.iter().any(|arg| arg.contains('\0'))
+                    || definition.health.trim().is_empty()
+                    || definition.service_port == Some(0))
+        })
+    {
+        return Err("invalid or duplicate local service declaration".into());
+    }
+    Ok(services)
 }
 
 /// A manifest's declaration contains only an environment variable name and scope.
@@ -177,9 +313,16 @@ pub fn secret_requirements(value: Option<&Value>) -> Result<Vec<SecretRequiremen
 pub(crate) fn validate_card_declarations(
     fields: &serde_json::Map<String, Value>,
 ) -> Result<(), String> {
-    explicit_cards(fields.get("cardTypes"))?;
+    let cards = explicit_cards(fields.get("cardTypes"))?;
+    let services = local_service_definitions(fields.get("localServices"))?;
+    if services.is_empty() && cards.is_some_and(|kinds| kinds.contains(&CardType::Runtime)) {
+        return Err("Runtime card requires localServices".into());
+    }
     let requirements = secret_requirements(fields.get("secrets"))?;
-    if !requirements.is_empty() || has_health_collector(fields.get("collectors")) {
+    if !requirements.is_empty()
+        || has_health_collector(fields.get("collectors"))
+        || has_settings_collector(fields.get("collectors"))
+    {
         crate::reports::validate_manifest_id(
             fields
                 .get("manifestId")
@@ -202,6 +345,12 @@ fn has_health_collector(collectors: Option<&Value>) -> bool {
                 || (entry["provider"] == "junit" && entry["reportPath"].is_string())
         })
     })
+}
+
+fn has_settings_collector(collectors: Option<&Value>) -> bool {
+    collectors
+        .and_then(Value::as_array)
+        .is_some_and(|entries| entries.iter().any(|entry| entry["provider"] == "settings"))
 }
 
 /// Return the card types for a block, including cards inferred for older manifests.
@@ -232,11 +381,18 @@ pub(super) fn resolved_cards(value: &Value) -> Result<Vec<CardType>, String> {
         (
             value["secrets"]
                 .as_array()
-                .is_some_and(|items| !items.is_empty()),
+                .is_some_and(|items| !items.is_empty())
+                || has_settings_collector(value.get("collectors")),
             CardType::Secrets,
         ),
         (has_delivery, CardType::Artifacts),
         (has_delivery, CardType::Deployments),
+        (
+            value["localServices"]
+                .as_array()
+                .is_some_and(|ids| !ids.is_empty()),
+            CardType::Runtime,
+        ),
     ]
     .into_iter()
     .filter_map(|(enabled, kind)| enabled.then_some(kind))
@@ -281,5 +437,24 @@ mod tests {
             validate_card_declarations(&fields),
             Err("secrets must contain only name and environment".into())
         );
+    }
+
+    #[test]
+    fn runtime_requires_valid_service_ids() -> Result<(), String> {
+        let fields = json!({"localServices": ["my-api", "my-web"]});
+        assert_eq!(
+            resolved_cards(&fields)?,
+            [CardType::Info, CardType::Runtime]
+        );
+        for invalid in [
+            json!({"cardTypes": ["runtime"]}),
+            json!({"localServices": ["my-api", "my-api"]}),
+            json!({"localServices": ["http://localhost"]}),
+        ] {
+            if let Some(fields) = invalid.as_object() {
+                assert!(validate_card_declarations(fields).is_err());
+            }
+        }
+        Ok(())
     }
 }

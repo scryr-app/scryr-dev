@@ -1,9 +1,15 @@
 //! Run manifest-declared collectors on demand or at intervals.
-use super::observations::{delivery, health, junit, k6, secret_presence, security, trivy};
+use super::observations::{
+    delivery, health, junit, k6, secret_presence, security, settings, trivy,
+};
 use crate::args::CollectArgs;
 use serde::Deserialize;
 use serde_json::Value;
-use std::{collections::HashSet, num::NonZeroU32, time::Duration};
+use std::{
+    collections::{BTreeMap, HashSet},
+    num::NonZeroU32,
+    time::Duration,
+};
 use tokio::time::Instant;
 
 /// Provider implementations for collectors.
@@ -30,6 +36,8 @@ enum Provider {
     Health,
     /// Presence of declared secret names in the runner environment.
     SecretPresence,
+    /// Public environment variables and secret names from a projected CLI report.
+    Settings,
 }
 
 /// Local runner settings emitted by the Python SDK.
@@ -54,6 +62,8 @@ struct Collector {
     github_alerts: Option<security::GitHubAlerts>,
     /// File or directory within the repository used to scope alerts.
     github_path: Option<String>,
+    /// Public source names and their corresponding logical variable names.
+    public_env_vars: Option<BTreeMap<String, String>>,
 }
 
 /// A validated collector bound to its source manifest and next run time.
@@ -76,6 +86,7 @@ fn validate_collector(manifest: &Value, collector: &Collector) -> Result<(), Str
         Provider::SecretPresence => Some("secrets"),
         Provider::Junit
         | Provider::Health
+        | Provider::Settings
         | Provider::Trivy
         | Provider::Sarif
         | Provider::Cyclonedx
@@ -108,7 +119,11 @@ fn validate_collector(manifest: &Value, collector: &Collector) -> Result<(), Str
     }
     let needs_path = matches!(
         collector.provider,
-        Provider::Health | Provider::Sarif | Provider::Cyclonedx | Provider::Spdx
+        Provider::Health
+            | Provider::Sarif
+            | Provider::Cyclonedx
+            | Provider::Spdx
+            | Provider::Settings
     );
     if (needs_path && collector.report_path.is_none())
         || (!needs_path
@@ -119,6 +134,9 @@ fn validate_collector(manifest: &Value, collector: &Collector) -> Result<(), Str
             "{}: invalid reportPath for collector",
             collector.name
         ));
+    }
+    if collector.provider != Provider::Settings && collector.public_env_vars.is_some() {
+        return Err("publicEnvVars requires a settings collector".into());
     }
     if collector.provider != Provider::GithubVulnerabilities
         && (collector.github_repository.is_some()
@@ -171,6 +189,7 @@ fn discover<'a>(
                 github_repository: None,
                 github_alerts: None,
                 github_path: None,
+                public_env_vars: None,
             });
         }
         for collector in collectors {
@@ -311,6 +330,17 @@ async fn collect_job(
                 job.manifest,
                 &job.collector.name,
                 job.collector.report_path.as_deref(),
+            )
+            .await
+        }
+        Provider::Settings => {
+            settings::run_manifest(
+                args,
+                entrypoint,
+                job.manifest,
+                &job.collector.name,
+                job.collector.report_path.as_deref(),
+                job.collector.public_env_vars.clone().unwrap_or_default(),
             )
             .await
         }

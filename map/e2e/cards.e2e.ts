@@ -765,7 +765,9 @@ test("Tests groups JUnit reports and reveals evidence details in focus", async (
 	await expect(browser).toBeVisible();
 });
 
-test("shows required secret availability and honors a block with no cards", async ({ page }) => {
+test("shows layered settings and secret names and honors a block with no cards", async ({
+	page,
+}) => {
 	const secretBlocks = [
 		{
 			...blocks[0],
@@ -773,14 +775,30 @@ test("shows required secret availability and honors a block with no cards", asyn
 				{
 					__typename: "SecretsCard",
 					type: "SECRETS",
-					requirements: [
-						{
-							name: "ORDERS_API_TOKEN",
-							environment: "production",
-							status: "UNKNOWN",
-							observedAt: null,
-						},
-					],
+					settings: {
+						secretNames: ["ORDERS_API_TOKEN"],
+						uncollectedLayers: [],
+						variables: [
+							{
+								name: "PORT",
+								environment: "production",
+								sources: [
+									{
+										layer: "docker",
+										sourceName: "PORT",
+										value: "8080",
+										observedAt: "2026-12-01T09:00:00Z",
+									},
+									{
+										layer: "helm",
+										sourceName: "HTTP_PORT",
+										value: "9090",
+										observedAt: "2026-12-01T09:00:00Z",
+									},
+								],
+							},
+						],
+					},
 				},
 			],
 		},
@@ -800,11 +818,163 @@ test("shows required secret availability and honors a block with no cards", asyn
 	await page.goto(base);
 	await expect(page.locator("[data-card-id]")).toHaveCount(1, { timeout: 60_000 });
 	await page.getByRole("button", { name: "Hide terminal file" }).click();
-	await page.getByRole("button", { name: "Secrets", exact: true }).click();
+	await page.getByRole("button", { name: "Setting", exact: true }).click();
 	const card = surface(page, "Orders API", "SECRETS");
 	await focus(page, card);
-	await expect(card.getByRole("article", { name: "Secrets" })).toBeVisible();
+	await expect(card.getByRole("article", { name: "Setting" })).toBeVisible();
 	await expect(card.getByText("ORDERS_API_TOKEN")).toBeVisible();
-	await expect(card.getByText("No observation collected")).toBeVisible();
+	await expect(card.getByRole("region", { name: "Env Vars" }).getByText("8080")).toBeVisible();
+	await expect(card.getByRole("region", { name: "Env Vars" }).getByText("9090")).toBeVisible();
 	await expect(surface(page, "Payments API")).toHaveCount(0);
+});
+
+test("Runtime controls work directly on the docked card", async ({ page }) => {
+	const service = {
+		id: "orders-api",
+		name: "Orders API",
+		start: ["mise", "run", "orders"],
+		health: "http://127.0.0.1:8100/ready",
+		servicePort: 8000,
+	};
+	let status = {
+		id: service.id,
+		name: service.name,
+		state: "Ready",
+		detail: "HTTP 200",
+		canRestart: true,
+		checkedAt: "2026-01-01T10:00:00Z",
+		logs: "Orders listening on port 8100",
+	};
+	await page.route("**/graphql", async (route) => {
+		const query = route.request().postDataJSON().query as string;
+		const data = query.includes("GetBlocks")
+			? {
+					blocks: [
+						{
+							...blocks[0],
+							cards: [
+								infoCard,
+								{
+									__typename: "RuntimeCard",
+									type: "RUNTIME",
+									serviceIds: [service.id],
+									services: [service],
+								},
+							],
+						},
+					],
+				}
+			: query.includes("GetScryrMaps")
+				? { scryrMaps: [] }
+				: { health: { status: "ok", databaseOk: true } };
+		await route.fulfill({ json: { data } });
+	});
+	const headers = {
+		"access-control-allow-origin": base,
+		"access-control-allow-methods": "POST",
+		"access-control-allow-headers": "Content-Type",
+	};
+	await page.route("http://127.0.0.1:4300/api/services?ids=orders-api", (route) =>
+		route.fulfill({ headers, json: [status] }),
+	);
+	await page.route("http://127.0.0.1:4300/api/action", async (route) => {
+		if (route.request().method() === "OPTIONS") {
+			await route.fulfill({ headers, status: 204 });
+			return;
+		}
+		expect(route.request().postDataJSON()).toEqual({ id: service.id, action: "check" });
+		status =
+			status.state === "Ready"
+				? { ...status, state: "Unhealthy", detail: "HTTP 503", checkedAt: "2026-01-01T10:01:00Z" }
+				: {
+						...status,
+						state: "Failed",
+						detail: "Process exited",
+						checkedAt: "2026-01-01T10:02:00Z",
+					};
+		await route.fulfill({ headers, json: status });
+	});
+
+	await page.goto(base);
+	const card = surface(page, "Orders API", "RUNTIME");
+	await expect(card).toBeAttached({ timeout: 30000 });
+	await page.getByRole("button", { name: "Hide terminal file" }).click();
+	const runtime = page.getByRole("button", { name: "Runtime", exact: true });
+	await expect(runtime.locator("svg.lucide-power")).toHaveCount(1);
+	await runtime.click();
+	await expect(card).toHaveAttribute("data-card-focused", "false");
+	await expect(card.getByText("mise run orders")).toBeVisible();
+	await expect(card.getByText("8000 → http://127.0.0.1:8100")).toBeVisible();
+	await expect(card.locator("h2")).toHaveText("Runtime");
+	const servicePanel = card.getByRole("region", { name: "Orders API" });
+	const statusRow = servicePanel.locator("h3 + p");
+	const statusBadge = statusRow.locator("strong");
+	await expect(statusBadge).toHaveText("Ready");
+	await expect(statusBadge).toHaveAttribute("data-tone", "success");
+	await expect(statusRow.getByText(/Checked at/)).toHaveCSS("text-align", "end");
+	const statusAlignment = await statusRow.evaluate((row: HTMLParagraphElement) => {
+		const [state, timestamp] = Array.from(row.children) as HTMLElement[];
+		return {
+			stateInset: state.offsetLeft - row.offsetLeft,
+			timestampInset:
+				row.offsetLeft + row.offsetWidth - timestamp.offsetLeft - timestamp.offsetWidth,
+		};
+	});
+	expect(Math.abs(statusAlignment.stateInset)).toBeLessThanOrEqual(1);
+	expect(Math.abs(statusAlignment.timestampInset)).toBeLessThanOrEqual(1);
+	await expect(statusRow.locator("time")).toHaveAttribute("datetime", "2026-01-01T10:00:00Z");
+	await expect(card.getByRole("region", { name: "Logs" })).toContainText(
+		"Orders listening on port 8100",
+	);
+	const check = servicePanel.getByRole("button", { name: "Check Orders API" });
+	await expect(check.locator("svg")).toHaveCount(1);
+	const checkInset = await check.evaluate((button: HTMLButtonElement) => {
+		const row = button.parentElement;
+		if (!row) throw new Error("Missing Runtime action row");
+		return row.offsetLeft + row.offsetWidth - button.offsetLeft - button.offsetWidth;
+	});
+	expect(Math.abs(checkInset)).toBeLessThanOrEqual(1);
+	const cardColor = (token: string) =>
+		card.evaluate((element, property) => {
+			const value = document.createElement("span");
+			value.style.color = getComputedStyle(element).getPropertyValue(property);
+			return value.style.color;
+		}, token);
+	const forestAction = await cardColor("--card-action");
+	await expect(check).toHaveCSS("background-color", forestAction);
+	await expect(statusBadge).toHaveCSS("background-color", await cardColor("--card-status-success"));
+	await check.click({ timeout: 30000 });
+	await expect(statusBadge).toHaveText("Unhealthy");
+	await expect(statusBadge).toHaveAttribute("data-tone", "alert");
+	await expect(statusBadge).toHaveCSS("background-color", await cardColor("--card-status-alert"));
+	await expect(statusRow).toContainText("HTTP 503");
+	await expect(statusRow.locator("time")).toHaveAttribute("datetime", "2026-01-01T10:01:00Z");
+	await expect(card.locator("iframe")).toHaveCount(0);
+
+	await check.click({ timeout: 30000 });
+	await expect(statusBadge).toHaveText("Failed");
+	await expect(statusBadge).toHaveAttribute("data-tone", "critical");
+	await expect(statusBadge).toHaveCSS(
+		"background-color",
+		await cardColor("--card-status-critical"),
+	);
+
+	await page.getByRole("button", { name: "Choose diagram theme" }).click();
+	await page.getByRole("button", { name: /Celestial Observatory/ }).click();
+	await expect
+		.poll(() => page.evaluate(() => localStorage.getItem("selectedTheme")))
+		.toBe("CelestialObservatory");
+	// Changing themes remounts the map and its card surfaces.
+	await expect(check).toHaveCSS("background-color", "rgb(236, 205, 132)", {
+		timeout: 30_000,
+	});
+	await expect(statusBadge).toHaveCSS(
+		"background-color",
+		await cardColor("--card-status-critical"),
+	);
+	await card.locator("h2 button").click({ timeout: 30_000 });
+	await expect(card).toHaveAttribute("data-card-focused", "true");
+	const title = card.getByRole("heading", { name: "Orders API · Runtime" });
+	await expect(title).toBeVisible();
+	await expect(title.locator("svg.lucide-power")).toHaveCount(1);
 });
