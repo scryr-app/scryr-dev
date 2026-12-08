@@ -388,7 +388,6 @@ a.chip,
 }
 .variableGraph {
 	--setting-edge-length: 14px;
-	--setting-edge-color: color-mix(in srgb, var(--card-link) 58%, transparent);
 	display: grid;
 	grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
 	gap: var(--setting-edge-length);

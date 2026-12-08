@@ -88,7 +88,9 @@ export function MapConnection({
 						key={segment}
 						start={v1.toArray()}
 						end={v2.toArray()}
-						color={highlighted ? currentTheme.errorColor : currentTheme.connectionColor}
+						color={
+							highlighted ? currentTheme.scene["--scene-selection"] : currentTheme.connectionColor
+						}
 						thickness={highlighted || hover || (active && reducedMotion) ? 0.085 : 0.04}
 					/>
 				);
@@ -99,7 +101,7 @@ export function MapConnection({
 					flow={flow}
 					index={index}
 					active={active}
-					dark={currentTheme.isDarkDiagram}
+					colors={currentTheme.scene}
 				/>
 			)}
 			{hover && (
@@ -116,7 +118,7 @@ export function MapConnection({
 						className={styles.tooltip}
 						data-below={hover.y < 160}
 						role="tooltip"
-						style={{ background: currentTheme.background, color: currentTheme.fontColor }}
+						style={{ background: "var(--popover)", color: "var(--popover-foreground)" }}
 					>
 						{active && <div className={styles.activity}>Collector running</div>}
 						{(details.length ? details : [{ kind: null, description: null }]).map((detail, i) => (

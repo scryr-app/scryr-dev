@@ -33,7 +33,7 @@ export interface CardFrameProps {
 export function CardFrame({
 	position,
 	anchor = "bottom",
-	color = "#f5f3f0",
+	color = currentTheme.scene["--scene-card-frame"],
 	glowColor = color,
 	width = 40,
 	height = 3,
@@ -55,7 +55,7 @@ export function CardFrame({
 	const glowTexture = useCrystalGlowTexture();
 	const paperTexture = useCardTexture();
 	const rimColor = (useBlockColor ? new THREE.Color(glowColor) : baseColor.clone()).lerp(
-		new THREE.Color("#ffffff"),
+		new THREE.Color(currentTheme.scene["--scene-material-highlight"]),
 		rimHighlight,
 	);
 	const shadowColor = baseColor.clone().multiplyScalar(0.58);

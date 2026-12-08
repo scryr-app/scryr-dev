@@ -11,7 +11,7 @@
 	pointer-events: none;
 	border: 1px solid color-mix(in srgb, currentColor 23%, transparent);
 	border-radius: 8px;
-	box-shadow: 0 5px 16px rgb(0 0 0 / 22%);
+	box-shadow: 0 5px 16px var(--chrome-shadow);
 	font-size: 13px;
 	line-height: 1.4;
 	overflow-wrap: anywhere;

@@ -5,9 +5,13 @@ import { currentTheme } from "@/theme/theme";
 import { createFloorTexture } from "./floorTexture";
 
 export function MapFloor() {
+	const inks = currentTheme.scene;
 	const floor = currentTheme.appearance.floor;
 	const floorMaterial = useRef<MeshStandardMaterial>(null);
-	const texture = useMemo(() => createFloorTexture(...floor.tiles, floor.pattern), [floor]);
+	const texture = useMemo(
+		() => createFloorTexture(...floor.tiles, inks, floor.pattern),
+		[floor, inks],
+	);
 	useEffect(() => () => texture?.dispose(), [texture]);
 	useFrame(({ clock }) => {
 		const texture = floorMaterial.current?.map;
@@ -16,9 +20,6 @@ export function MapFloor() {
 		if (floor.pattern === "stars") {
 			texture.center.set(0.5, 0.5);
 			texture.rotation = elapsed * 0.0025;
-		} else if (floor.pattern === "seabed") {
-			texture.offset.x = elapsed * 0.008;
-			texture.offset.y = elapsed * 0.014;
 		}
 	});
 	return (
@@ -28,7 +29,7 @@ export function MapFloor() {
 				<meshStandardMaterial
 					ref={floorMaterial}
 					map={texture}
-					color="#ffffff"
+					color={currentTheme.scene["--scene-material-neutral"]}
 					transparent
 					opacity={floor.opacity}
 					roughness={floor.roughness}

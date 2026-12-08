@@ -1,3 +1,4 @@
+import { currentTheme } from "@/theme/theme";
 import { useMemo } from "react";
 import * as THREE from "three";
 
@@ -41,7 +42,10 @@ export function GlowFrame({
 		() => ({
 			frameSize: { value: new THREE.Vector2(width, height) },
 			tint: {
-				value: new THREE.Color(color).lerp(new THREE.Color("#fff0d9"), 0.12),
+				value: new THREE.Color(color).lerp(
+					new THREE.Color(currentTheme.scene["--scene-frame-glow"]),
+					0.12,
+				),
 			},
 			strength: { value: strength },
 		}),

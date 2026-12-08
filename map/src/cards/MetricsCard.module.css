@@ -54,7 +54,7 @@
 	display: block;
 	width: 100%;
 	height: clamp(2.5rem, 20cqi, 7rem);
-	color: var(--chart-2);
+	color: var(--metric-series);
 	cursor: crosshair;
 	overflow: visible;
 }

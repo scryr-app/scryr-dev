@@ -1183,3 +1183,64 @@ test("shows child components in a docked card and opens their diagram", async ({
 	await expect(card).toBeVisible();
 	await expect(surface(page, "Order Worker")).toHaveCount(0);
 });
+
+test("switches semantic colors across the scene, controls, cards, and editor", async ({
+	page,
+}, testInfo) => {
+	test.slow();
+	await page.setViewportSize({ width: 1100, height: 720 });
+	await page.route("**/graphql", (route) =>
+		route.fulfill({
+			json: {
+				data: route.request().postDataJSON().query.includes("GetBlocks")
+					? { blocks }
+					: { scryrMaps: [], manifestDocument: null },
+			},
+		}),
+	);
+	await page.goto(base);
+	const card = surface(page, "Orders API");
+	const chooser = page.getByRole("button", { name: "Choose diagram theme" });
+	let previous = "";
+	let toolbarInk: string[] | undefined;
+	for (const name of [
+		"Industrial Forest",
+		"Luminous Crystal",
+		"Scholarly Grimoire",
+		"Celestial Observatory",
+		"Porcelain Reverie",
+		"Sunken Sanctuary",
+		"Velvet Oracle",
+	]) {
+		await chooser.click();
+		await page.getByRole("button", { name: new RegExp(name) }).click();
+		await expect(card).toBeVisible({ timeout: 30_000 });
+		await expect(card).toHaveCSS(
+			"color",
+			await card.evaluate((el) => {
+				const ink = document.createElement("span");
+				ink.style.color = getComputedStyle(el).getPropertyValue("--card-text");
+				return ink.style.color;
+			}),
+		);
+		const inks = await Promise.all([
+			chooser.evaluate((el) => getComputedStyle(el).color),
+			page
+				.getByRole("button", { name: /diagram editor$/i })
+				.first()
+				.evaluate((el) => getComputedStyle(el).getPropertyValue("--foreground")),
+		]);
+		if (toolbarInk) expect(inks).toEqual(toolbarInk);
+		toolbarInk = inks;
+		const palette = await page.evaluate(() => {
+			const root = getComputedStyle(document.documentElement);
+			return ["--popover", "--card-text", "--editor-panel", "--scene-pulse-halo"].map((token) =>
+				root.getPropertyValue(token),
+			);
+		});
+		expect(palette.every(Boolean)).toBe(true);
+		expect(palette.join()).not.toBe(previous);
+		previous = palette.join();
+		await capture(page, testInfo, name.replaceAll(" ", "-"));
+	}
+});

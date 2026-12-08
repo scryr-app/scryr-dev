@@ -16,6 +16,7 @@ import ReactDOM from "react-dom/client";
 
 import "./styles.css";
 
+import { applyDocumentTheme, subscribeTheme } from "./theme/theme";
 import App from "./App.tsx";
 import { isLocalAuthMode } from "./auth/env.ts";
 import { isDebug } from "./utils/debug.ts";
@@ -104,6 +105,9 @@ const AppClerkProvider = match(isLocalAuthMode ? "local" : "clerk", {
 	local: () => LocalClerkProvider,
 	clerk: () => EnvClerkProvider,
 });
+
+applyDocumentTheme();
+subscribeTheme(applyDocumentTheme);
 
 const rootElement = document.getElementById("app");
 if (rootElement && !rootElement.innerHTML) {
