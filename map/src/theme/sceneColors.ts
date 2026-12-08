@@ -2,7 +2,7 @@ import { Color } from "three";
 import type { ThemeAttributes } from "./theme";
 
 /** Shared paint roles used by WebGL materials, canvas textures and DOM consumers. */
-export function sceneColors({ appearance, console: palette, mode }: ThemeAttributes) {
+export function sceneColors({ appearance, console: palette, mode, surfaceColor }: ThemeAttributes) {
 	const dark = mode === "dark";
 	const material = appearance.textures.wall;
 	const engraving = {
@@ -19,6 +19,8 @@ export function sceneColors({ appearance, console: palette, mode }: ThemeAttribu
 		"--scene-material-shadow": "#000000",
 		"--scene-label-light": "#ffffff",
 		"--scene-label-dark": "#000000",
+		"--scene-block-title-background": surfaceColor,
+		"--scene-block-title-text": appearance.content.text,
 		"--scene-material-neutral": "#ffffff",
 		"--scene-card-frame": palette.background,
 		"--scene-frame-glow": appearance.lighting.key.color,
@@ -63,7 +65,7 @@ function luminance(color: Color) {
 	return 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;
 }
 
-/** Keep the preferred ink where it reads against the wall's tinted texture. */
+/** Keep the preferred ink when it has enough contrast against the surface. */
 export function sceneLabelColor(
 	inks: SceneColors,
 	preferred: string,

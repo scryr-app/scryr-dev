@@ -1,6 +1,6 @@
 # Map color tokens
 
-The seven presets expose 123 distinct CSS color properties on the document root. A dash indicates that the preset omits that material or light. Each card overrides the root value of `--card-background` with its rendered surface tint.
+The seven presets expose semantic CSS color properties on the document root. A dash indicates that the preset omits that material or light. Each card overrides the root value of `--card-background` with its rendered surface tint.
 
 ## Cards
 
@@ -113,6 +113,8 @@ The title and bottom toolbars use their own fixed palette in `src/theme/ToolbarG
 | `--region-fill-10` | `#F5ECD0`         | `#F5ECD0`        | `#c4b18b`          | `#403d52`             | `#f1ecdf`         | `#3996a0`        | `#ddd0e5`     |
 
 ## Scene
+
+Block titles use `--scene-block-title-background` and `--scene-block-title-text`. Their preset values follow `--diagram-surface` and `--card-text`, respectively. WebGL reads these resolved colors for the solid backing and text.
 
 | Token                          | Industrial Forest        | Luminous Crystal | Scholarly Grimoire | Celestial Observatory | Porcelain Reverie | Sunken Sanctuary | Velvet Oracle |
 | ------------------------------ | ------------------------ | ---------------- | ------------------ | --------------------- | ----------------- | ---------------- | ------------- |
