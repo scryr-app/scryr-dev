@@ -1,27 +1,25 @@
-/* Shared by the title and navigation bars, including their menus and tooltips. */
+/* Fixed toolbar colors keep controls consistent across diagram presets. */
 .palette {
-	color-scheme: light;
-	--foreground: #202020;
-	--muted-foreground: #373737;
-	--popover: #f3f3f3;
+	color-scheme: dark;
+	--foreground: #fff;
+	--muted-foreground: #f1f1f1;
+	--popover: rgb(15 15 15 / 84%);
 	--popover-foreground: var(--foreground);
-	--accent: #dedede;
+	--accent: rgb(255 255 255 / 14%);
 	--accent-foreground: var(--foreground);
-	--selection-surface: #cecece;
-	--ring: #545454;
-	--border: #979797;
-	--input: #717171;
-	--chrome-shadow: rgb(28 28 28 / 30%);
-	--glass-surface: rgb(240 240 240 / 78%);
-	--glass-highlight: rgb(255 255 255 / 94%);
-	--glass-edge: rgb(255 255 255 / 60%);
-	--glass-bevel: rgb(70 70 70 / 22%);
+	--selection-surface: rgb(255 255 255 / 22%);
+	--ring: #ededed;
+	--border: rgb(255 255 255 / 15%);
+	--input: rgb(255 255 255 / 42%);
+	--chrome-shadow: rgb(0 0 0 / 25%);
+	--glass-surface: rgb(0 0 0 / 40%);
 	color: var(--foreground);
 	font-family: system-ui, sans-serif;
 }
 
 @media (prefers-reduced-transparency: reduce) {
 	.palette {
+		--popover: #242424;
 		--glass-surface: var(--popover);
 	}
 }
