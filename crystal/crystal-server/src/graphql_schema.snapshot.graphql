@@ -188,11 +188,11 @@ type Block {
 }
 
 """
-A declared relationship to another diagram block.
+A declared relationship to another block or to a child diagram.
 """
 type BlockConnection {
 	"""
-	The target block's name.
+	A block name, or a diagram identifier for a child diagram connection.
 	"""
 	target: String!
 	"""
@@ -302,6 +302,10 @@ enum ConnectionType {
 	Synchronizes in both directions.
 	"""
 	SYNCS_WITH
+	"""
+	Opens a child diagram that details the declaring block.
+	"""
+	CONTAINS_DIAGRAM
 }
 
 """

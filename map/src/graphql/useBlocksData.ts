@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import {
+	ConnectionType,
 	type GetBlocksQuery,
 	type GetBlocksQueryVariables,
 	useGetBlocksQuery,
@@ -112,7 +113,10 @@ export function normalizeBlock({ connectionDetails, ...block }: Block): Block {
 		connections: asStringArray(sanitizedBlock.connections),
 		connectionDetails: (connectionDetails ?? []).map((connection) => ({
 			...connection,
-			target: normalizeDiagramGlyphs(connection.target),
+			target:
+				connection.kind === ConnectionType.ContainsDiagram
+					? connection.target
+					: normalizeDiagramGlyphs(connection.target),
 		})),
 		description:
 			nonEmptyString(sanitizedBlock.description) ??

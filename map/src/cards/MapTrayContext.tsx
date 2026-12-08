@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useCallback, useContext, useState } from "react";
 import { CardType } from "@/graphql/schema.generated";
+import type { MapCardType } from "./cardTypes";
 import { CardFocusProvider } from "./CardFocusContext";
 
 interface SelectedBlockState {
@@ -9,11 +10,11 @@ interface SelectedBlockState {
 }
 
 interface MapTrayContextValue {
-	activeCardType: CardType;
-	toggleCard: (type: CardType) => void;
-	getActiveCardKey: (blockId: string) => string;
-	selectCardForBlock: (blockId: string, type: CardType, key?: string) => void;
-	previewCardForBlock: (blockId: string, type: CardType, key?: string) => void;
+	activeCardType: MapCardType;
+	toggleCard: (type: MapCardType) => void;
+	getActiveCardKey: (blockId: string, defaultType?: MapCardType) => string;
+	selectCardForBlock: (blockId: string, type: MapCardType, key?: string) => void;
+	previewCardForBlock: (blockId: string, type: MapCardType, key?: string) => void;
 	clearCardPreview: (blockId: string, key?: string) => void;
 	selectedBlock: SelectedBlockState | null;
 	selectBlock: (name: string, lineNumber: number | null) => void;
@@ -23,21 +24,24 @@ const MapTrayContext = createContext<MapTrayContextValue | null>(null);
 
 /** Shares toolbar card selection with per-block choices from direct card clicks. */
 export function MapTrayProvider({ children }: { children: ReactNode }) {
-	const [sharedCardType, setSharedCardType] = useState(CardType.Info);
+	const [sharedCardType, setSharedCardType] = useState<MapCardType | null>(null);
 	const [blockCardTypes, setBlockCardTypes] = useState(
-		() => new Map<string, { type: CardType; key: string }>(),
+		() => new Map<string, { type: MapCardType; key: string }>(),
 	);
 	const [selectedBlock, setSelectedBlock] = useState<SelectedBlockState | null>(null);
 
 	const [activeBlockId, setActiveBlockId] = useState<string | null>(null);
 	const [hoveredCard, setHoveredCard] = useState<{
 		blockId: string;
-		type: CardType;
+		type: MapCardType;
 		key: string;
 	} | null>(null);
-	const previewCardForBlock = useCallback((blockId: string, type: CardType, key: string = type) => {
-		setHoveredCard({ blockId, type, key });
-	}, []);
+	const previewCardForBlock = useCallback(
+		(blockId: string, type: MapCardType, key: string = type) => {
+			setHoveredCard({ blockId, type, key });
+		},
+		[],
+	);
 	const clearCardPreview = useCallback((blockId: string, key?: string) => {
 		setHoveredCard((current) =>
 			current?.blockId === blockId && (key === undefined || current.key === key) ? null : current,
@@ -46,17 +50,19 @@ export function MapTrayProvider({ children }: { children: ReactNode }) {
 	const activeCardType =
 		hoveredCard?.type ??
 		(activeBlockId === null ? undefined : blockCardTypes.get(activeBlockId)?.type) ??
-		sharedCardType;
+		sharedCardType ??
+		CardType.Info;
 
-	const toggleCard = (type: CardType) => {
+	const toggleCard = (type: MapCardType) => {
 		setSharedCardType(activeCardType === type ? CardType.Info : type);
 		setBlockCardTypes(new Map());
 		setHoveredCard(null);
 	};
 
-	const getActiveCardKey = (blockId: string) => blockCardTypes.get(blockId)?.key ?? sharedCardType;
+	const getActiveCardKey = (blockId: string, defaultType: MapCardType = CardType.Info) =>
+		blockCardTypes.get(blockId)?.key ?? sharedCardType ?? defaultType;
 
-	const selectCardForBlock = (blockId: string, type: CardType, key: string = type) => {
+	const selectCardForBlock = (blockId: string, type: MapCardType, key: string = type) => {
 		setBlockCardTypes((previous) => new Map(previous).set(blockId, { type, key }));
 		setActiveBlockId(blockId);
 	};

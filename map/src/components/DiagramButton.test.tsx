@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import type { GetScryrMapsQuery } from "@/graphql/generated";
+import { selectDiagram } from "@/graphql/diagramNavigation";
 import { mapSelectionStore } from "@/graphql/sampleStore";
 import { DiagramButton } from "./DiagramButton";
 
@@ -122,4 +123,21 @@ it("keeps the local diagram default and shows its source file", () => {
 	expect(mapSelectionStore.get().id).toBe("calcom");
 	fireEvent.click(screen.getByRole("button", { name: /Cal.com/ }));
 	expect(screen.getByRole("heading", { name: "tests/samples/calcom/index.scry" })).toBeDefined();
+});
+
+it("drills into a child diagram and returns through nested parents", async () => {
+	const [, parent, child, detail] = maps;
+	render(<DiagramButton />);
+	act(() => selectDiagram(child, { map: parent, block: "Orders" }));
+	expect(window.location.search).toBe("?diagram=mern-ops");
+	expect(mapSelectionStore.get().id).toBe("mern-ops");
+
+	act(() => selectDiagram(detail, { map: child, block: "Workers" }));
+	expect(mapSelectionStore.get().id).toBe(detail.id);
+
+	fireEvent.click(screen.getByRole("button", { name: "Back to MERN Operability" }));
+	await waitFor(() => expect(mapSelectionStore.get().id).toBe("mern-ops"));
+	fireEvent.click(screen.getByRole("button", { name: "Back to MERN Customer Path" }));
+	await waitFor(() => expect(mapSelectionStore.get().id).toBe("mern-customer"));
+	expect(screen.queryByRole("button", { name: /Back to/ })).toBeNull();
 });
