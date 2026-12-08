@@ -1202,6 +1202,7 @@ test("switches semantic colors across the scene, controls, cards, and editor", a
 	const card = surface(page, "Orders API");
 	const chooser = page.getByRole("button", { name: "Choose diagram theme" });
 	let previous = "";
+	let toolbarInk: string[] | undefined;
 	for (const name of [
 		"Industrial Forest",
 		"Luminous Crystal",
@@ -1222,6 +1223,15 @@ test("switches semantic colors across the scene, controls, cards, and editor", a
 				return ink.style.color;
 			}),
 		);
+		const inks = await Promise.all([
+			chooser.evaluate((el) => getComputedStyle(el).color),
+			page
+				.getByRole("button", { name: /diagram editor$/i })
+				.first()
+				.evaluate((el) => getComputedStyle(el).getPropertyValue("--foreground")),
+		]);
+		if (toolbarInk) expect(inks).toEqual(toolbarInk);
+		toolbarInk = inks;
 		const palette = await page.evaluate(() => {
 			const root = getComputedStyle(document.documentElement);
 			return ["--popover", "--card-text", "--editor-panel", "--scene-pulse-halo"].map((token) =>

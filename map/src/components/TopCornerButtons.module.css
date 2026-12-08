@@ -1,4 +1,5 @@
 .diagramPosition {
+	composes: palette from "../theme/ToolbarGlass.module.css";
 	position: fixed;
 	left: 1rem;
 	top: 1rem;

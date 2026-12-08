@@ -32,6 +32,8 @@ The seven presets expose 123 distinct CSS color properties on the document root.
 
 ## Controls
 
+The title and bottom toolbars use their own fixed palette in `src/theme/ToolbarGlass.module.css`. Their menus inherit that palette. Reduced-transparency mode uses a solid surface. The table below lists document-level control colors.
+
 | Token                   | Industrial Forest                          | Luminous Crystal                           | Scholarly Grimoire                         | Celestial Observatory                      | Porcelain Reverie                          | Sunken Sanctuary                           | Velvet Oracle                              |
 | ----------------------- | ------------------------------------------ | ------------------------------------------ | ------------------------------------------ | ------------------------------------------ | ------------------------------------------ | ------------------------------------------ | ------------------------------------------ |
 | `--accent`              | `color-mix(in srgb, #386245 8%, #f7f4e9)`  | `color-mix(in srgb, #c3a0ff 8%, #141020)`  | `color-mix(in srgb, #e2c084 8%, #272119)`  | `color-mix(in srgb, #d8b66d 8%, #071225)`  | `color-mix(in srgb, #725828 8%, #fffaf0)`  | `color-mix(in srgb, #83dfd0 8%, #09343b)`  | `color-mix(in srgb, #77591e 8%, #fcf8ff)`  |

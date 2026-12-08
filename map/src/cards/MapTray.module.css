@@ -1,4 +1,5 @@
 .tray {
+	composes: palette from "../theme/ToolbarGlass.module.css";
 	position: fixed;
 	bottom: 1.5rem;
 	left: 50%;
