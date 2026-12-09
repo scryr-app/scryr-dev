@@ -1227,7 +1227,7 @@ test("shows child components in a docked card and opens their diagram", async ({
 		return performance.timeOrigin;
 	});
 	const enteredAt = Date.now();
-	await card.getByRole("button", { name: "Enter the Diagram: Orders Internals" }).click();
+	await preview.locator("foreignObject").getByText("Order Worker", { exact: true }).click();
 	await expect(
 		card.getByRole("button", { name: "Enter the Diagram: Orders Internals" }),
 	).toBeDisabled();

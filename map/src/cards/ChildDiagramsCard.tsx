@@ -225,7 +225,15 @@ export function ChildDiagramsCard({
 							</div>
 							{description && <p className={styles.description}>{description}</p>}
 							{diagram && catalog ? (
-								<ChildPreview diagram={diagram} view={catalog.view} />
+								<button
+									type="button"
+									className={styles.previewButton}
+									aria-label={`Enter diagram from preview: ${label}`}
+									disabled={Boolean(opening)}
+									onClick={() => void enter(diagram)}
+								>
+									<ChildPreview diagram={diagram} view={catalog.view} />
+								</button>
 							) : (
 								<p>Diagram unavailable.</p>
 							)}
