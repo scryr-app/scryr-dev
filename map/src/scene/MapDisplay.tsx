@@ -290,7 +290,7 @@ export function MapDisplay({
 	onDiagramReady,
 }: {
 	onLoadingChange: (loading: boolean) => void;
-	onDiagramReady: (id: string | null) => void;
+	onDiagramReady: (map: ReturnType<typeof useSelectedMap>) => void;
 }) {
 	const requestedMap = useSelectedMap();
 	const [selection, setSelection] = useState<{
@@ -371,7 +371,7 @@ export function MapDisplay({
 	const empty = !isLoading && requestedBlocks.length === 0;
 	useEffect(() => {
 		if (ready?.map === requestedMap || error || layoutError || empty) {
-			onDiagramReady(requestedMap.id);
+			onDiagramReady(requestedMap);
 		}
 	}, [ready, requestedMap, error, layoutError, empty, onDiagramReady]);
 
@@ -407,7 +407,12 @@ export function MapDisplay({
 	return (
 		<>
 			<CameraController />
-			<MapOverview key={selectedMap.id ?? selectedMap.key} layout={layout} view={layoutView} />
+			<MapOverview
+				key={selectedMap.id ?? selectedMap.key}
+				layout={layout}
+				view={layoutView}
+				returnFromBlock={selectedMap.returnFromBlock}
+			/>
 			<MapFloor />
 			<MapRegions layout={layout} />
 			<MapRegionSigns layout={layout} />

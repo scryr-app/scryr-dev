@@ -68,8 +68,10 @@ export function DiagramButton({ className = "" }: Props) {
 	const parent = currentMap && diagramParent(currentMap, maps);
 	const currentSource = currentMap ? diagramSourcePath(currentMap) : current.key;
 
+	const parentId = parent?.map.id;
+	const parentBlock = parent?.block;
 	useEffect(() => {
-		function syncDiagram() {
+		function syncDiagram(event?: PopStateEvent) {
 			if (maps.length === 0) {
 				return;
 			}
@@ -79,7 +81,9 @@ export function DiagramButton({ className = "" }: Props) {
 			if (urlMap && (!urlMap.isChildDiagram || diagramParent(urlMap, maps))) {
 				const next = selectedMapFromScryrMap(urlMap);
 				if (!selectedMapEquals(current, next)) {
-					mapSelectionStore.set(next);
+					mapSelectionStore.set(
+						event && urlMap.id === parentId ? { ...next, returnFromBlock: parentBlock } : next,
+					);
 				}
 				return;
 			}
@@ -112,7 +116,7 @@ export function DiagramButton({ className = "" }: Props) {
 		syncDiagram();
 		window.addEventListener("popstate", syncDiagram);
 		return () => window.removeEventListener("popstate", syncDiagram);
-	}, [maps, rootMaps]);
+	}, [maps, rootMaps, parentId, parentBlock]);
 
 	useEffect(() => {
 		if (!open) return;

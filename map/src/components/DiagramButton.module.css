@@ -188,7 +188,7 @@
 }
 
 .parentLink {
-	composes: surface from "./MapControlSurface.module.css";
+	composes: floating from "./MapControlSurface.module.css";
 	position: absolute;
 	top: calc(100% + 0.5rem);
 	left: 0;
@@ -198,8 +198,7 @@
 	max-width: min(20rem, calc(100vw - 2rem));
 	padding: 0.4rem 0.65rem;
 	border-radius: var(--radius);
-	color: var(--popover-foreground);
-	background: var(--popover);
+	color: var(--foreground);
 	font-size: 0.8rem;
 	white-space: nowrap;
 }
@@ -215,7 +214,8 @@
 
 .parentLink:hover,
 .parentLink:focus-visible {
-	background: color-mix(in srgb, var(--popover) 90%, var(--foreground));
+	background-color: color-mix(in srgb, var(--glass-floating-surface), var(--popover));
+	text-decoration: underline;
 }
 
 .parentLink:focus-visible {

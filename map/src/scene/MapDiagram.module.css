@@ -40,9 +40,30 @@
 	transition-duration: 320ms;
 }
 
+.childCover[data-returning-parent="waiting"] {
+	opacity: 1;
+	pointer-events: auto;
+	transition: none;
+}
+
+.childCover[data-returning-parent="revealing"] {
+	animation: revealParent 1400ms ease-out;
+}
+
+@keyframes revealParent {
+	from {
+		opacity: 1;
+	}
+	to {
+		opacity: 0;
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.childCover,
-	.childCover[data-loading-child] {
+	.childCover[data-loading-child],
+	.childCover[data-returning-parent] {
 		transition-duration: 0s;
+		animation-duration: 0s;
 	}
 }

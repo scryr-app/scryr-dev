@@ -30,6 +30,8 @@ export const FALLBACK_MAP_LABELS: Record<FallbackMapKey, string> = {
 };
 
 export interface SelectedMap {
+	/** Containing block to emerge from on a child-to-parent history traversal. */
+	returnFromBlock?: string;
 	id: string | null;
 	key: string;
 }

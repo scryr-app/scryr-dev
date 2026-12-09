@@ -1253,6 +1253,22 @@ test("shows child components in a docked card and opens their diagram", async ({
 	await page.reload();
 	await expect(page).toHaveURL(/\?diagram=orders_detail$/);
 	const back = page.getByRole("button", { name: "Back to Orders Overview" });
+	const toolbar = page
+		.getByRole("button", { name: "Show diagram editor", exact: true })
+		.or(page.getByRole("button", { name: "Hide diagram editor", exact: true }))
+		.locator("..");
+	for (const property of [
+		"background-image",
+		"background-color",
+		"border-top-color",
+		"backdrop-filter",
+		"box-shadow",
+	]) {
+		await expect(back).toHaveCSS(
+			property,
+			await toolbar.evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop), property),
+		);
+	}
 	await back.hover();
 	// The floating return button can sit directly over a white diagram surface.
 	const contrast = await back.evaluate((button) => {
@@ -1274,6 +1290,7 @@ test("shows child components in a docked card and opens their diagram", async ({
 	expect(contrast).toBeGreaterThanOrEqual(4.5);
 	await back.click();
 	await expect(page).toHaveURL(/\?diagram=orders_overview$/);
+	await expect(page.locator('[data-returning-parent="revealing"]')).toHaveCSS("opacity", "0");
 	await expect(card).toBeVisible();
 	await expect(surface(page, "Order Worker")).toHaveCount(0);
 });

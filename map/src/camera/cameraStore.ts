@@ -2,6 +2,7 @@ import { PerspectiveCamera, Spherical, Vector3 } from "three";
 import type { OrbitControls } from "three-stdlib";
 import { currentTheme } from "@/theme/theme";
 
+import { blockCameraPath, BLOCK_TRANSITION_MS } from "./blockCameraPath";
 import { type FocusBlock, getBlockFocus } from "./blockFocus";
 import { getFocusViewport } from "./focusViewport";
 
@@ -25,13 +26,7 @@ export const cameraStore = {
 		const start = ctrl.object.position.clone();
 		const target = ctrl.target.clone();
 		const center = new Vector3(...block.position);
-		const direction = start.clone().sub(target).normalize();
-		const approach = center
-			.clone()
-			.addScaledVector(direction, Math.max(block.width, block.height) * 1.5);
-		const inside = center
-			.clone()
-			.addScaledVector(direction, Math.min(block.width, block.height, block.depth) * 0.2);
+		const move = blockCameraPath(ctrl, start, target, center, block);
 		const restore = () => {
 			if (this.controls !== ctrl) return;
 			ctrl.target.copy(target);
@@ -45,13 +40,8 @@ export const cameraStore = {
 			const step = (now: number) => {
 				if (signal.aborted || this.controls !== ctrl) return resolve();
 				// Frame the selected building first, then cross its surface.
-				const progress = Math.min(1, (now - began) / 1900);
-				const framing = Math.min(1, progress / 0.48);
-				const dolly = Math.max(0, (progress - 0.48) / 0.52);
-				const ease = framing * framing * (3 - 2 * framing);
-				ctrl.target.lerpVectors(target, center, ease);
-				ctrl.object.position.lerpVectors(start, approach, ease).lerp(inside, dolly * dolly);
-				ctrl.update();
+				const progress = Math.min(1, (now - began) / BLOCK_TRANSITION_MS);
+				move(progress);
 				if (!entered && progress >= 0.8) {
 					entered = true;
 					onInside();

@@ -14,7 +14,7 @@ import { CardFocusScene } from "@/cards/CardFocusScene";
 import { useCardFocus } from "@/cards/CardFocusContext";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Loading } from "@/components/Loading";
-import { mapSelectionStore } from "@/graphql/sampleStore";
+import { mapSelectionStore, useSelectedMap, type SelectedMap } from "@/graphql/sampleStore";
 import { currentTheme } from "@/theme/theme";
 import styles from "./MapDiagram.module.css";
 import { MapDisplay } from "./MapDisplay";
@@ -62,7 +62,11 @@ export function MapDiagram() {
 			window.removeEventListener("scryr-child-loading", onLoading);
 		};
 	}, []);
-	const onDiagramReady = useCallback((id: string | null) => {
+	const selected = useSelectedMap();
+	const [readyMap, setReadyMap] = useState<SelectedMap>();
+	const onDiagramReady = useCallback((map: SelectedMap) => {
+		setReadyMap(map);
+		const id = map.id;
 		setLoadingChild((target) => (target === id ? null : target));
 	}, []);
 	const { lighting, view } = currentTheme.appearance;
@@ -153,6 +157,13 @@ export function MapDiagram() {
 				aria-hidden="true"
 				className={styles.childCover}
 				data-loading-child={loadingChild ?? undefined}
+				data-returning-parent={
+					selected.returnFromBlock && !loadingChild
+						? readyMap === selected
+							? "revealing"
+							: "waiting"
+						: undefined
+				}
 			>
 				{loadingChild && <Loading />}
 			</div>
