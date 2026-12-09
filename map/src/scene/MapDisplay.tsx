@@ -1,4 +1,3 @@
-import { ChildDiagramReveal } from "./ChildDiagramReveal";
 import { Text } from "@react-three/drei/core/Text";
 import { useThree } from "@react-three/fiber";
 import { useContext, useEffect, useMemo, useState } from "react";
@@ -38,6 +37,7 @@ import { getRegionColor } from "./mapColors";
 import { Region, Sign } from "./Region";
 import { useConnectionHover } from "./useConnectionHover";
 import { useMapLayout } from "./useMapLayout";
+import type { LayoutView } from "./layoutOverview";
 
 interface MapStatusTextProps {
 	children: string;
@@ -180,6 +180,7 @@ function MapConnections({
 }
 
 interface MapBlocksProps {
+	view: LayoutView;
 	diagrams: DiagramOption[] | undefined;
 	currentDiagram: DiagramOption | undefined;
 	blocks: GetBlocksQuery["blocks"];
@@ -190,6 +191,7 @@ interface MapBlocksProps {
 }
 
 function MapBlocks({
+	view,
 	diagrams,
 	currentDiagram,
 	blocks,
@@ -274,7 +276,7 @@ function MapBlocks({
 							onShowVerificationConnection({ source: blockName, target })
 						}
 						diagramCatalog={
-							currentDiagram && diagrams ? { parent: currentDiagram, diagrams } : undefined
+							currentDiagram && diagrams ? { parent: currentDiagram, diagrams, view } : undefined
 						}
 					/>
 				);
@@ -283,12 +285,21 @@ function MapBlocks({
 	);
 }
 
-export function MapDisplay({ onLoadingChange }: { onLoadingChange: (loading: boolean) => void }) {
+export function MapDisplay({
+	onLoadingChange,
+	onDiagramReady,
+}: {
+	onLoadingChange: (loading: boolean) => void;
+	onDiagramReady: (map: ReturnType<typeof useSelectedMap>) => void;
+}) {
 	const requestedMap = useSelectedMap();
 	const [selection, setSelection] = useState<{
 		map: typeof requestedMap;
 		connection: Connection;
 	}>();
+	// The diagram picker fetches the catalog for this organization.
+	const { data } = useGetScryrMapsQuery(undefined, { enabled: false });
+	const diagrams = data?.scryrMaps;
 	const {
 		blocks: requestedBlocks,
 		error,
@@ -297,10 +308,12 @@ export function MapDisplay({ onLoadingChange }: { onLoadingChange: (loading: boo
 		requestedMap.id
 			? { scryIdentifier: requestedMap.id }
 			: { sample: requestedMap.key || undefined },
+		Boolean(
+			requestedMap.id ||
+			requestedMap.key ||
+			(diagrams && !diagrams.some((map) => map.isChildDiagram)),
+		),
 	);
-	// The diagram picker fetches the catalog for this organization.
-	const { data } = useGetScryrMapsQuery(undefined, { enabled: false });
-	const diagrams = data?.scryrMaps;
 	const requestedDiagram = diagrams?.find((map) =>
 		selectedMapEquals(selectedMapFromScryrMap(map), requestedMap),
 	);
@@ -349,8 +362,18 @@ export function MapDisplay({ onLoadingChange }: { onLoadingChange: (loading: boo
 		if (error || layoutError || (!isLoading && blocks.length === 0)) registerCards([]);
 	}, [error, layoutError, isLoading, blocks.length, registerCards]);
 
-	const loading = !error && !layoutError && (isLoading || !layout || !layoutView);
+	const loading =
+		!error &&
+		!layoutError &&
+		(isLoading || (requestedBlocks.length > 0 && (!layout || !layoutView)));
 	useEffect(() => onLoadingChange(loading), [loading, onLoadingChange]);
+
+	const empty = !isLoading && requestedBlocks.length === 0;
+	useEffect(() => {
+		if (ready?.map === requestedMap || error || layoutError || empty) {
+			onDiagramReady(requestedMap);
+		}
+	}, [ready, requestedMap, error, layoutError, empty, onDiagramReady]);
 
 	if (error) {
 		console.error("Error fetching blocks:", error);
@@ -362,6 +385,8 @@ export function MapDisplay({ onLoadingChange }: { onLoadingChange: (loading: boo
 		return <MapStatusText fontSize={0.5}>{`Layout Error: ${layoutError.message}`}</MapStatusText>;
 	}
 
+	if (empty && requestedMap.id)
+		return <MapStatusText>No components in this diagram.</MapStatusText>;
 	if (!layout || !layoutView) return null;
 
 	const connection = selection?.map === selectedMap ? selection.connection : undefined;
@@ -382,29 +407,33 @@ export function MapDisplay({ onLoadingChange }: { onLoadingChange: (loading: boo
 	return (
 		<>
 			<CameraController />
-			<MapOverview key={selectedMap.id ?? selectedMap.key} layout={layout} view={layoutView} />
-			<ChildDiagramReveal key={selectedMap.id ?? selectedMap.key}>
-				<MapFloor />
-				<MapRegions layout={layout} />
-				<MapRegionSigns layout={layout} />
-				<MapConnections
-					layout={layout}
-					blocks={blocks}
-					highlightedConnection={highlightedConnection}
-				/>
-				<MapBlocks
-					diagrams={diagrams}
-					currentDiagram={currentDiagram}
-					blocks={blocks}
-					layout={layout}
-					diagramCommitSha={diagramCommitSha}
-					onBlockSelect={() => setSelection(undefined)}
-					onShowVerificationConnection={(connection) => {
-						setSelection({ map: selectedMap, connection });
-						closeFocus();
-					}}
-				/>
-			</ChildDiagramReveal>
+			<MapOverview
+				key={selectedMap.id ?? selectedMap.key}
+				layout={layout}
+				view={layoutView}
+				returnFromBlock={selectedMap.returnFromBlock}
+			/>
+			<MapFloor />
+			<MapRegions layout={layout} />
+			<MapRegionSigns layout={layout} />
+			<MapConnections
+				layout={layout}
+				blocks={blocks}
+				highlightedConnection={highlightedConnection}
+			/>
+			<MapBlocks
+				view={view}
+				diagrams={diagrams}
+				currentDiagram={currentDiagram}
+				blocks={blocks}
+				layout={layout}
+				diagramCommitSha={diagramCommitSha}
+				onBlockSelect={() => setSelection(undefined)}
+				onShowVerificationConnection={(connection) => {
+					setSelection({ map: selectedMap, connection });
+					closeFocus();
+				}}
+			/>
 		</>
 	);
 }

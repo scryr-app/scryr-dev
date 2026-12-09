@@ -1106,8 +1106,9 @@ test("docked and focused metric charts share a time cursor", async ({ page }) =>
 
 test("shows child components in a docked card and opens their diagram", async ({ page }) => {
 	const diagrams = [
-		{ id: "orders_overview", name: "Orders Overview" },
-		{ id: "orders_detail", name: "Orders Internals" },
+		{ id: "catalog_detail", name: "Catalog Internals", isChildDiagram: true },
+		{ id: "orders_detail", name: "Orders Internals", isChildDiagram: true },
+		{ id: "orders_overview", name: "Orders Overview", isChildDiagram: false },
 	].map((diagram) => ({
 		...diagram,
 		key: diagram.id,
@@ -1119,29 +1120,58 @@ test("shows child components in a docked card and opens their diagram", async ({
 		gitCommitSha: null,
 		updatedAt: "",
 	}));
+	const requestedChildren = new Map<string, number>();
+	let releaseChild!: () => void;
+	const childData = new Promise<void>((resolve) => {
+		releaseChild = resolve;
+	});
 	await page.route("**/graphql", async (route) => {
 		const { operationName, variables } = route.request().postDataJSON();
+		if (
+			operationName === "GetBlocks" &&
+			diagrams.some((d) => d.isChildDiagram && d.id === variables?.scryIdentifier)
+		) {
+			const id = variables.scryIdentifier;
+			requestedChildren.set(id, (requestedChildren.get(id) ?? 0) + 1);
+		}
+		if (operationName === "GetBlocks" && variables?.scryIdentifier === "orders_detail") {
+			await childData;
+		}
 		const responses: Record<string, unknown> = {
 			GetScryrMaps: { scryrMaps: diagrams },
 			GetChildDiagramBlocks: {
-				blocks: [
-					{ name: "Order Worker", icon: null, consumerType: null, connections: ["Order Store"] },
-					{ name: "Order Store", icon: null, consumerType: "database", connections: [] },
-				],
+				blocks:
+					variables?.scryIdentifier === "catalog_detail"
+						? [{ name: "Catalog Reader", connections: [] }]
+						: [
+								{
+									name: "Order Worker",
+									icon: null,
+									consumerType: null,
+									connections: ["Order Store"],
+								},
+								{ name: "Order Store", icon: null, consumerType: "database", connections: [] },
+							],
 			},
 			GetBlocks: {
 				blocks:
 					variables?.scryIdentifier === "orders_detail"
-						? [{ ...blocks[1], name: "Order Worker" }]
-						: [
-								{
-									...blocks[0],
-									connections: [],
-									connectionDetails: [
-										{ target: "orders_detail", kind: "CONTAINS_DIAGRAM", description: null },
-									],
-								},
-							],
+						? [
+								{ ...blocks[1], name: "Order Worker", connections: ["Order Store"] },
+								{ ...blocks[1], name: "Order Store", connections: [] },
+							]
+						: variables?.scryIdentifier === "catalog_detail"
+							? [{ ...blocks[1], name: "Catalog Reader", connections: [] }]
+							: [
+									{
+										...blocks[0],
+										connections: [],
+										connectionDetails: [
+											{ target: "catalog_detail", kind: "CONTAINS_DIAGRAM", description: null },
+											{ target: "orders_detail", kind: "CONTAINS_DIAGRAM", description: null },
+										],
+									},
+								],
 			},
 			HealthCheck: { health: { status: "ok", databaseOk: true } },
 			GetManifestDocument: { manifestDocument: null },
@@ -1149,15 +1179,47 @@ test("shows child components in a docked card and opens their diagram", async ({
 		await route.fulfill({ json: { data: responses[operationName] } });
 	});
 
+	await page.addInitScript(() => localStorage.setItem("selectedTheme", "IndustrialForest"));
 	await page.goto(base);
 	await page.getByRole("button", { name: "Hide diagram editor", exact: true }).click();
+	const picker = page.getByRole("button", { name: /Orders Overview.*index.scry/ });
+	await picker.click();
+	const options = page.getByRole("region", { name: "Switch diagram" });
+	await expect(options.getByRole("button", { name: "Orders Overview" })).toBeVisible();
+	await expect(options.getByRole("button", { name: "Orders Internals" })).toHaveCount(0);
+	await picker.click();
 	const card = surface(page, "Orders API", "CHILD_DIAGRAMS");
 	await expect(card).toBeVisible({ timeout: 60_000 });
 	await settled(card);
-	const list = card.getByRole("list", { name: "Components in Orders Internals" });
-	await expect(list.getByText("Order Worker")).toBeVisible();
-	await expect(list.getByText("Order Store")).toBeVisible();
-	await expect(card.getByRole("img", { name: "Child component connections" })).toBeVisible();
+	await expect(card.getByRole("heading", { name: "Orders Internals" })).toBeVisible();
+	await expect(card.getByRole("heading", { name: "Catalog Internals" })).toBeVisible();
+	await expect(card.getByRole("list")).toHaveCount(0);
+	await expect(
+		card.getByRole("img", { name: "Preview of Catalog Internals" }).locator("rect"),
+	).toHaveCount(1);
+	const preview = card.getByRole("img", { name: "Preview of Orders Internals" });
+	await expect(
+		preview.locator("foreignObject").getByText("Order Worker", { exact: true }),
+	).toBeVisible();
+	await expect(preview.locator("rect")).toHaveCount(2);
+	await expect(preview.locator("polyline[marker-end]")).toHaveCount(1);
+	await expect
+		.poll(() => [...requestedChildren.keys()].sort())
+		.toEqual(["catalog_detail", "orders_detail"]);
+	const palette = await preview.evaluate((svg) => {
+		const css = getComputedStyle(svg);
+		const probe = document.createElement("span");
+		svg.parentElement!.appendChild(probe);
+		const colors = ["--block-fill-1", "--block-fill-2", "--scene-connection"].map((token) => {
+			probe.style.color = css.getPropertyValue(token);
+			return getComputedStyle(probe).color;
+		});
+		probe.remove();
+		return colors;
+	});
+	await expect(preview.locator("rect").nth(0)).toHaveCSS("fill", palette[0]);
+	await expect(preview.locator("rect").nth(1)).toHaveCSS("fill", palette[1]);
+	await expect(preview.locator("polyline")).toHaveCSS("stroke", palette[2]);
 	await focus(page, card);
 	const originalCanvas = await page.locator("canvas").first().elementHandle();
 	const documentIdentity = await page.evaluate(() => {
@@ -1165,8 +1227,17 @@ test("shows child components in a docked card and opens their diagram", async ({
 		return performance.timeOrigin;
 	});
 	const enteredAt = Date.now();
-	await card.getByRole("button", { name: "Open Orders Internals" }).click();
-	await expect(card.getByRole("button", { name: "Open Orders Internals" })).toBeDisabled();
+	await preview.locator("foreignObject").getByText("Order Worker", { exact: true }).click();
+	await expect(
+		card.getByRole("button", { name: "Enter the Diagram: Orders Internals" }),
+	).toBeDisabled();
+	await expect(
+		card.getByRole("button", { name: "Enter the Diagram: Catalog Internals" }),
+	).toHaveText("Enter the Diagram");
+	const cover = page.locator('[data-loading-child="orders_detail"]');
+	await expect(cover).toHaveCSS("opacity", "1");
+	await expect(surface(page, "Orders API", "CHILD_DIAGRAMS")).toHaveCount(1);
+	releaseChild();
 	await expect(page).toHaveURL(/\?diagram=orders_detail$/);
 	await settled(surface(page, "Order Worker"));
 	expect(Date.now() - enteredAt).toBeGreaterThanOrEqual(1100);
@@ -1178,8 +1249,48 @@ test("shows child components in a docked card and opens their diagram", async ({
 	expect(await originalCanvas?.evaluate((canvas) => canvas.isConnected)).toBe(true);
 	await expect(surface(page, "Orders API")).toHaveCount(0);
 
-	await page.getByRole("button", { name: "Back to Orders Overview" }).click();
+	expect(requestedChildren.get("orders_detail")).toBe(1);
+	await page.reload();
+	await expect(page).toHaveURL(/\?diagram=orders_detail$/);
+	const back = page.getByRole("button", { name: "Back to Orders Overview" });
+	const toolbar = page
+		.getByRole("button", { name: "Show diagram editor", exact: true })
+		.or(page.getByRole("button", { name: "Hide diagram editor", exact: true }))
+		.locator("..");
+	for (const property of [
+		"background-image",
+		"background-color",
+		"border-top-color",
+		"backdrop-filter",
+		"box-shadow",
+	]) {
+		await expect(back).toHaveCSS(
+			property,
+			await toolbar.evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop), property),
+		);
+	}
+	await back.hover();
+	// The floating return button can sit directly over a white diagram surface.
+	const contrast = await back.evaluate((button) => {
+		const ctx = document.createElement("canvas").getContext("2d")!;
+		function luminance(color: string) {
+			ctx.fillStyle = "white";
+			ctx.fillRect(0, 0, 1, 1);
+			ctx.fillStyle = color;
+			ctx.fillRect(0, 0, 1, 1);
+			const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, (value) => {
+				const channel = value / 255;
+				return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+			});
+			return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+		}
+		const style = getComputedStyle(button);
+		return (luminance(style.color) + 0.05) / (luminance(style.backgroundColor) + 0.05);
+	});
+	expect(contrast).toBeGreaterThanOrEqual(4.5);
+	await back.click();
 	await expect(page).toHaveURL(/\?diagram=orders_overview$/);
+	await expect(page.locator('[data-returning-parent="revealing"]')).toHaveCSS("opacity", "0");
 	await expect(card).toBeVisible();
 	await expect(surface(page, "Order Worker")).toHaveCount(0);
 });

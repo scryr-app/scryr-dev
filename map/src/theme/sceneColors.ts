@@ -23,7 +23,6 @@ export function sceneColors({ appearance, console: palette, mode }: ThemeAttribu
 		"--scene-card-frame": palette.background,
 		"--scene-frame-glow": appearance.lighting.key.color,
 		"--scene-connection-label": palette.text,
-		"--scene-child-diagram-link": appearance.cardPalette.action.background,
 		"--scene-selection": palette.accent,
 		"--scene-error": appearance.cardPalette.error.foreground,
 		"--scene-pulse-halo": palette.accent,
@@ -57,6 +56,11 @@ export function translucent(ink: string, opacity: number) {
 			.toString(16)
 			.padStart(2, "0")
 	);
+}
+
+/** Base paint for the textured block and its flat diagram preview. */
+export function blockWallColor(fill: string, brightness: number) {
+	return new Color(fill).multiplyScalar(brightness).getStyle();
 }
 
 function luminance(color: Color) {

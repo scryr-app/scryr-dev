@@ -56,6 +56,7 @@ const maps: GetScryrMapsQuery["scryrMaps"] = [
 	gitCommitSha: null,
 	fileName: map.fileName ?? "index.scry",
 	updatedAt: "",
+	isChildDiagram: map.id === "workers",
 }));
 vi.mock("@/graphql/generated", () => ({
 	useGetScryrMapsQuery: () => ({ data: { scryrMaps: maps } }),
@@ -78,7 +79,7 @@ it("opens the cloud customer path and groups diagrams by the full source path", 
 		1,
 	);
 	expect(chooser.getByRole("heading", { name: "services/api/index.scry" })).toBeDefined();
-	expect(chooser.getByRole("heading", { name: "services/api/workers.scry" })).toBeDefined();
+	expect(chooser.queryByRole("heading", { name: "services/api/workers.scry" })).toBeNull();
 	expect(
 		chooser.getByRole("button", { name: "MERN Customer Path" }).getAttribute("aria-current"),
 	).toBe("true");
@@ -140,4 +141,17 @@ it("drills into a child diagram and returns through nested parents", async () =>
 	fireEvent.click(screen.getByRole("button", { name: "Back to MERN Customer Path" }));
 	await waitFor(() => expect(mapSelectionStore.get().id).toBe("mern-customer"));
 	expect(screen.queryByRole("button", { name: /Back to/ })).toBeNull();
+});
+
+it("opens the default root for a pasted child URL and restores a child reached through a card", () => {
+	window.history.replaceState({}, "", "/?diagram=workers");
+	const view = render(<DiagramButton />);
+	expect(mapSelectionStore.get().id).toBe("mern-customer");
+	expect(window.location.search).toBe("?diagram=mern-customer");
+	act(() => selectDiagram(maps[4], { map: maps[1], block: "Workers" }));
+	view.unmount();
+	mapSelectionStore.set({ id: null, key: "" });
+	render(<DiagramButton />);
+	expect(mapSelectionStore.get().id).toBe("workers");
+	expect(screen.getByRole("button", { name: "Back to MERN Customer Path" })).toBeDefined();
 });

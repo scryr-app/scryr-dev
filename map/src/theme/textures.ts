@@ -1,4 +1,4 @@
-import { translucent } from "@/theme/sceneColors";
+import { blockWallColor, translucent } from "@/theme/sceneColors";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { currentTheme } from "./theme";
@@ -13,7 +13,7 @@ export function useWallTexture(color: string): THREE.CanvasTexture | null {
 		surface.width = surface.height = size;
 		const ctx = surface.getContext("2d");
 		if (!ctx) return null;
-		ctx.fillStyle = new THREE.Color(color).multiplyScalar(wallBrightness).getStyle();
+		ctx.fillStyle = blockWallColor(color, wallBrightness);
 		ctx.fillRect(0, 0, size, size);
 		if (wall === "ribbed") {
 			// Fine grain and vertical ribs from the original industrial blocks.

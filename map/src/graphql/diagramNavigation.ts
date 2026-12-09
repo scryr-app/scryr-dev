@@ -1,9 +1,15 @@
+import { createBrowserHistory, type RouterHistory } from "@tanstack/react-router";
 import type { GetScryrMapsQuery } from "./generated";
 import { mapSelectionStore, type SelectedMap } from "./sampleStore";
 
 export type DiagramOption = GetScryrMapsQuery["scryrMaps"][number];
 
 const DIAGRAM_SEARCH_PARAM = "diagram";
+let history: RouterHistory | undefined;
+
+export function diagramHistory() {
+	return (history ??= createBrowserHistory());
+}
 
 export function diagramDisplayName(map: DiagramOption): string {
 	return map.name.trim() || map.scryIdentifier || map.key;
@@ -21,30 +27,38 @@ export function currentDiagramParam(): string | null {
 	return new URLSearchParams(window.location.search).get(DIAGRAM_SEARCH_PARAM);
 }
 
-function diagramUrl(map: DiagramOption): URL {
+function diagramPath(identifier: string): string {
 	const url = new URL(window.location.href);
-	url.searchParams.set(DIAGRAM_SEARCH_PARAM, map.scryIdentifier || map.id || map.key);
-	return url;
+	url.searchParams.set(DIAGRAM_SEARCH_PARAM, identifier);
+	return url.pathname + url.search + url.hash;
+}
+
+export function replaceDiagramUrl(identifier: string, state = window.history.state) {
+	const history = diagramHistory();
+	history.replace(diagramPath(identifier), state);
+	history.flush();
 }
 
 export function selectDiagram(map: DiagramOption, parent?: { map: DiagramOption; block: string }) {
 	const next = selectedMapFromScryrMap(map);
+	const identifier = map.scryIdentifier || map.id || map.key;
 	if (selectedMapEquals(mapSelectionStore.get(), next)) {
-		window.history.replaceState(window.history.state, "", diagramUrl(map));
+		replaceDiagramUrl(identifier);
 		return;
 	}
 
 	if (parent) {
-		// Give the starting diagram an address even when it was selected by default.
-		window.history.replaceState(window.history.state, "", diagramUrl(parent.map));
+		// Flush the parent's address before pushing the child so Back restores it.
+		replaceDiagramUrl(parent.map.scryIdentifier || parent.map.id || parent.map.key);
 	}
-	window.history.pushState(
+	const history = diagramHistory();
+	history.push(
+		diagramPath(identifier),
 		parent
 			? { diagramParent: { id: parent.map.id, org: parent.map.clerkOrgId, block: parent.block } }
 			: {},
-		"",
-		diagramUrl(map),
 	);
+	history.flush();
 	mapSelectionStore.set(next);
 }
 

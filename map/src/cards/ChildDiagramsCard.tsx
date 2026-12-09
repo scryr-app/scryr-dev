@@ -1,6 +1,6 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownRight, Box, Network } from "lucide-react";
-import { useContext, useState } from "react";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowDownRight, Network } from "lucide-react";
+import { useContext, useId, useMemo, useState } from "react";
 import { diagramDisplayName, type DiagramOption, selectDiagram } from "@/graphql/diagramNavigation";
 import {
 	type GetChildDiagramBlocksQuery,
@@ -9,33 +9,40 @@ import {
 import { cameraStore } from "@/camera";
 import { graphqlFetcher } from "@/graphql/client";
 import { GetBlocksDocument, type GetBlocksQuery } from "@/graphql/generated";
+import { normalizeBlock } from "@/graphql/useBlocksData";
+import { mapLayoutQuery } from "@/scene/useMapLayout";
+import type { LayoutView } from "@/scene/layoutOverview";
 import { mapSelectionStore } from "@/graphql/sampleStore";
+import { blockWallColor, sceneLabelColor } from "@/theme/sceneColors";
+import { useTheme } from "@/theme/theme";
 import { layoutBlocks } from "@/scene/layout";
 import cardStyles from "./CardContent.module.css";
 import { CardCloseButton, CardContentInteractiveContext, CardTitle } from "./CardTitle";
 import styles from "./ChildDiagramsCard.module.css";
 import type { ChildDiagramConnection } from "./cardTypes";
-import { getClassificationMetadata } from "./ClassificationIcons";
 
 export interface ChildDiagramCatalog {
+	view: LayoutView;
 	parent: DiagramOption;
 	diagrams: DiagramOption[];
 }
 
 type ChildBlock = GetChildDiagramBlocksQuery["blocks"][number];
 
-function DiagramPreview({ blocks, parentName }: { blocks: ChildBlock[]; parentName: string }) {
+function DiagramPreview({ blocks, title }: { blocks: ChildBlock[]; title: string }) {
+	const arrowId = useId();
+	const theme = useTheme();
 	const topology = blocks.map(({ name, connections }) => ({ name, connections, tags: [] }));
 	const { data: layout } = useQuery({
-		queryKey: ["ChildDiagramPreview", topology],
+		queryKey: ["ChildDiagramPlan", topology],
 		queryFn: () =>
 			layoutBlocks(topology, {
-				direction: "RIGHT",
+				direction: "DOWN",
 				nodeSpacing: 22,
 				layerSpacing: 44,
 				componentSpacing: 22,
-				nodeWidth: 42,
-				nodeHeight: 26,
+				nodeWidth: 144,
+				nodeHeight: 44,
 			}),
 		staleTime: Infinity,
 		retry: false,
@@ -43,206 +50,156 @@ function DiagramPreview({ blocks, parentName }: { blocks: ChildBlock[]; parentNa
 	if (!layout) return null;
 
 	const { width, height } = layout;
-	const project = (x: number, y: number, z = 0) => `${(x - y) * 0.86},${(x + y) * 0.43 - z}`;
-	const polygon = (points: number[][]) => points.map(([x, y, z]) => project(x, y, z)).join(" ");
-	const left = -width / 2 - 16;
-	const right = width / 2 + 16;
-	const back = -height / 2 - 16;
-	const front = height / 2 + 16;
-	const extent = width + height + 64;
+	const fills = new Map(
+		blocks.map((block, index) => [block.name?.trim(), theme.getBlockColorByIndex(index)]),
+	);
+	const { wallBrightness } = theme.appearance.textures;
 	return (
-		<figure className={styles.cutaway}>
-			<figcaption>
-				Inside <strong>{parentName}</strong>
-			</figcaption>
-			<svg
-				className={styles.preview}
-				viewBox={`${-extent * 0.43 - 8} ${-extent * 0.215 - 35} ${extent * 0.86 + 16} ${extent * 0.43 + 60}`}
-				role="img"
-				aria-label="Child component connections"
-			>
-				<title>{`Components contained within ${parentName}`}</title>
-				<polygon
-					className={styles.wall}
-					points={polygon([
-						[left, back, 0],
-						[right, back, 0],
-						[right, back, 25],
-						[left, back, 25],
-					])}
-				/>
-				<polygon
-					className={styles.wall}
-					points={polygon([
-						[left, back, 0],
-						[left, front, 0],
-						[left, front, 25],
-						[left, back, 25],
-					])}
-				/>
-				<polygon
-					className={styles.floor}
-					points={polygon([
-						[left, back, 0],
-						[right, back, 0],
-						[right, front, 0],
-						[left, front, 0],
-					])}
-				/>
-				{layout.edges.map((edge) => (
-					<g key={edge.id}>
-						{edge.sections?.map(({ startPoint, bendPoints, endPoint }, index) => (
-							<polyline
-								key={index}
-								points={[startPoint, ...(bendPoints ?? []), endPoint]
-									.map(({ x, y }) => project(x, y))
-									.join(" ")}
-								vectorEffect="non-scaling-stroke"
-							/>
-						))}
+		<svg
+			className={styles.preview}
+			viewBox={`${-width / 2} ${-height / 2} ${width} ${height}`}
+			role="img"
+			aria-label={`Preview of ${title}`}
+		>
+			<title>{`Top-down view of ${title}`}</title>
+			<defs>
+				<marker
+					id={arrowId}
+					viewBox="0 0 8 8"
+					refX="8"
+					refY="4"
+					markerWidth="6"
+					markerHeight="6"
+					orient="auto"
+				>
+					<path d="M0 0 L8 4 L0 8 Z" className={styles.arrow} />
+				</marker>
+			</defs>
+			{layout.edges.map((edge) => (
+				<g key={edge.id}>
+					{edge.sections?.map(({ startPoint, bendPoints, endPoint }, index) => (
+						<polyline
+							key={index}
+							points={[startPoint, ...(bendPoints ?? []), endPoint]
+								.map(({ x, y }) => `${x},${y}`)
+								.join(" ")}
+							markerEnd={`url(#${arrowId})`}
+						/>
+					))}
+				</g>
+			))}
+			{layout.nodes.map(({ id, x, y, width, height }) => {
+				const fill = fills.get(id) ?? theme.surface;
+				const ink = sceneLabelColor(theme.scene, theme.fontColor, fill, wallBrightness);
+				return (
+					<g key={id} transform={`translate(${x} ${y})`} color={ink}>
+						<title>{id}</title>
+						<rect
+							width={width}
+							height={height}
+							rx="5"
+							fill={blockWallColor(fill, wallBrightness)}
+						/>
+						<foreignObject width={width} height={height}>
+							<div className={styles.nodeLabel}>{id}</div>
+						</foreignObject>
 					</g>
-				))}
-				{[...layout.nodes]
-					.sort((a, b) => a.x + a.y - b.x - b.y)
-					.map((node) => {
-						const x = node.x;
-						const y = node.y;
-						const r = x + node.width;
-						const f = y + node.height;
-						return (
-							<g key={node.id} className={styles.component}>
-								<title>{node.id}</title>
-								<polygon
-									className={styles.front}
-									points={polygon([
-										[x, f, 0],
-										[r, f, 0],
-										[r, f, 14],
-										[x, f, 14],
-									])}
-								/>
-								<polygon
-									className={styles.side}
-									points={polygon([
-										[r, y, 0],
-										[r, f, 0],
-										[r, f, 14],
-										[r, y, 14],
-									])}
-								/>
-								<polygon
-									className={styles.top}
-									points={polygon([
-										[x, y, 14],
-										[r, y, 14],
-										[r, f, 14],
-										[x, f, 14],
-									])}
-								/>
-							</g>
-						);
-					})}
-				<polyline
-					className={styles.rim}
-					points={polygon([
-						[left, front, 0],
-						[right, front, 0],
-						[right, back, 0],
-					])}
-				/>
-			</svg>
-		</figure>
+				);
+			})}
+		</svg>
 	);
 }
 
-function ChildComponents({ diagram, parentName }: { diagram: DiagramOption; parentName: string }) {
+function childBlocksQuery(scryIdentifier: string) {
+	const variables = { scryIdentifier };
+	return queryOptions({
+		queryKey: ["GetBlocks", variables],
+		queryFn: ({ signal }) =>
+			graphqlFetcher<GetBlocksQuery, typeof variables>(GetBlocksDocument, variables, signal)(),
+		staleTime: 30_000,
+		retry: false,
+	});
+}
+
+function ChildPreview({ diagram, view }: { diagram: DiagramOption; view: LayoutView }) {
 	const scryIdentifier = diagram.scryIdentifier || diagram.id;
+	// Subscribe while this card is mounted. React Query deduplicates shared children
+	// and aborts obsolete layout searches when a preview disappears or the view changes.
+	const scene = useQuery(childBlocksQuery(scryIdentifier));
+	const blocks = useMemo(() => scene.data?.blocks.map(normalizeBlock) ?? [], [scene.data]);
+	useQuery(mapLayoutQuery(blocks, view));
 	const query = useGetChildDiagramBlocksQuery(
 		{ scryIdentifier },
 		{
 			queryKey: ["GetBlocks", "child-components", diagram.clerkOrgId, scryIdentifier],
+			enabled: !scene.data,
 			staleTime: 30_000,
 		},
 	);
-	const components = query.data?.blocks.filter((block) => block.name);
-	if (query.isLoading) return <p role="status">Loading components…</p>;
-	if (query.isError) return <p role="status">Couldn’t load components.</p>;
-	if (!components?.length) return <p>No components in this diagram.</p>;
+	const components = scene.data ? blocks : query.data?.blocks;
+	if (!components && query.isLoading) return <p role="status">Loading components…</p>;
+	if (!components && query.isError) return <p role="status">Couldn’t load components.</p>;
+	if (!components?.some((block) => block.name)) return <p>No components in this diagram.</p>;
 
-	return (
-		<div className={styles.componentDetails}>
-			<DiagramPreview blocks={components} parentName={parentName} />
-			<ul className={styles.components} aria-label={`Components in ${diagramDisplayName(diagram)}`}>
-				{components.map(({ name, icon, consumerType }) => (
-					<li key={name}>
-						{icon ? <span aria-hidden="true">{icon}</span> : <Box size={15} aria-hidden="true" />}
-						<strong>{name}</strong>
-						{consumerType && <small>{getClassificationMetadata(consumerType).label}</small>}
-					</li>
-				))}
-			</ul>
-		</div>
-	);
+	return <DiagramPreview blocks={components} title={diagramDisplayName(diagram)} />;
 }
 
 export function ChildDiagramsCard({
 	blockName,
 	catalog,
 	targets,
-	onHighlightChange,
 }: {
 	blockName: string;
 	catalog?: ChildDiagramCatalog;
 	targets: ChildDiagramConnection[];
-	onHighlightChange: (highlighted: boolean) => void;
 }) {
 	const interactive = useContext(CardContentInteractiveContext);
 	const queryClient = useQueryClient();
-	const [opening, setOpening] = useState(false);
+	const [opening, setOpening] = useState<string | null>(null);
 	const [navigationError, setNavigationError] = useState(false);
 	async function enter(diagram: DiagramOption) {
 		if (!catalog || opening) return;
-		setOpening(true);
+		setOpening(diagram.id);
 		setNavigationError(false);
 		const origin = mapSelectionStore.get();
 		const variables = { scryIdentifier: diagram.scryIdentifier || diagram.id };
+		const motion = new AbortController();
+		const cover = (target: string | null) =>
+			window.dispatchEvent(new CustomEvent("scryr-child-loading", { detail: target }));
+		const unsubscribe = mapSelectionStore.subscribe(() => {
+			if (mapSelectionStore.get() !== origin) {
+				motion.abort();
+				cover(null);
+			}
+		});
 		window.dispatchEvent(new Event("scryr-enter-child"));
 		try {
 			await Promise.all([
-				cameraStore.enterBlock(blockName),
-				queryClient.fetchQuery({
-					queryKey: ["GetBlocks", variables],
-					queryFn: graphqlFetcher<GetBlocksQuery, typeof variables>(GetBlocksDocument, variables),
-					staleTime: 30_000,
+				cameraStore.enterBlock(blockName, motion.signal, () => cover(variables.scryIdentifier)),
+				queryClient.ensureQueryData({
+					...childBlocksQuery(variables.scryIdentifier),
+					revalidateIfStale: true,
 				}),
 			]);
 			if (mapSelectionStore.get() !== origin) return;
-			onHighlightChange(false);
+			unsubscribe();
 			selectDiagram(diagram, { map: catalog.parent, block: blockName });
 		} catch {
+			motion.abort();
+			cover(null);
 			setNavigationError(true);
 		} finally {
-			setOpening(false);
+			unsubscribe();
+			setOpening(null);
 		}
 	}
 	return (
-		<article
-			className={cardStyles.card}
-			aria-label="Child diagrams"
-			onPointerEnter={() => onHighlightChange(true)}
-			onPointerLeave={(event) => onHighlightChange(event.currentTarget.matches(":focus-within"))}
-			onFocus={() => onHighlightChange(true)}
-			onBlur={(event) => {
-				if (!event.currentTarget.contains(event.relatedTarget)) {
-					onHighlightChange(event.currentTarget.matches(":hover"));
-				}
-			}}
-		>
+		<article className={cardStyles.card} aria-label="Child diagrams">
 			<header className={cardStyles.header}>
 				<CardTitle icon={<Network aria-hidden="true" />}>Child Diagrams</CardTitle>
 				<CardCloseButton />
 			</header>
-			<div className={cardStyles.sections} inert={!interactive}>
+			<div className={styles.previews} inert={!interactive}>
 				{navigationError && <p role="alert">Couldn’t open the diagram. Try again.</p>}
 				{targets.map(({ target, description }) => {
 					const diagram = catalog?.diagrams.find(
@@ -250,29 +207,33 @@ export function ChildDiagramsCard({
 					);
 					const label = diagram ? diagramDisplayName(diagram) : target;
 					return (
-						<section
-							key={target}
-							className={`${cardStyles.panel} ${styles.diagram}`}
-							aria-label={label}
-						>
+						<section key={target} className={styles.diagram} aria-label={label}>
 							<div className={styles.diagramHeader}>
 								<h3>{label}</h3>
 								{diagram && catalog && (
 									<button
 										type="button"
 										className={`${cardStyles.cardAction} ${styles.open}`}
-										aria-label={`Open ${label}`}
-										disabled={opening}
+										aria-label={`Enter the Diagram: ${label}`}
+										disabled={Boolean(opening)}
 										onClick={() => void enter(diagram)}
 									>
-										{opening ? "Entering…" : "Enter diagram"}{" "}
+										{opening === diagram.id ? "Entering…" : "Enter the Diagram"}{" "}
 										<ArrowDownRight size={15} aria-hidden="true" />
 									</button>
 								)}
 							</div>
 							{description && <p className={styles.description}>{description}</p>}
-							{diagram ? (
-								<ChildComponents diagram={diagram} parentName={blockName} />
+							{diagram && catalog ? (
+								<button
+									type="button"
+									className={styles.previewButton}
+									aria-label={`Enter diagram from preview: ${label}`}
+									disabled={Boolean(opening)}
+									onClick={() => void enter(diagram)}
+								>
+									<ChildPreview diagram={diagram} view={catalog.view} />
+								</button>
 							) : (
 								<p>Diagram unavailable.</p>
 							)}

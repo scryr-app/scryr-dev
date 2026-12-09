@@ -62,6 +62,7 @@ fn rows_to_generated_manifest_maps(
                 file_name,
                 git_commit_sha,
                 updated_at,
+                is_child_diagram,
             )| GeneratedManifestMap {
                 id,
                 key,
@@ -72,6 +73,7 @@ fn rows_to_generated_manifest_maps(
                 folder_path,
                 file_name,
                 git_commit_sha,
+                is_child_diagram,
                 updated_at,
             },
         )

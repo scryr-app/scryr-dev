@@ -63,6 +63,7 @@ export function shouldRetrySameOriginGraphqlEndpoint(
 export function graphqlFetcher<TData, TVariables>(
 	query: string | DocumentNode | TypedDocumentString<unknown, unknown>,
 	variables?: TVariables,
+	signal?: AbortSignal,
 ) {
 	return async (): Promise<TData> => {
 		const token = await clerkTokenGetter?.();
@@ -74,6 +75,7 @@ export function graphqlFetcher<TData, TVariables>(
 		const document = typeof source === "string" ? parse(source) : source;
 		const request: RequestInit = {
 			method: "POST",
+			...(signal && { signal }),
 			headers: {
 				Accept: "application/graphql-response+json, application/json",
 				"Content-Type": "application/json",
@@ -90,6 +92,7 @@ export function graphqlFetcher<TData, TVariables>(
 		try {
 			response = await fetch(GRAPHQL_ENDPOINT, request);
 		} catch (error) {
+			if (signal?.aborted) throw error;
 			if (!shouldRetrySameOriginGraphqlEndpoint(GRAPHQL_ENDPOINT)) {
 				const message = error instanceof Error ? error.message : "Unknown GraphQL request error.";
 				throw new Error(`Failed to reach GraphQL API at ${GRAPHQL_ENDPOINT}: ${message}`);

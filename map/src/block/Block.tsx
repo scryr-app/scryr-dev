@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect } from "react";
 import { cameraStore } from "@/camera";
 import {
 	HealthCard,
@@ -17,7 +17,7 @@ import { CardType } from "@/graphql/schema.generated";
 import { sceneLabelColor } from "@/theme/sceneColors";
 import { currentTheme } from "@/theme/theme";
 import { CardSlots } from "./CardSlots";
-import { BLOCK_CENTER_HEIGHT, BLOCK_DIMENSIONS } from "./dimensions";
+import { BLOCK_DIMENSIONS } from "./dimensions";
 import { TopLabel } from "./TopLabel";
 import { Walls } from "./Walls";
 
@@ -106,7 +106,6 @@ export function Block({
 		blockFocusId,
 		hasChildDiagrams ? CHILD_DIAGRAMS : CardType.Info,
 	);
-	const [highlightChildDiagram, setHighlightChildDiagram] = useState(false);
 	const handleBlockSelect = () => {
 		if (!blockData?.name) {
 			return;
@@ -143,7 +142,6 @@ export function Block({
 						catalog={diagramCatalog}
 						blockName={blockFocusId}
 						targets={card.targets}
-						onHighlightChange={setHighlightChildDiagram}
 					/>
 				);
 			case "InfoCard":
@@ -206,21 +204,6 @@ export function Block({
 		>
 			{/* Top label with icon and name */}
 			<TopLabel icon={icon} name={name} fontColor={fontColor} hh={hh} width={width} />
-
-			{hasChildDiagrams && highlightChildDiagram && (
-				<group position={[0, -BLOCK_CENTER_HEIGHT + 0.1, hd]}>
-					{[0.1, 0.28, 0.46].map((z) => (
-						<mesh key={z} position={[0, 0, z]} raycast={() => {}}>
-							<boxGeometry args={[0.038, 0.014, 0.11]} />
-							<meshBasicMaterial color={currentTheme.scene["--scene-child-diagram-link"]} />
-						</mesh>
-					))}
-					<mesh position={[0, 0, 0.62]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => {}}>
-						<ringGeometry args={[0.045, 0.075, 18]} />
-						<meshBasicMaterial color={currentTheme.scene["--scene-child-diagram-link"]} />
-					</mesh>
-				</group>
-			)}
 
 			{/* Outer and inner walls */}
 			<Walls color={color} hw={hw} hh={hh} hd={hd} />

@@ -218,10 +218,10 @@ Authentication is not an Info card field.
 ## Child diagrams
 
 A block with a `contains_diagram` connection opens with its **Child Diagrams**
-card docked. The card lists each child diagram's components and previews their
-connections. Hover over the card or focus a control to highlight its floor
-connection. Use **Open diagram** to enter the child map and the back control
-above the map to return to the parent.
+card docked. Each child has a titled, top-down preview that uses the active
+diagram theme’s block and connection colors. While the parent is open, Map
+loads the child blocks and prepares their layout in the background. Choose **Enter the Diagram** in the preview’s upper-right corner to
+zoom into the block, then use **Back** above the map to return. The diagram picker lists top-level diagrams.
 
 ## Manifest card types
 

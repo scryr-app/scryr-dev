@@ -11,6 +11,7 @@ query GetScryrMaps {
 		id
 		key
 		scryIdentifier
+		isChildDiagram
 		name
 		clerkOrgId
 		orgSlug

@@ -24,6 +24,9 @@ pub struct ScryrMap {
     pub file_name: String,
     /// Git commit SHA associated with the upload, when supplied.
     pub git_commit_sha: Option<String>,
+    /// Whether another diagram in this organization links to this diagram as a child.
+    #[serde(default)]
+    pub is_child_diagram: bool,
     /// Last update timestamp rendered by the database.
     pub updated_at: String,
 }

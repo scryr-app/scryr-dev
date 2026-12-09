@@ -3,7 +3,7 @@ import { Lightformer } from "@react-three/drei/core/Lightformer";
 import { OrbitControls } from "@react-three/drei/core/OrbitControls";
 import { PerspectiveCamera } from "@react-three/drei/core/PerspectiveCamera";
 import { Canvas as DiagramSurface, useFrame } from "@react-three/fiber";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type {
 	DirectionalLight as DirectionalLightType,
 	PerspectiveCamera as PerspectiveCameraType,
@@ -14,6 +14,7 @@ import { CardFocusScene } from "@/cards/CardFocusScene";
 import { useCardFocus } from "@/cards/CardFocusContext";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Loading } from "@/components/Loading";
+import { mapSelectionStore, useSelectedMap, type SelectedMap } from "@/graphql/sampleStore";
 import { currentTheme } from "@/theme/theme";
 import styles from "./MapDiagram.module.css";
 import { MapDisplay } from "./MapDisplay";
@@ -47,6 +48,27 @@ export function MapDiagram() {
 	const { focusedIds } = useCardFocus();
 	const isFocused = focusedIds.length > 0;
 	const [isLoading, setIsLoading] = useState(true);
+	const [loadingChild, setLoadingChild] = useState<string | null>(null);
+	useEffect(() => {
+		const onLoading = (event: Event) =>
+			setLoadingChild((event as CustomEvent<string | null>).detail);
+		window.addEventListener("scryr-child-loading", onLoading);
+		const unsubscribe = mapSelectionStore.subscribe(() => {
+			const selected = mapSelectionStore.get().id;
+			setLoadingChild((target) => (selected === target ? target : null));
+		});
+		return () => {
+			unsubscribe();
+			window.removeEventListener("scryr-child-loading", onLoading);
+		};
+	}, []);
+	const selected = useSelectedMap();
+	const [readyMap, setReadyMap] = useState<SelectedMap>();
+	const onDiagramReady = useCallback((map: SelectedMap) => {
+		setReadyMap(map);
+		const id = map.id;
+		setLoadingChild((target) => (target === id ? null : target));
+	}, []);
 	const { lighting, view } = currentTheme.appearance;
 	const cameraRef = useRef<PerspectiveCameraType>(null);
 
@@ -120,7 +142,7 @@ export function MapDiagram() {
 				/>
 				<MovingThemeLight />
 				<CardFocusScene>
-					<MapDisplay onLoadingChange={setIsLoading} />
+					<MapDisplay onLoadingChange={setIsLoading} onDiagramReady={onDiagramReady} />
 				</CardFocusScene>
 				<OrbitControls
 					enabled={!isFocused}
@@ -131,6 +153,20 @@ export function MapDiagram() {
 					minPolarAngle={0}
 				/>
 			</DiagramSurface>
+			<div
+				aria-hidden="true"
+				className={styles.childCover}
+				data-loading-child={loadingChild ?? undefined}
+				data-returning-parent={
+					selected.returnFromBlock && !loadingChild
+						? readyMap === selected
+							? "revealing"
+							: "waiting"
+						: undefined
+				}
+			>
+				{loadingChild && <Loading />}
+			</div>
 			{isLoading && (
 				<div className={styles.loading} style={{ color: "var(--foreground)" }}>
 					<Loading />

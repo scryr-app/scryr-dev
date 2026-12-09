@@ -18,6 +18,7 @@ pub(super) type GeneratedManifestMapRow = (
     String,
     Option<String>,
     String,
+    bool,
 );
 
 /// SQL database pool used for generated manifest persistence.

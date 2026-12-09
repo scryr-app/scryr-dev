@@ -2,6 +2,7 @@ import { PerspectiveCamera, Spherical, Vector3 } from "three";
 import type { OrbitControls } from "three-stdlib";
 import { currentTheme } from "@/theme/theme";
 
+import { blockCameraPath, BLOCK_TRANSITION_MS } from "./blockCameraPath";
 import { type FocusBlock, getBlockFocus } from "./blockFocus";
 import { getFocusViewport } from "./focusViewport";
 
@@ -14,26 +15,38 @@ const registeredBlocks = new Map<string, FocusBlock>();
 export const cameraStore = {
 	controls: null as OrbitControls | null,
 
-	async enterBlock(id: string) {
+	async enterBlock(id: string, signal: AbortSignal, onInside: () => void) {
 		const ctrl = this.controls;
 		const block = registeredBlocks.get(id);
-		if (!ctrl || !block || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+		if (!ctrl || !block || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+			if (!signal.aborted) onInside();
+			return;
+		}
+
 		const start = ctrl.object.position.clone();
 		const target = ctrl.target.clone();
-		const destination = new Vector3(...block.position);
-		const direction = start.clone().sub(target).normalize();
-		const end = destination
-			.clone()
-			.addScaledVector(direction, Math.max(block.width, block.height) * 1.1);
+		const center = new Vector3(...block.position);
+		const move = blockCameraPath(ctrl, start, target, center, block);
+		const restore = () => {
+			if (this.controls !== ctrl) return;
+			ctrl.target.copy(target);
+			ctrl.object.position.copy(start);
+			ctrl.update();
+		};
+		signal.addEventListener("abort", restore, { once: true });
 		const began = performance.now();
+		let entered = false;
 		await new Promise<void>((resolve) => {
 			const step = (now: number) => {
-				const progress = Math.min(1, (now - began) / 1200);
-				const eased = progress * progress * (3 - 2 * progress);
-				ctrl.object.position.lerpVectors(start, end, eased);
-				ctrl.target.lerpVectors(target, destination, eased);
-				ctrl.update();
-				if (progress < 1 && this.controls === ctrl) requestAnimationFrame(step);
+				if (signal.aborted || this.controls !== ctrl) return resolve();
+				// Frame the selected building first, then cross its surface.
+				const progress = Math.min(1, (now - began) / BLOCK_TRANSITION_MS);
+				move(progress);
+				if (!entered && progress >= 0.8) {
+					entered = true;
+					onInside();
+				}
+				if (progress < 1) requestAnimationFrame(step);
 				else resolve();
 			};
 			requestAnimationFrame(step);
