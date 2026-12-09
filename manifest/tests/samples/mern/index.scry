@@ -46,7 +46,7 @@ react_block = Manifest(
     icon="🌐",
     classification=Classification.public_ui,
     tags=["user_interface"],
-    forges=[mern_forge.name],
+    forges=[mern_forge],
     connections=[Manifest(name="Express")],
     info=Info(
         description=Markdown(
@@ -153,7 +153,7 @@ redis_pubsub_block = Manifest(
     name="Redis Pub/Sub",
     classification=Classification.queue,
     tags=["user_interface"],
-    forges=[mern_forge.name],
+    forges=[mern_forge],
     connections=[Manifest(name="Express"), Manifest(name="React")],
     info=Info(
         description=Markdown(
@@ -244,7 +244,7 @@ express_block = Manifest(
     name="Express",
     classification=Classification.internal_api,
     connections=[Manifest(name="MongoDB")],
-    forges=[mern_forge.name],
+    forges=[mern_forge],
     info=Info(
         description=Markdown(
             "### Application API\n"
@@ -340,7 +340,7 @@ mongo_block = Manifest(
     name="MongoDB",
     classification=Classification.database,
     connections=[Manifest(name="Express"), Manifest(name="React")],
-    forges=[mern_forge.name],
+    forges=[mern_forge],
     info=Info(
         description=Markdown(
             "### Primary application datastore\n"
@@ -436,7 +436,7 @@ angularjs_admin_block = Manifest(
     name="AngularJS Admin Console",
     icon="🛠️",
     classification=Classification.admin_ui,
-    forges=[mern_forge.name],
+    forges=[mern_forge],
     connections=[Manifest(name="Express")],
     info=Info(
         description=Markdown(
@@ -567,5 +567,5 @@ mern_terraform_managed_diagram = Diagram(
 
 mern_operability_diagram = Diagram(
     name="MERN Operability",
-    query=ManifestQuery(where={"info": {"metricTools": MetricTool.elk_stack}}),
+    query=ManifestQuery(metric_tools=MetricTool.elk_stack),
 )

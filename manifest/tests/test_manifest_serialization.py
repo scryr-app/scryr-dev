@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from pydantic import ValidationError
 
 from scryr.manifest import (
     Diagram,
@@ -17,6 +18,7 @@ from scryr.manifest import (
     Manifest,
     ManifestQuery,
 )
+from scryr.references import ForgeRef
 from scryr.types import (
     CalendarVersion,
     Classification,
@@ -223,19 +225,45 @@ def test_manifest_query_filters_by_nested_field_paths() -> None:
         info=Info(owners="frontend"),
     )
 
-    query = ManifestQuery(
-        where={"info": {"owners": "backend"}},
-        info__languages=ProgrammingLanguage.python,
-    )
+    query = ManifestQuery(where={"info": {"owners": "backend"}, "info__languages": "python"})
+    legacy = ManifestQuery.model_validate({"info__languages": ProgrammingLanguage.python})
+    assert legacy.filter([api, web]) == [api]
 
     assert query.filter([api, web]) == [api]
+
+
+def test_query_fields_validate_provider_and_language_domains() -> None:
+    """Enum domains reject incompatible input, including inside collection filters."""
+    with pytest.raises(ValidationError, match="deployments"):
+        ManifestQuery.model_validate({"deployments": [ProgrammingLanguage.python]})
+    with pytest.raises(ValidationError, match="languages"):
+        ManifestQuery.model_validate({"languages": "not-a-language"})
+
+    query = ManifestQuery.model_validate({"deployments": "terraform", "frameworks": "fastapi"})
+    assert query == ManifestQuery(
+        deployments=DeploymentTarget.terraform, frameworks=WebFramework.fastapi
+    )
+    assert ManifestQuery.model_validate_json(query.model_dump_json()) == query
+
+
+def test_query_matches_reference_names_and_serialized_links() -> None:
+    """Object and name bindings compare equally, including after JSON round-tripping."""
+    forge = Forge(name="Tools")
+    runbook = Link(site_name="Runbook", http_url=Url("https://example.org/runbook"))
+    api = Manifest(name="API", forges=[forge], info=Info(docs=[runbook], website=[runbook]))
+    worker = Manifest(name="Worker", forges=[ForgeRef(name="Tools")])
+    assert ManifestQuery(forges="Tools").filter([api, worker]) == [api, worker]
+    query = ManifestQuery(forges=forge, docs=runbook, website=[runbook])
+    assert ManifestQuery.model_validate_json(query.model_dump_json()).filter([api, worker]) == [api]
 
 
 def test_diagram_query_resolves_against_manifest_pool() -> None:
     """Diagram can use a query instead of an explicit manifest list."""
     web = Manifest(name="Web", languages=[ProgrammingLanguage.typescript])
     api = Manifest(name="API", languages=[ProgrammingLanguage.python])
-    diagram = Diagram(name="Python Services", query=Diagram.Query(languages="python"))
+    diagram = Diagram(
+        name="Python Services", query=Diagram.Query(languages=ProgrammingLanguage.python)
+    )
 
     data = diagram.to_dict(manifest_pool=[web, api])
 
@@ -247,7 +275,9 @@ def test_diagram_rejects_mixed_manifest_selection_modes() -> None:
     api = Manifest(name="API", languages=[ProgrammingLanguage.python])
 
     with pytest.raises(ValueError, match="either manifests or query"):
-        Diagram(name="Mixed", manifests=[api], query=ManifestQuery(languages="python"))
+        Diagram(
+            name="Mixed", manifests=[api], query=ManifestQuery(languages=ProgrammingLanguage.python)
+        )
 
 
 @pytest.mark.parametrize("classification", list(Classification))
