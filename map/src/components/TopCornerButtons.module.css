@@ -6,7 +6,7 @@
 	z-index: 1000;
 }
 .diagramControls {
-	composes: surface from "./MapControlSurface.module.css";
+	composes: floating from "./MapControlSurface.module.css";
 	display: flex;
 	align-items: center;
 	border-radius: calc(var(--radius) + 2px);

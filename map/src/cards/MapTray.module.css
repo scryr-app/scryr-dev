@@ -23,7 +23,7 @@
 	animation: slideUp 150ms ease-out;
 }
 .pill {
-	composes: surface from "../components/MapControlSurface.module.css";
+	composes: floating from "../components/MapControlSurface.module.css";
 	display: flex;
 	align-items: center;
 	gap: 0.125rem;
