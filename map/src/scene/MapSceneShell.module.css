@@ -3,3 +3,73 @@
 	min-width: 0;
 	height: 100%;
 }
+
+.panes {
+	position: relative;
+	display: grid;
+	grid-template-rows: minmax(0, 1fr);
+	height: 100%;
+}
+
+.panes[data-comparing="true"] {
+	/* Keep cards behind a glass-tinted card from showing through its text. */
+	--card-surface-underlay: var(--background);
+	grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.primary,
+.comparison {
+	position: relative;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+	isolation: isolate;
+}
+
+.primaryLabel,
+.comparisonLabel,
+.comparisonBack {
+	position: absolute;
+	z-index: 2;
+	top: 0.75rem;
+	padding: 0.35rem 0.65rem;
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	background: var(--popover);
+	color: var(--popover-foreground);
+	font-size: 0.8rem;
+	font-weight: 600;
+}
+
+.primaryLabel,
+.comparisonLabel {
+	right: 0.75rem;
+	pointer-events: none;
+}
+
+.comparisonBack {
+	left: 50%;
+	display: flex;
+	align-items: center;
+	gap: 0.35rem;
+	transform: translateX(-50%);
+}
+
+.comparisonBack:hover {
+	background: var(--accent);
+}
+
+.panes[data-comparing="true"]::after {
+	--divider-edge: color-mix(in oklab, var(--comparison-divider) 24%, transparent);
+	--divider-glass: color-mix(in oklab, var(--comparison-divider) 10%, transparent);
+	position: absolute;
+	z-index: 2;
+	inset: 50% 0 auto;
+	height: 6px;
+	transform: translateY(-50%);
+	background: linear-gradient(var(--divider-glass), transparent);
+	border-top: 1px solid var(--divider-edge);
+	backdrop-filter: blur(4px);
+	content: "";
+	pointer-events: none;
+}

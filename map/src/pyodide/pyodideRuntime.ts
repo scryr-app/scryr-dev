@@ -1,4 +1,5 @@
 import type { ManifestDocument, ManifestEnvelope } from "@/graphql/manifestDocument";
+import { diagramEnvironment } from "@/graphql/diagramEnvironment";
 
 export type PythonRunResult = { envelope: ManifestEnvelope; stdout: string };
 
@@ -46,6 +47,7 @@ export function runPythonDocument(
 		}
 		worker.postMessage({
 			entrypoint: document.entrypoint,
+			environment: diagramEnvironment(document.identifier),
 			files: document.files.map((file) =>
 				file.path === document.entrypoint ? { ...file, content: code } : file,
 			),

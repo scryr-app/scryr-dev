@@ -14,10 +14,13 @@ import {
 	Palette,
 	PencilLine,
 	Plus,
+	Rows2,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { cameraStore } from "@/camera";
+import type { SceneCamera } from "@/camera/cameraStore";
 import { Button } from "@/components/button";
+import { environmentLabels, type DiagramEnvironment } from "@/graphql/diagramEnvironment";
 import { ThemeOptions } from "@/theme/ThemeSwitcher";
 import { cn } from "@/utils";
 import { CardType } from "@/graphql/schema.generated";
@@ -71,20 +74,35 @@ const toolbarCards = [
 interface MapTrayProps {
 	isPyodideOpen: boolean;
 	onTogglePyodide: () => void;
+	comparisonCamera?: SceneCamera;
+	comparison?: {
+		options: DiagramEnvironment[];
+		selected?: DiagramEnvironment;
+		onSelect: (environment?: DiagramEnvironment) => void;
+	};
 }
 
-export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
+export function MapTray({
+	isPyodideOpen,
+	onTogglePyodide,
+	comparisonCamera,
+	comparison,
+}: MapTrayProps) {
 	const { activeCardType, toggleCard } = useMapTray();
 	const { cards, isSelecting, toggleSelection } = useCardFocus();
 	const hasChildDiagrams = cards.some(
-		({ id, blockId }) => id === getFocusCardId(blockId, CHILD_DIAGRAMS),
+		({ id, blockId, pane }) => id === getFocusCardId(blockId, CHILD_DIAGRAMS, pane),
 	);
 	const [themeOpen, setThemeOpen] = useState(false);
 	const [viewMenuOpen, setViewMenuOpen] = useState(false);
 	const [viewMode, setViewMode] = useState<"top-down" | "isometric" | null>("isometric");
-	const cameraAction = (action: () => void) => {
+	const moveCameras = (action: (camera: SceneCamera) => void) => {
+		action(cameraStore);
+		if (comparisonCamera) action(comparisonCamera);
+	};
+	const cameraAction = (action: (camera: SceneCamera) => void) => {
 		setViewMode(null);
-		action();
+		moveCameras(action);
 	};
 	const [hoveredControl, setHoveredControl] = useState<
 		| MapCardType
@@ -134,7 +152,7 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 								type="button"
 								onClick={() => {
 									setViewMode("top-down");
-									cameraStore.setTopDownView();
+									moveCameras((camera) => camera.setTopDownView());
 									setViewMenuOpen(false);
 								}}
 								className={cn(styles.viewOption, viewMode === "top-down" && styles.selected)}
@@ -145,7 +163,7 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 								type="button"
 								onClick={() => {
 									setViewMode("isometric");
-									cameraStore.setIsometricView();
+									moveCameras((camera) => camera.setIsometricView());
 									setViewMenuOpen(false);
 								}}
 								className={cn(styles.viewOption, viewMode === "isometric" && styles.selected)}
@@ -196,7 +214,7 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 							type="button"
 							className={styles.upButton}
 							{...holdAction(
-								() => cameraAction(() => cameraStore.rotateUp()),
+								() => cameraAction((camera) => camera.rotateUp()),
 								() => setHoveredControl(null),
 							)}
 							onMouseEnter={() => setHoveredControl("rotate-up")}
@@ -209,7 +227,7 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 							type="button"
 							className={styles.downButton}
 							{...holdAction(
-								() => cameraAction(() => cameraStore.rotateDown()),
+								() => cameraAction((camera) => camera.rotateDown()),
 								() => setHoveredControl(null),
 							)}
 							onMouseEnter={() => setHoveredControl("rotate-down")}
@@ -222,7 +240,7 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 							type="button"
 							className={styles.leftButton}
 							{...holdAction(
-								() => cameraAction(() => cameraStore.rotateLeft()),
+								() => cameraAction((camera) => camera.rotateLeft()),
 								() => setHoveredControl(null),
 							)}
 							onMouseEnter={() => setHoveredControl("rotate-left")}
@@ -235,7 +253,7 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 							type="button"
 							className={styles.rightButton}
 							{...holdAction(
-								() => cameraAction(() => cameraStore.rotateRight()),
+								() => cameraAction((camera) => camera.rotateRight()),
 								() => setHoveredControl(null),
 							)}
 							onMouseEnter={() => setHoveredControl("rotate-right")}
@@ -260,7 +278,7 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 							type="button"
 							className={styles.zoomInButton}
 							{...holdAction(
-								() => cameraAction(() => cameraStore.zoomIn()),
+								() => cameraAction((camera) => camera.zoomIn()),
 								() => setHoveredControl(null),
 							)}
 							onMouseEnter={() => setHoveredControl("zoom-in")}
@@ -273,7 +291,7 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 							type="button"
 							className={styles.zoomOutButton}
 							{...holdAction(
-								() => cameraAction(() => cameraStore.zoomOut()),
+								() => cameraAction((camera) => camera.zoomOut()),
 								() => setHoveredControl(null),
 							)}
 							onMouseEnter={() => setHoveredControl("zoom-out")}
@@ -316,7 +334,7 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 							type="button"
 							className={styles.upButton}
 							{...holdAction(
-								() => cameraAction(() => cameraStore.panUp()),
+								() => cameraAction((camera) => camera.panUp()),
 								() => setHoveredControl(null),
 							)}
 							onMouseEnter={() => setHoveredControl("pan-up")}
@@ -329,7 +347,7 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 							type="button"
 							className={styles.downButton}
 							{...holdAction(
-								() => cameraAction(() => cameraStore.panDown()),
+								() => cameraAction((camera) => camera.panDown()),
 								() => setHoveredControl(null),
 							)}
 							onMouseEnter={() => setHoveredControl("pan-down")}
@@ -342,7 +360,7 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 							type="button"
 							className={styles.leftButton}
 							{...holdAction(
-								() => cameraAction(() => cameraStore.panLeft()),
+								() => cameraAction((camera) => camera.panLeft()),
 								() => setHoveredControl(null),
 							)}
 							onMouseEnter={() => setHoveredControl("pan-left")}
@@ -355,7 +373,7 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 							type="button"
 							className={styles.rightButton}
 							{...holdAction(
-								() => cameraAction(() => cameraStore.panRight()),
+								() => cameraAction((camera) => camera.panRight()),
 								() => setHoveredControl(null),
 							)}
 							onMouseEnter={() => setHoveredControl("pan-right")}
@@ -433,29 +451,108 @@ export function MapTray({ isPyodideOpen, onTogglePyodide }: MapTrayProps) {
 					</Button>
 				</div>
 
-				<div className={styles.control}>
-					{(hoveredControl === "enlarge" || isSelecting) && (
-						<div className={styles.tooltip} role={isSelecting ? "status" : "tooltip"}>
-							{isSelecting ? "Select a card to enlarge · Esc to cancel" : "Enlarge Card"}
-						</div>
-					)}
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon"
-						className={cn(styles.trayButton, isSelecting && styles.selected)}
-						aria-label="Enlarge Card"
-						aria-pressed={isSelecting}
-						onClick={toggleSelection}
-						onMouseEnter={() => setHoveredControl("enlarge")}
-						onMouseLeave={() => setHoveredControl(null)}
-						onFocus={() => setHoveredControl("enlarge")}
-						onBlur={() => setHoveredControl(null)}
-					>
-						<Maximize2 size={18} />
-					</Button>
+				<div className={styles.focusControls}>
+					<div className={styles.control}>
+						{(hoveredControl === "enlarge" || isSelecting) && (
+							<div className={styles.tooltip} role={isSelecting ? "status" : "tooltip"}>
+								{isSelecting ? "Select a card to enlarge · Esc to cancel" : "Enlarge Card"}
+							</div>
+						)}
+						<Button
+							type="button"
+							variant="ghost"
+							size="icon"
+							className={cn(styles.trayButton, isSelecting && styles.selected)}
+							aria-label="Enlarge Card"
+							aria-pressed={isSelecting}
+							onClick={toggleSelection}
+							onMouseEnter={() => setHoveredControl("enlarge")}
+							onMouseLeave={() => setHoveredControl(null)}
+							onFocus={() => setHoveredControl("enlarge")}
+							onBlur={() => setHoveredControl(null)}
+						>
+							<Maximize2 size={18} />
+						</Button>
+					</div>
+					{comparison && <EnvironmentPicker {...comparison} />}
 				</div>
 			</div>
+		</div>
+	);
+}
+
+function EnvironmentPicker({
+	options,
+	selected,
+	onSelect,
+}: NonNullable<MapTrayProps["comparison"]>) {
+	const [open, setOpen] = useState(false);
+	const control = useRef<HTMLDivElement>(null);
+	const trigger = useRef<HTMLButtonElement>(null);
+	const panelId = useId();
+	useEffect(() => {
+		if (!open) return;
+		const onPointerDown = (event: PointerEvent) => {
+			if (!control.current?.contains(event.target as Node)) setOpen(false);
+		};
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key !== "Escape" || !control.current?.contains(event.target as Node)) return;
+			event.preventDefault();
+			event.stopPropagation();
+			setOpen(false);
+			trigger.current?.focus();
+		};
+		document.addEventListener("pointerdown", onPointerDown);
+		document.addEventListener("keydown", onKeyDown);
+		return () => {
+			document.removeEventListener("pointerdown", onPointerDown);
+			document.removeEventListener("keydown", onKeyDown);
+		};
+	}, [open]);
+
+	const pick = (environment?: DiagramEnvironment) => {
+		onSelect(environment);
+		setOpen(false);
+		trigger.current?.focus();
+	};
+
+	return (
+		<div className={styles.control} ref={control}>
+			<Button
+				ref={trigger}
+				type="button"
+				variant="ghost"
+				size="icon"
+				className={cn(styles.trayButton, (open || selected) && styles.selected)}
+				aria-label="Compare environments"
+				aria-expanded={open}
+				aria-controls={open ? panelId : undefined}
+				disabled={!options.length}
+				title={options.length ? "Compare environments" : "No other environments are available"}
+				onClick={() => setOpen((value) => !value)}
+			>
+				<Rows2 size={18} aria-hidden="true" />
+			</Button>
+			{open && (
+				<div id={panelId} className={cn(styles.viewMenu, styles.environmentMenu)}>
+					{options.map((environment) => (
+						<button
+							key={environment}
+							type="button"
+							className={cn(styles.viewOption, selected === environment && styles.selected)}
+							aria-pressed={selected === environment}
+							onClick={() => pick(environment)}
+						>
+							{environmentLabels[environment]}
+						</button>
+					))}
+					{selected && (
+						<button type="button" className={styles.viewOption} onClick={() => pick()}>
+							Remove comparison
+						</button>
+					)}
+				</div>
+			)}
 		</div>
 	);
 }

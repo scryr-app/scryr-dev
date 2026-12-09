@@ -5,6 +5,7 @@ import { CardSlot, getCardLayout } from "@/cards";
 import { CHILD_DIAGRAMS, type MapCardType } from "@/cards/cardTypes";
 import { useMapTray } from "@/cards/MapTrayContext";
 import { CardType } from "@/graphql/schema.generated";
+import { paneBlockId, useMapPane } from "@/scene/mapPane";
 
 export interface CardSlotsProps {
 	blockId: string;
@@ -43,6 +44,8 @@ export function CardSlots({
 	onCardSelect,
 }: CardSlotsProps) {
 	const { isSelecting, focusCard, focusedIds } = useCardFocus();
+	const { id: pane } = useMapPane();
+	const trayBlockId = paneBlockId(blockId, pane);
 	const hasFocus = focusedIds.length > 0;
 	const { previewCardForBlock, clearCardPreview } = useMapTray();
 	const cardLayout = getCardLayout(cards);
@@ -57,7 +60,10 @@ export function CardSlots({
 	// Focus changes the scene's hit filter, and a refreshed layout replaces hover targets.
 	// Neither guarantees a pointer-out event on the previous slot.
 	if (hover && (hasFocus || hover.layout !== slotKeys)) setHover(null);
-	useEffect(() => () => clearCardPreview(blockId), [blockId, clearCardPreview, hasFocus, slotKeys]);
+	useEffect(
+		() => () => clearCardPreview(trayBlockId),
+		[trayBlockId, clearCardPreview, hasFocus, slotKeys],
+	);
 
 	return (
 		<>
@@ -72,10 +78,10 @@ export function CardSlots({
 							event.stopPropagation();
 							if (hasFocus) return;
 							setHover({ layout: slotKeys, key });
-							previewCardForBlock(blockId, type, key);
+							previewCardForBlock(trayBlockId, type, key);
 						}}
 						onPointerOut={() => {
-							clearCardPreview(blockId, key);
+							clearCardPreview(trayBlockId, key);
 							setHover((current) => (current?.key === key ? null : current));
 						}}
 					>
@@ -84,7 +90,7 @@ export function CardSlots({
 							position={[blockHalfWidth + 0.035, 0, cardConfig.zOffset]}
 							onClick={(event) => {
 								event.stopPropagation();
-								if (isSelecting) focusCard(getFocusCardId(blockId, key));
+								if (isSelecting) focusCard(getFocusCardId(blockId, key, pane));
 								else onCardSelect(type, key);
 							}}
 						>
@@ -97,7 +103,7 @@ export function CardSlots({
 							/>
 						</mesh>
 						<CardSlot
-							focusId={getFocusCardId(blockId, key)}
+							focusId={getFocusCardId(blockId, key, pane)}
 							config={cardConfig}
 							cardWidth={cardWidth}
 							cardHeight={cardHeight}

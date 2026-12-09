@@ -65,6 +65,25 @@ it("refreshes metadata and removes unavailable cards after an edit", () => {
 	expect(result.current.expandedId).toBeNull();
 	expect(result.current.cards[0].label).toBe("updated");
 });
+
+it("keeps identical cards from two environments registered independently", () => {
+	const { result } = setup();
+	const pane = "comparison";
+	const comparison = {
+		...cards[0],
+		id: getFocusCardId(cards[0].blockId, CardType.Info, pane),
+		pane,
+	};
+	act(() => {
+		result.current.registerCards([comparison], pane);
+		result.current.focusCard(cards[0].id);
+		result.current.addCard(comparison.id);
+	});
+	expect(result.current.focusedIds).toEqual([cards[0].id, comparison.id]);
+	act(() => result.current.registerCards([], pane));
+	expect(result.current.focusedIds).toEqual([cards[0].id]);
+	expect(result.current.cards).toEqual(cards);
+});
 it("clears focus and its catalog when changing diagrams", () => {
 	const { result } = setup();
 	act(() => result.current.focusCard(cards[0].id));

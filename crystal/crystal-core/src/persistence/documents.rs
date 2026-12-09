@@ -4,7 +4,7 @@ use super::{
     write_rows::ManifestWriteRows,
 };
 use crate::{
-    generated_manifest_envelope::ManifestSourceFile,
+    generated_manifest_envelope::{Environment, ManifestSourceFile},
     manifest::{ArtifactKind, ManifestRequestContext, UpsertGeneratedManifestInput},
 };
 use serde::{Deserialize, Serialize};
@@ -66,10 +66,12 @@ pub async fn read_document(
         .ok_or("Selected diagram no longer exists")?;
     let mut rows = Vec::new();
     let mut files = None;
-    for map in maps
-        .iter()
-        .filter(|m| m.folder_path == selected.folder_path && m.file_name == selected.file_name)
-    {
+    let environment = Environment::from_diagram_identifier(&selected.scry_identifier);
+    for map in maps.iter().filter(|m| {
+        m.folder_path == selected.folder_path
+            && m.file_name == selected.file_name
+            && Environment::from_diagram_identifier(&m.scry_identifier) == environment
+    }) {
         let (_, content, _) = read_store::read_by_scry_identifier(pool, org, &map.id)
             .await?
             .ok_or("Diagram changed while reading source; reload")?;
@@ -114,7 +116,7 @@ fn verify_snapshot(
 ) -> Result<(), String> {
     let own: Vec<_> = rows
         .iter()
-        .filter(|r| r.2 == doc.folder_path && r.3 == doc.entrypoint)
+        .filter(|r| belongs_to_document(r, doc))
         .cloned()
         .collect();
     if revision(&(org, &own)) != doc.revision {
@@ -158,6 +160,13 @@ pub fn prepare_save(
     let content = serde_json::to_string(envelope).map_err(|e| e.to_string())?;
     let maps = crate::generation::map_artifacts_from_manifest_json(&content, &doc.key)
         .map_err(|e| e.to_string())?;
+    let environment = Environment::from_diagram_identifier(&doc.identifier);
+    if maps
+        .iter()
+        .any(|map| map.map_metadata.environment != environment)
+    {
+        return Err("The saved source must use the selected deployment".into());
+    }
     maps.into_iter()
         .map(|map| {
             super::manifest_envelope::parse_manifest_envelope(
@@ -302,11 +311,17 @@ fn obsolete<'a>(
 ) -> Vec<&'a DocumentRow> {
     rows.iter()
         .filter(|r| {
-            r.2 == doc.folder_path
-                && r.3 == doc.entrypoint
+            belongs_to_document(r, doc)
                 && !inputs
                     .iter()
                     .any(|i| i.scry_identifier.as_ref() == Some(&r.1))
         })
         .collect()
+}
+
+fn belongs_to_document(row: &DocumentRow, doc: &ManifestDocument) -> bool {
+    row.2 == doc.folder_path
+        && row.3 == doc.entrypoint
+        && Environment::from_diagram_identifier(&row.1)
+            == Environment::from_diagram_identifier(&doc.identifier)
 }

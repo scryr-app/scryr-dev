@@ -7,11 +7,13 @@ import {
 	useGetChildDiagramBlocksQuery,
 } from "@/graphql/generated";
 import { cameraStore } from "@/camera";
+import type { SceneCamera } from "@/camera/cameraStore";
 import { graphqlFetcher } from "@/graphql/client";
 import { GetBlocksDocument, type GetBlocksQuery } from "@/graphql/generated";
 import { normalizeBlock } from "@/graphql/useBlocksData";
 import { mapLayoutQuery } from "@/scene/useMapLayout";
 import type { LayoutView } from "@/scene/layoutOverview";
+import type { MapPaneNavigation } from "@/scene/mapPane";
 import { mapSelectionStore } from "@/graphql/sampleStore";
 import { blockWallColor, sceneLabelColor } from "@/theme/sceneColors";
 import { useTheme } from "@/theme/theme";
@@ -25,6 +27,8 @@ export interface ChildDiagramCatalog {
 	view: LayoutView;
 	parent: DiagramOption;
 	diagrams: DiagramOption[];
+	navigation?: MapPaneNavigation;
+	camera?: SceneCamera;
 }
 
 type ChildBlock = GetChildDiagramBlocksQuery["blocks"][number];
@@ -161,29 +165,33 @@ export function ChildDiagramsCard({
 		if (!catalog || opening) return;
 		setOpening(diagram.id);
 		setNavigationError(false);
-		const origin = mapSelectionStore.get();
+		const { navigation, camera = cameraStore } = catalog;
+		const store = navigation?.store ?? mapSelectionStore;
+		const events = navigation?.events ?? window;
+		const origin = store.get();
 		const variables = { scryIdentifier: diagram.scryIdentifier || diagram.id };
 		const motion = new AbortController();
 		const cover = (target: string | null) =>
-			window.dispatchEvent(new CustomEvent("scryr-child-loading", { detail: target }));
-		const unsubscribe = mapSelectionStore.subscribe(() => {
-			if (mapSelectionStore.get() !== origin) {
+			events.dispatchEvent(new CustomEvent("scryr-child-loading", { detail: target }));
+		const unsubscribe = store.subscribe(() => {
+			if (store.get() !== origin) {
 				motion.abort();
 				cover(null);
 			}
 		});
-		window.dispatchEvent(new Event("scryr-enter-child"));
+		events.dispatchEvent(new Event("scryr-enter-child"));
 		try {
 			await Promise.all([
-				cameraStore.enterBlock(blockName, motion.signal, () => cover(variables.scryIdentifier)),
+				camera.enterBlock(blockName, motion.signal, () => cover(variables.scryIdentifier)),
 				queryClient.ensureQueryData({
 					...childBlocksQuery(variables.scryIdentifier),
 					revalidateIfStale: true,
 				}),
 			]);
-			if (mapSelectionStore.get() !== origin) return;
+			if (store.get() !== origin) return;
 			unsubscribe();
-			selectDiagram(diagram, { map: catalog.parent, block: blockName });
+			if (navigation) navigation.open(diagram, blockName);
+			else selectDiagram(diagram, { map: catalog.parent, block: blockName });
 		} catch {
 			motion.abort();
 			cover(null);

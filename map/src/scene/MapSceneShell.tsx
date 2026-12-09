@@ -7,7 +7,16 @@ import { MapTrayProvider } from "@/cards/MapTrayContext";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { PyodideConsole } from "@/components/PyodideConsole";
 import { TopCornerButtons } from "@/components/TopCornerButtons";
+import { createCameraStore } from "@/camera/cameraStore";
+import {
+	environmentComparison,
+	environmentLabels,
+	type DiagramEnvironment,
+} from "@/graphql/diagramEnvironment";
+import { useGetScryrMapsQuery } from "@/graphql/generated";
+import { useSelectedMap } from "@/graphql/sampleStore";
 import { useTheme } from "@/theme/theme";
+import { ComparisonDiagram } from "./ComparisonDiagram";
 import { MapDiagram } from "./MapDiagram";
 import styles from "./MapSceneShell.module.css";
 
@@ -28,6 +37,29 @@ function MapSceneContent({ header }: MapSceneShellProps) {
 	const isFocused = focusedIds.length > 0;
 	const chromeStyle = { display: isFocused ? "none" : "contents" };
 	const theme = useTheme();
+	const selected = useSelectedMap();
+	const { data } = useGetScryrMapsQuery(undefined, { enabled: false });
+	const maps = data?.scryrMaps ?? [];
+	const active = maps.find((map) => (map.scryIdentifier || map.id) === selected.id);
+	const available = environmentComparison(active, maps);
+	const document =
+		active &&
+		JSON.stringify([
+			active.clerkOrgId,
+			active.folderPath.replace(/(?:^|\/)@(dev|staging|qa|prod)$/, ""),
+			active.fileName,
+		]);
+	const [comparisonSelection, setComparisonSelection] = useState<{
+		document: string;
+		environment: DiagramEnvironment;
+	}>();
+	const [comparisonCamera] = useState(createCameraStore);
+	const comparisonEnvironment =
+		document === comparisonSelection?.document ? comparisonSelection?.environment : undefined;
+	const comparison = available?.options.find(
+		({ environment }) => environment === comparisonEnvironment,
+	);
+	const environment = available?.environment;
 	const [isPyodideOpen, setIsPyodideOpen] = useState(true);
 	const [pyodidePanelWidth, setPyodidePanelWidth] = useState(() => {
 		if (typeof window === "undefined") {
@@ -61,10 +93,47 @@ function MapSceneContent({ header }: MapSceneShellProps) {
 				</div>
 				<div className={styles.scene}>
 					<div style={chromeStyle}>{header}</div>
-					<MapDiagram key={theme.id} />
+					<div className={styles.panes} data-comparing={Boolean(comparison)}>
+						{comparison && (
+							<ComparisonDiagram
+								key={`${comparison.map.clerkOrgId}:${comparison.map.id}`}
+								map={comparison.map}
+								environment={comparison.environment}
+								camera={comparisonCamera}
+								themeId={theme.id}
+								hideControls={isFocused}
+							/>
+						)}
+						<section
+							key="primary"
+							className={styles.primary}
+							aria-label={
+								comparison && environment
+									? `${environmentLabels[environment]} environment`
+									: undefined
+							}
+						>
+							<MapDiagram key={theme.id} />
+							{comparison && environment && (
+								<span className={styles.primaryLabel}>{environmentLabels[environment]}</span>
+							)}
+						</section>
+					</div>
 					<div style={chromeStyle}>
 						<ErrorBoundary name="MapTray" fallback={null}>
-							<MapTray isPyodideOpen={isPyodideOpen} onTogglePyodide={togglePyodide} />
+							<MapTray
+								isPyodideOpen={isPyodideOpen}
+								onTogglePyodide={togglePyodide}
+								comparisonCamera={comparison ? comparisonCamera : undefined}
+								comparison={{
+									options: available?.options.map(({ environment }) => environment) ?? [],
+									selected: comparison ? comparisonEnvironment : undefined,
+									onSelect: (environment) =>
+										setComparisonSelection(
+											document && environment ? { document, environment } : undefined,
+										),
+								}}
+							/>
 						</ErrorBoundary>
 						<ErrorBoundary name="TopCornerButtons" fallback={null}>
 							<TopCornerButtons isPyodideOpen={isPyodideOpen} onTogglePyodide={togglePyodide} />

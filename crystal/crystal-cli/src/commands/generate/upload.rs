@@ -60,6 +60,10 @@ pub(crate) async fn persist_generated_artifacts(
     )
     .await?;
     for artifact in context.map_artifacts {
+        let folder = artifact.map_metadata.environment.map_or_else(
+            || context.manifest_location.group.clone(),
+            |environment| environment.scope_folder(&context.manifest_location.group),
+        );
         execute_upsert_generated_manifest_mutation(
             &client,
             context.graphql_url,
@@ -68,7 +72,7 @@ pub(crate) async fn persist_generated_artifacts(
             UpsertGeneratedManifestInput {
                 artifact_kind: ArtifactKind::Value,
                 artifact_key: artifact.artifact_key,
-                folder_path: Some(context.manifest_location.group.clone()),
+                folder_path: Some(folder),
                 file_name: Some(context.manifest_location.file_name.clone()),
                 scry_identifier: Some(artifact.map_metadata.scry_identifier),
                 name: Some(artifact.map_metadata.name),

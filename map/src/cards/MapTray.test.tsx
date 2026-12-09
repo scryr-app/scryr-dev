@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
+import { cameraStore, createCameraStore } from "@/camera/cameraStore";
 import { MapTray } from "./MapTray";
 import { MapTrayProvider } from "./MapTrayContext";
 
@@ -34,6 +35,39 @@ it.each([
 	fireEvent.mouseLeave(camera);
 	fireEvent.mouseEnter(screen.getByRole("button", { name: "Select map view" }));
 	expect(screen.queryByText(label)).toBeNull();
+});
+
+it("places environment comparison next to focus and sends view changes to both panes", () => {
+	const comparisonCamera = createCameraStore();
+	const onSelect = vi.fn();
+	const primaryView = vi.spyOn(cameraStore, "setTopDownView");
+	const comparisonView = vi.spyOn(comparisonCamera, "setTopDownView");
+	render(
+		<MapTrayProvider>
+			<MapTray
+				isPyodideOpen={false}
+				onTogglePyodide={vi.fn()}
+				comparisonCamera={comparisonCamera}
+				comparison={{ options: ["staging", "prod"], selected: "staging", onSelect }}
+			/>
+		</MapTrayProvider>,
+	);
+	const trigger = screen.getByRole("button", { name: "Compare environments" });
+	expect(trigger.parentElement?.previousElementSibling?.querySelector("button")?.ariaLabel).toBe(
+		"Enlarge Card",
+	);
+	fireEvent.click(trigger);
+	fireEvent.click(screen.getByRole("button", { name: "Prod" }));
+	expect(onSelect).toHaveBeenLastCalledWith("prod");
+	fireEvent.click(trigger);
+	fireEvent.click(screen.getByRole("button", { name: "Remove comparison" }));
+	expect(onSelect).toHaveBeenLastCalledWith(undefined);
+
+	fireEvent.click(screen.getByRole("button", { name: "Select map view" }));
+	fireEvent.click(screen.getByRole("button", { name: "Top Down" }));
+	expect(primaryView).toHaveBeenCalledOnce();
+	expect(comparisonView).toHaveBeenCalledOnce();
+	primaryView.mockRestore();
 });
 
 it("orders the six primary card controls and keeps Enlarge Card at the end of the toolbar", () => {

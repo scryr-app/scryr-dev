@@ -160,6 +160,15 @@ cards to their original slots. The editor and normal toolbar reappear with their
 previous state. Opening focus again starts with one card.
 Clicking a focused card’s title or its close button also returns to the regular canvas.
 
+## Compare deployment environments
+
+Publish each deployment's `index.scry` with its own `SCRYR_DEPLOYMENT` value.
+Use the same diagram variable name across deployments. Open a published
+environment in Map and click **Compare environments** beside **Enlarge Card**.
+Choose another published environment to open it above the current map. The dock
+changes card types, camera controls, and theme in both views. Remove the
+comparison to return to the full-height map.
+
 ## UI styles
 
 DOM components use colocated `*.module.css` files imported as `styles`. Keep

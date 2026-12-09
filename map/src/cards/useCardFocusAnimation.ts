@@ -1,17 +1,16 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { Group, PerspectiveCamera, Quaternion, Vector3 } from "three";
-import { useCardFocus } from "./CardFocusContext";
+import { useVisiblePaneCards } from "./CardFocusContext";
 import { useCardForeground } from "./CardFocusScene";
 import { getCardFocusLayout } from "./cardFocusLayout";
 
 /** Moves the card in its existing parent, preserving both mesh identity and content. */
 export function useCardFocusAnimation(id: string, width: number, height: number, zOffset: number) {
 	const ref = useRef<Group>(null);
-	const { focusedIds, expandedId } = useCardFocus();
+	const visibleIds = useVisiblePaneCards();
 	const foreground = useCardForeground();
 	const size = useThree((state) => state.size);
-	const visibleIds = expandedId ? [expandedId] : focusedIds;
 	const index = visibleIds.indexOf(id);
 	const layout = useMemo(
 		() => getCardFocusLayout(size.width, size.height, visibleIds.length, width / height),

@@ -117,6 +117,47 @@ product = Diagram(
 
 Use `ManifestQuery(where=filters)` when the field paths come from external data.
 
+## Deployment environments
+
+Keep an `index.scry` in each deployment checkout or directory. Use the same
+diagram variable names across the versions so Map can compare them. Set
+`SCRYR_DEPLOYMENT` to `dev`, `staging`, `qa`, or `prod` when publishing and
+collecting data for that version.
+
+```sh
+SCRYR_DEPLOYMENT=staging scryr push --manifest-dir deployments/staging
+SCRYR_DEPLOYMENT=staging scryr collect api-tests --manifest-dir deployments/staging
+```
+
+Pass `current_environment()` to any typed factory that needs deployment-specific
+card content or collector settings.
+
+```python
+from scryr import Diagram, Environment, JUnitCollector, Manifest, current_environment
+
+
+def api_manifest(environment: Environment) -> Manifest:
+    return Manifest(
+        manifest_id="orders-api",
+        name="Orders API",
+        description=f"Orders API in {environment}",
+        collectors=[
+            JUnitCollector(name="api-tests", report_path=f"reports/{environment}/junit.xml")
+        ],
+    )
+
+
+api = api_manifest(current_environment())
+orders = Diagram(name="Orders", manifests=[api])
+```
+
+Scryr scopes report history, child-diagram links, and local Runtime service
+identities to the deployment during export. Start a local Runtime runner with
+the same `SCRYR_DEPLOYMENT` as the environment represented by its services.
+Unscoped executions keep existing diagram, service, and report identities and
+`current_environment()` returns `Environment.DEV`. Python callers can supply an
+explicit deployment with `run_manifest_file(path, environment=Environment.QA)`.
+
 ## Card types
 
 Use `Manifest.card_types` to choose which cards appear on a block. The supported

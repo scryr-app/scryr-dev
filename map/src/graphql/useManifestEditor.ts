@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { runPythonDocument } from "@/pyodide/pyodideRuntime";
 import { graphqlFetcher } from "./client";
+import { diagramEnvironment } from "./diagramEnvironment";
 import {
 	GetBlocksDocument,
 	type GetBlocksQuery,
@@ -16,7 +17,8 @@ export const EditorScope = createContext("local");
 type Draft = { document: ManifestDocument; code: string };
 const entrySource = (doc: ManifestDocument) =>
 	doc.files.find((file) => file.path === doc.entrypoint)?.content ?? "";
-const sourceKey = (doc: ManifestDocument) => JSON.stringify([doc.folderPath, doc.entrypoint]);
+const sourceKey = (doc: ManifestDocument) =>
+	JSON.stringify([doc.folderPath, doc.entrypoint, diagramEnvironment(doc.identifier)]);
 
 export function useManifestEditor(isOpen: boolean) {
 	const selected = useSelectedMap();

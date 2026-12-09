@@ -245,6 +245,90 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn deployment_variants_keep_separate_sources_and_blocks()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use crate::generated_manifest_envelope::Environment;
+        use crate::generation::map_artifacts_from_manifest_json;
+        use crate::manifest::{ManifestRequestContext, UpsertGeneratedManifestInput};
+        use serde_json::json;
+
+        let pool = test_sqlite_pool().await?;
+        let context = ManifestRequestContext {
+            clerk_user_id: "user".into(),
+            clerk_org_id: "org".into(),
+            clerk_org_slug: None,
+            clerk_org_role: Some("org:admin".into()),
+            clerk_org_permissions: vec![],
+        };
+        let envelope = |environment: Environment, source: &str| {
+            json!({
+                "files": [{"path": "index.scry", "content": source}],
+                "manifests": [{
+                    "name": "API",
+                    "manifestId": format!("api:environment:{}", environment.name()),
+                    "line_number": 1
+                }],
+                "diagrams": [{
+                    "name": "Commerce",
+                    "variable_name": "commerce",
+                    "environment": environment,
+                    "manifests": [{"name": "API"}]
+                }]
+            })
+        };
+        for (environment, source) in [
+            (Environment::Staging, "api = Manifest(name='API') # staging"),
+            (Environment::Prod, "api = Manifest(name='API') # production"),
+        ] {
+            let maps = map_artifacts_from_manifest_json(
+                &envelope(environment, source).to_string(),
+                "index",
+            )?;
+            for map in maps {
+                super::persist_generated_manifest(
+                    &pool,
+                    &UpsertGeneratedManifestInput {
+                        artifact_kind: ArtifactKind::Value,
+                        artifact_key: map.artifact_key,
+                        scry_identifier: Some(map.map_metadata.scry_identifier),
+                        name: Some(map.map_metadata.name),
+                        folder_path: Some(environment.scope_folder("")),
+                        file_name: Some("index.scry".into()),
+                        git_commit_sha: None,
+                        content: map.manifest_json,
+                    },
+                    &context,
+                )
+                .await?;
+            }
+        }
+
+        let staging = super::documents::read_document(&pool, "org", "commerce@staging").await?;
+        let edited = envelope(Environment::Staging, "api = Manifest(name='API') # revised");
+        assert!(
+            super::documents::prepare_save(&staging, &envelope(Environment::Prod, "wrong"))
+                .is_err()
+        );
+        let inputs = super::documents::prepare_save(&staging, &edited)?;
+        super::documents::save_document(&pool, &context, &staging, &inputs).await?;
+
+        let production = super::documents::read_document(&pool, "org", "commerce@prod").await?;
+        assert!(production.files[0].content.ends_with("# production"));
+        let blocks =
+            super::read_generated_manifest_json_by_scry_identifier(&pool, "org", "commerce@prod")
+                .await?;
+        assert_eq!(blocks[0]["manifestId"], "api:environment:prod");
+        let blocks = super::read_generated_manifest_json_by_scry_identifier(
+            &pool,
+            "org",
+            "commerce@staging",
+        )
+        .await?;
+        assert_eq!(blocks[0]["manifestId"], "api:environment:staging");
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn catalog_marks_only_children_linked_by_current_maps_in_the_same_org()
     -> Result<(), Box<dyn std::error::Error>> {
         use serde_json::json;

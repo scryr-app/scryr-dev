@@ -33,12 +33,14 @@ from .delivery import (
     GitHubRepository,
     RollbackPolicy,
 )
+from .environment import Environment
 from .github import ActionStatusEvent, GithubActionJob, GithubActionRun, GithubActionsLog
 from .metrics import MetricQuery, PrometheusSource, UpperLimit
 from .metrics_source import CredentialRef, PostHogSource
 from .performance import K6Performance
 from .references import DiagramRef, ForgeRef, ManifestRef
 from .runtime import (
+    current_environment,
     emit_diagram_values,
     emit_forge_values,
     emit_manifest_schema,
@@ -119,6 +121,7 @@ __all__ = [
     "DeploymentTarget",
     "Diagram",
     "DiagramRef",
+    "Environment",
     "Forge",
     "ForgeEnvDirective",
     "ForgeRef",
@@ -179,6 +182,7 @@ __all__ = [
     "Url",
     "Version",
     "WebFramework",
+    "current_environment",
     "emit_diagram_values",
     "emit_forge_values",
     "emit_manifest_schema",

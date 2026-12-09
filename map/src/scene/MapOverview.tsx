@@ -6,6 +6,7 @@ import { BLOCK_DIMENSIONS } from "@/block/dimensions";
 import { blockCameraPath, BLOCK_TRANSITION_MS } from "@/camera/blockCameraPath";
 import type { LayoutResult } from "./layout";
 import { getLayoutOverview, type LayoutView } from "./layoutOverview";
+import { useMapPane } from "./mapPane";
 
 /** Fit once per layout, leaving subsequent orbit, zoom and view switches alone. */
 export function MapOverview({
@@ -20,6 +21,7 @@ export function MapOverview({
 	const get = useThree((state) => state.get);
 	const camera = useThree((state) => state.camera);
 	const controls = useThree((state) => state.controls);
+	const { navigation } = useMapPane();
 	const finishedReturn = useRef(false);
 	useLayoutEffect(() => {
 		const { camera: activeCamera, controls: activeControls } = get();
@@ -43,6 +45,7 @@ export function MapOverview({
 				BLOCK_DIMENSIONS,
 			);
 			const began = performance.now();
+			const events = navigation?.events ?? window;
 			let frame = 0;
 			const stop = () => {
 				cancelAnimationFrame(frame);
@@ -56,16 +59,16 @@ export function MapOverview({
 			};
 			step(began);
 			orbit.addEventListener("start", stop);
-			window.addEventListener("scryr-enter-child", stop);
+			events.addEventListener("scryr-enter-child", stop);
 			return () => {
 				cancelAnimationFrame(frame);
 				orbit.removeEventListener("start", stop);
-				window.removeEventListener("scryr-enter-child", stop);
+				events.removeEventListener("scryr-enter-child", stop);
 			};
 		}
 		activeCamera.position.copy(overview.camera.position);
 		orbit.target.copy(overview.target);
 		orbit.update();
-	}, [get, camera, controls, layout, view, returnFromBlock]);
+	}, [get, camera, controls, layout, view, returnFromBlock, navigation]);
 	return null;
 }

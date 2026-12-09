@@ -1,4 +1,5 @@
 import runner from "./runDocument.py?raw";
+import type { diagramEnvironment } from "@/graphql/diagramEnvironment";
 import { browserSdkFiles } from "./sdkSources";
 
 const PYODIDE_CDN = "https://cdn.jsdelivr.net/pyodide/v314.0.0/full/";
@@ -15,6 +16,7 @@ const scope = self as unknown as {
 	onmessage: (
 		event: MessageEvent<{
 			entrypoint: string;
+			environment?: ReturnType<typeof diagramEnvironment>;
 			files: { path: string; content: string }[];
 		}>,
 	) => void;

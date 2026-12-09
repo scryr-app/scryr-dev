@@ -22,6 +22,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    PlainSerializer,
     StringConstraints,
     TypeAdapter,
     field_serializer,
@@ -137,6 +138,15 @@ class CardType(StrEnum):
 LocalServiceId = Annotated[
     str, Field(min_length=1, max_length=128, pattern=r"^[a-z0-9][a-z0-9._-]*$")
 ]
+ManifestId = Annotated[
+    str, Field(min_length=1, max_length=256, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$")
+]
+
+
+def _serialize_manifest_id(value: str, info: FieldSerializationInfo) -> ManifestId:
+    if isinstance(info.context, DocumentReferences):
+        return info.context.manifest_identifier(value)
+    return value
 
 
 class LocalService(_Section):
@@ -160,6 +170,12 @@ class LocalService(_Section):
         exclude_if=lambda value: value is None,
         description="Port inside the service when it differs from the health URL port",
     )
+
+    @field_serializer("id")
+    def _serialize_service_id(self, value: str, info: FieldSerializationInfo) -> LocalServiceId:
+        if isinstance(info.context, DocumentReferences):
+            return info.context.local_service_identifier(value)
+        return value
 
     @field_validator("start")
     @classmethod
@@ -601,10 +617,12 @@ class Connection(BaseModel):
     ) -> str:
         if isinstance(target, Diagram):
             if isinstance(info.context, DocumentReferences):
-                return info.context.diagram_identifiers[id(target)]
+                return info.context.diagram_identifier(info.context.diagram_identifiers[id(target)])
             msg = "Export the containing document to resolve a Diagram object to its variable name"
             raise ValueError(msg)
         if isinstance(target, DiagramRef):
+            if isinstance(info.context, DocumentReferences):
+                return info.context.diagram_identifier(target.identifier)
             return target.identifier
         return str(target.name)
 
@@ -623,11 +641,8 @@ class Manifest(BaseModel):
         validate_default=True,
     )
 
-    manifest_id: str | None = Field(
+    manifest_id: Annotated[ManifestId, PlainSerializer(_serialize_manifest_id)] | None = Field(
         default=None,
-        min_length=1,
-        max_length=256,
-        pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
         serialization_alias="manifestId",
         validation_alias=AliasChoices("manifest_id", "manifestId"),
         description="Stable, organization-scoped identity for operational history",

@@ -15,6 +15,7 @@ export function chromeTokens(palette: ConsolePalette, tones: ThemeAppearance["ca
 		"--accent-foreground": palette.text,
 		"--selection-surface": `color-mix(in srgb, ${palette.accent} 14%, ${palette.background})`,
 		"--border": `color-mix(in srgb, ${palette.text} 28%, ${palette.background})`,
+		"--comparison-divider": `oklab(from ${palette.text} l 0 0)`,
 		"--input": palette.muted,
 		"--ring": `color-mix(in srgb, ${palette.accent} 78%, ${palette.text})`,
 		"--destructive": tones.error.foreground,

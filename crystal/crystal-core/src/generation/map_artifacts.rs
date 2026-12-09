@@ -1,7 +1,7 @@
 //! Generated map artifact splitting for upload.
 
 use crate::generated_manifest_envelope::{
-    GeneratedDiagramRecord, GeneratedManifestEnvelope, GeneratedManifestRecord,
+    Environment, GeneratedDiagramRecord, GeneratedManifestEnvelope, GeneratedManifestRecord,
 };
 use std::collections::HashSet;
 
@@ -21,6 +21,8 @@ pub struct GeneratedMapMetadata {
     pub scry_identifier: String,
     /// Human-readable map name.
     pub name: String,
+    /// Deployment selected while executing the source, if any.
+    pub environment: Option<Environment>,
 }
 
 /// Derive upload artifacts from every declared Diagram in a generated envelope.
@@ -44,9 +46,13 @@ pub(crate) fn map_artifacts_from_manifest_json(
         )]);
     }
 
+    let environment = diagrams.first().and_then(|diagram| diagram.environment);
     let mut seen_identifiers = HashSet::new();
     let mut artifacts = Vec::new();
     for diagram in diagrams {
+        if diagram.environment != environment {
+            return Err("All diagrams in a manifest must use the same deployment".into());
+        }
         let map_metadata = map_metadata_from_diagram(diagram)?;
         if !seen_identifiers.insert(map_metadata.scry_identifier.clone()) {
             return Err(format!(
@@ -76,6 +82,7 @@ fn fallback_map_artifact(manifest_json: &str, fallback_identifier: &str) -> Gene
         map_metadata: GeneratedMapMetadata {
             scry_identifier: fallback_identifier.to_string(),
             name: fallback_identifier.to_string(),
+            environment: None,
         },
     }
 }
@@ -95,9 +102,14 @@ fn map_metadata_from_diagram(
         .filter(|value| !value.trim().is_empty())
         .ok_or_else(|| format!("Generated Diagram {scry_identifier} did not include a name"))?;
 
+    let scry_identifier = diagram.environment.map_or_else(
+        || scry_identifier.to_string(),
+        |environment| format!("{scry_identifier}@{}", environment.name()),
+    );
     Ok(GeneratedMapMetadata {
-        scry_identifier: scry_identifier.to_string(),
+        scry_identifier,
         name: name.to_string(),
+        environment: diagram.environment,
     })
 }
 
