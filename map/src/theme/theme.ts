@@ -41,6 +41,7 @@ export interface ThemeAttributes {
 	surfaceColor: string;
 	fontFace: string;
 	fontColor: string;
+	blockTitleStyle?: "plain" | "outlined";
 }
 
 export type DiagramMode = "light" | "dark";
@@ -92,6 +93,10 @@ export class Theme {
 
 	get fontColor(): string {
 		return this.attributes.fontColor;
+	}
+
+	get blockTitleStyle() {
+		return this.attributes.blockTitleStyle ?? "outlined";
 	}
 
 	get connectionColor(): string {
@@ -226,6 +231,7 @@ export const ThemePresets = {
 		mode: "light",
 		appearance: industrialAppearance,
 		console: forestConsole,
+		blockTitleStyle: "plain",
 	},
 	LightningNeon: {
 		...originalPalette,
@@ -235,6 +241,7 @@ export const ThemePresets = {
 		mode: "dark",
 		appearance: neonAppearance,
 		console: neonConsole,
+		blockTitleStyle: "plain",
 		backgroundColor: "#080611",
 		surfaceColor: "#111827",
 	},
@@ -282,6 +289,7 @@ export const ThemePresets = {
 		mode: "dark",
 		appearance: celestialAppearance,
 		console: celestialConsole,
+		blockTitleStyle: "plain",
 		backgroundColor: "#030a18",
 		surfaceColor: "#0b1830",
 		fontColor: "#f5efd8",

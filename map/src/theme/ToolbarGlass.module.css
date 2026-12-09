@@ -13,6 +13,11 @@
 	--input: rgb(255 255 255 / 42%);
 	--chrome-shadow: rgb(0 0 0 / 25%);
 	--glass-surface: rgb(0 0 0 / 40%);
+	--glass-floating-surface: rgb(14 20 29 / 46%);
+	--glass-reflection: rgb(211 232 255 / 8%);
+	--glass-rim: rgb(225 241 255 / 26%);
+	--glass-bevel: rgb(0 0 0 / 16%);
+	--glass-elevation-shadow: rgb(0 0 0 / 30%);
 	color: var(--foreground);
 	font-family: system-ui, sans-serif;
 }

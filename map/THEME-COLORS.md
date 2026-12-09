@@ -32,7 +32,7 @@ The seven presets expose 123 distinct CSS color properties on the document root.
 
 ## Controls
 
-The title and bottom toolbars use their own fixed palette in `src/theme/ToolbarGlass.module.css`. Their menus inherit that palette. Reduced-transparency mode uses a solid surface. The table below lists document-level control colors.
+The title bar and dock use their own fixed palette in `src/theme/ToolbarGlass.module.css`. The floating surface uses `--glass-floating-surface` for the base tint, `--glass-reflection` and `--glass-rim` for reflected light, and `--glass-bevel` and `--glass-elevation-shadow` for depth. Their menus inherit the toolbar palette. Reduced-transparency mode uses a solid surface. The table below lists document-level control colors.
 
 | Token                   | Industrial Forest                          | Luminous Crystal                           | Scholarly Grimoire                         | Celestial Observatory                      | Porcelain Reverie                          | Sunken Sanctuary                           | Velvet Oracle                              |
 | ----------------------- | ------------------------------------------ | ------------------------------------------ | ------------------------------------------ | ------------------------------------------ | ------------------------------------------ | ------------------------------------------ | ------------------------------------------ |
@@ -113,6 +113,8 @@ The title and bottom toolbars use their own fixed palette in `src/theme/ToolbarG
 | `--region-fill-10` | `#F5ECD0`         | `#F5ECD0`        | `#c4b18b`          | `#403d52`             | `#f1ecdf`         | `#3996a0`        | `#ddd0e5`     |
 
 ## Scene
+
+Industrial Forest, Luminous Crystal, and Celestial Observatory use `--scene-label-light` for plain white block titles without an outline.
 
 | Token                          | Industrial Forest        | Luminous Crystal | Scholarly Grimoire | Celestial Observatory | Porcelain Reverie | Sunken Sanctuary | Velvet Oracle |
 | ------------------------------ | ------------------------ | ---------------- | ------------------ | --------------------- | ----------------- | ---------------- | ------------- |

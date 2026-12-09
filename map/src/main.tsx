@@ -20,7 +20,6 @@ import { applyDocumentTheme, subscribeTheme } from "./theme/theme";
 import App from "./App.tsx";
 import { diagramHistory } from "./graphql/diagramNavigation";
 import { isLocalAuthMode } from "./auth/env.ts";
-import { isDebug } from "./utils/debug.ts";
 
 const match = <Case extends string, Result>(
 	caseKey: Case,
@@ -47,23 +46,20 @@ declare global {
 	}
 }
 
-const RouterDevtools = () =>
-	match(isDebug ? "enabled" : "disabled", {
-		enabled: () => (
-			<>
-				<ReactQueryDevtools buttonPosition="bottom-left" />
-				<TanStackRouterDevtools position="bottom-left" />
-			</>
-		),
-		disabled: () => null,
-	});
+const showTanStackDevtools =
+	import.meta.env.DEV && import.meta.env.VITE_TANSTACK_DEVTOOLS === "true";
 
 const createAppRouter = () => {
 	const rootRoute = createRootRoute({
 		component: () => (
 			<>
 				<Outlet />
-				<RouterDevtools />
+				{showTanStackDevtools && (
+					<>
+						<ReactQueryDevtools buttonPosition="bottom-left" />
+						<TanStackRouterDevtools position="bottom-left" />
+					</>
+				)}
 			</>
 		),
 	});

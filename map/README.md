@@ -67,6 +67,9 @@ These defaults come from the root `mise.toml`.
 
 Personal overrides should go in untracked `mise.local.toml` at the repository
 root.
+TanStack Router and Query Devtools are disabled by default. To enable both in
+local development, set `VITE_TANSTACK_DEVTOOLS=true`.
+
 Set `VITE_SCRYR_AUTH_MODE=clerk` only when building or testing a hosted
 Clerk-backed frontend.
 

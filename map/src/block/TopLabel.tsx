@@ -27,15 +27,18 @@ export interface TopLabelProps {
 export function TopLabel({ icon, name, fontColor, hh, width }: TopLabelProps) {
 	const label = `${icon}${name}`.replace(/\s+/g, " ").trim();
 	const maxLabelWidth = Math.max(0, width - TOP_LABEL_HORIZONTAL_PADDING);
+	const { blockTitleStyle, scene } = currentTheme;
+	const plain = blockTitleStyle === "plain";
 
 	return (
 		<Text
 			position={[0, hh + BLOCK_LABEL_LIFT, 0]}
 			rotation={[-Math.PI / 2, 0, 0]}
 			fontSize={TOP_LABEL_FONT_SIZE}
-			color={fontColor}
-			outlineWidth="2%"
-			outlineColor={sceneLabelOutline(currentTheme.scene, fontColor)}
+			color={plain ? scene["--scene-label-light"] : fontColor}
+			material-toneMapped={!plain}
+			outlineWidth={plain ? 0 : "6%"}
+			outlineColor={plain ? undefined : sceneLabelOutline(scene, fontColor)}
 			anchorX="center"
 			anchorY="middle"
 			whiteSpace="nowrap"
