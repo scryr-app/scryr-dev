@@ -1,15 +1,18 @@
 .panel {
+	composes: palette from "../theme/ToolbarGlass.module.css";
+	composes: floating from "./MapControlSurface.module.css";
+	/* Reserve the title bar and its Back to parent row before the first drag. */
+	--editor-start-top: 7.5rem;
 	position: fixed;
+	left: 1rem;
+	top: var(--editor-start-top);
 	z-index: 920;
 	display: flex;
-	height: calc(100vh - 6rem);
+	height: calc(100dvh - var(--editor-start-top) - 0.5rem);
 	max-height: 46rem;
-	max-width: calc(100vw - 1rem);
+	max-width: calc(100vw - 1.5rem);
 	overflow: hidden;
 	border-radius: 28px;
-	border: 1px solid color-mix(in oklab, currentColor 15%, transparent);
-	box-shadow: 0 25px 50px -12px var(--chrome-shadow);
-	backdrop-filter: blur(12px);
 }
 .content {
 	display: flex;
@@ -25,7 +28,7 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 0.5rem;
-	border-bottom: 1px solid color-mix(in oklab, currentColor 15%, transparent);
+	border-bottom: 1px solid var(--border);
 	padding: 0.75rem;
 }
 .header:active {
@@ -58,8 +61,9 @@
 	line-height: 1.25rem;
 }
 .conflict {
-	background: var(--warning-surface);
-	color: var(--warning);
+	border-inline-start: 3px solid var(--ring);
+	background: var(--selection-surface);
+	color: var(--foreground);
 }
 .editor {
 	min-height: 0;
@@ -67,7 +71,7 @@
 	overflow: hidden;
 }
 .footer {
-	border-top: 1px solid color-mix(in oklab, currentColor 15%, transparent);
+	border-top: 1px solid var(--border);
 	padding: 0.75rem;
 	font-size: 0.75rem;
 	line-height: 1rem;
@@ -93,7 +97,7 @@
 	display: inline-flex;
 	align-items: center;
 	border-radius: var(--radius);
-	border: 1px solid color-mix(in oklab, currentColor 15%, transparent);
+	border: 1px solid var(--border);
 	background: var(--accent);
 	padding: 0.375rem 0.625rem;
 	font-weight: 500;
@@ -115,24 +119,25 @@
 @media (hover: hover) {
 	.cancelButton:hover,
 	.reloadButton:hover {
-		border-color: color-mix(in oklab, currentColor 30%, transparent);
-		background: var(--accent);
+		border-color: var(--input);
+		background: var(--selection-surface);
 	}
 }
 .cancelButton:focus-visible,
 .reloadButton:focus-visible,
 .runButton:focus-visible {
 	outline: none;
-	box-shadow: 0 0 0 2px currentColor;
+	box-shadow: 0 0 0 2px var(--ring);
 }
 .runButton {
-	border-color: color-mix(in oklab, currentColor 20%, transparent);
+	border-color: var(--input);
+	background: var(--selection-surface);
 	font-weight: 600;
 	transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 @media (hover: hover) {
 	.runButton:hover {
-		filter: brightness(1.1);
+		border-color: var(--ring);
 	}
 }
 .runButton:focus-visible {

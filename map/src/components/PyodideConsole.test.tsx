@@ -67,7 +67,7 @@ it("labels the action Save and Run and groups source controls with the bottom st
 	expect(screen.queryByText(/Run saves/)).toBeNull();
 	expect(screen.queryByRole("button", { name: /Use .* theme/ })).toBeNull();
 });
-it("updates the console palette with each theme without remounting the editor", () => {
+it("updates the source theme without remounting the editor", () => {
 	consoleView();
 	const code = screen.getByTestId("code");
 	const panel = screen.getByRole("region", { name: "Manifest source editor" });
@@ -84,7 +84,6 @@ it("updates the console palette with each theme without remounting the editor", 
 
 		expect(screen.getByTestId("code")).toBe(code);
 		expect(code.getAttribute("data-theme")).toBe(id);
-		expect(panel.style.color).toBe("var(--editor-text)");
 		const expected = document.createElement("div");
 		expected.style.backgroundColor = "var(--editor-background)";
 		expect(code.parentElement?.style.backgroundColor).toBe(expected.style.backgroundColor);
@@ -114,6 +113,8 @@ it("drags by the title bar, bounds movement, and ends dragging on cancellation",
 	const bar = screen.getByTitle("Drag to move console");
 	bar.setPointerCapture = vi.fn();
 	vi.spyOn(panel, "getBoundingClientRect").mockReturnValue({
+		left: 16,
+		top: 120,
 		width: 480,
 		height: 500,
 	} as DOMRect);
@@ -121,7 +122,7 @@ it("drags by the title bar, bounds movement, and ends dragging on cancellation",
 	pointer(bar, "pointerdown", 100, 90);
 	pointer(window, "pointermove", 300, 130);
 	expect(panel.style.left).toBe("216px");
-	expect(panel.style.top).toBe("112px");
+	expect(panel.style.top).toBe("160px");
 	expect(screen.getByTestId("code")).toBe(code);
 	expect(document.body.style.cursor).toBe("grabbing");
 	pointer(window, "pointermove", 5000, 5000);
@@ -146,17 +147,22 @@ it("keeps title bar actions clickable and limits resizing at the moved right edg
 	const panel = screen.getByRole("region", { name: "Manifest source editor" });
 	const bar = screen.getByTitle("Drag to move console");
 	bar.setPointerCapture = vi.fn();
-	vi.spyOn(panel, "getBoundingClientRect").mockReturnValue({
-		width: 480,
-		height: 500,
-	} as DOMRect);
+	vi.spyOn(panel, "getBoundingClientRect").mockImplementation(
+		() =>
+			({
+				left: Number.parseFloat(panel.style.left) || 16,
+				top: 120,
+				width: 480,
+				height: 500,
+			}) as DOMRect,
+	);
 	const run = screen.getByRole("button", { name: "Save and Run" });
 	pointer(run, "pointerdown", 300, 90);
 	pointer(window, "pointermove", 400, 120);
 	pointer(window, "pointerup", 400, 120);
 	fireEvent.click(run);
 	expect(editor.run).toHaveBeenCalledOnce();
-	expect(panel.style.left).toBe("16px");
+	expect(panel.style.left).toBe("");
 	pointer(bar, "pointerdown", 100, 90);
 	pointer(window, "pointermove", 300, 90);
 	pointer(window, "pointerup", 300, 90);

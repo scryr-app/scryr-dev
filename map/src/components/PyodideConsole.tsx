@@ -41,20 +41,22 @@ export function PyodideConsole({
 }: PyodideConsoleProps) {
 	const editor = useManifestEditor(isOpen);
 	const theme = useTheme();
-	const [position, setPosition] = useState<PanelPosition>({ x: 16, y: 72 });
+	const [position, setPosition] = useState<PanelPosition | null>(null);
 	const panelRef = useRef<HTMLElement | null>(null);
 	const gesture = useRef<PanelGesture | null>(null);
 	const startGesture = (event: React.PointerEvent<HTMLElement>, kind: PanelGesture["kind"]) => {
-		if (event.button !== 0 || gesture.current) return;
+		const panel = panelRef.current;
+		if (event.button !== 0 || gesture.current || !panel) return;
+		const bounds = panel.getBoundingClientRect();
 		event.preventDefault();
 		event.currentTarget.setPointerCapture(event.pointerId);
 		gesture.current = {
 			pointerId: event.pointerId,
 			x: event.clientX,
 			y: event.clientY,
-			left: position.x,
-			top: position.y,
-			width: panelRef.current?.getBoundingClientRect().width ?? panelWidth,
+			left: bounds.left,
+			top: bounds.top,
+			width: bounds.width,
 			kind,
 			cursor: document.body.style.cursor,
 			userSelect: document.body.style.userSelect,
@@ -108,7 +110,7 @@ export function PyodideConsole({
 		if (!isOpen) return;
 		const keepVisible = () => {
 			const panel = panelRef.current;
-			if (panel) setPosition((current) => constrainPosition(current, panel));
+			if (panel) setPosition((current) => current && constrainPosition(current, panel));
 		};
 		keepVisible();
 		window.addEventListener("resize", keepVisible);
@@ -121,11 +123,9 @@ export function PyodideConsole({
 			aria-label="Manifest source editor"
 			data-camera-occluder
 			style={{
-				left: position.x,
-				top: position.y,
+				left: position?.x,
+				top: position?.y,
 				width: panelWidth,
-				backgroundColor: "var(--editor-panel)",
-				color: "var(--editor-text)",
 			}}
 			className={styles.panel}
 		>
@@ -190,10 +190,6 @@ export function PyodideConsole({
 								onClick={() => void editor.run()}
 								disabled={!editor.doc?.writable || editor.running || editor.conflict}
 								className={styles.runButton}
-								style={{
-									backgroundColor: "var(--editor-accent)",
-									color: "var(--editor-background)",
-								}}
 							>
 								{editor.running ? (
 									<LoaderCircle size={14} className={styles.spinner} />
