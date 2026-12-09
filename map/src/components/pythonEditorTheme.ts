@@ -9,6 +9,7 @@ export function createThemeExtensions(theme: Theme) {
 			{
 				"&": {
 					height: "100%",
+					colorScheme: theme.isDarkDiagram ? "dark" : "light",
 					backgroundColor: "var(--editor-background)",
 					color: "var(--editor-text)",
 					fontSize: "12px",
@@ -38,13 +39,13 @@ export function createThemeExtensions(theme: Theme) {
 				},
 				".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--editor-accent)" },
 				".cm-tooltip": {
-					border: `1px solid var(--editor-muted)`,
-					backgroundColor: "var(--editor-background)",
-					color: "var(--editor-text)",
+					border: "1px solid var(--border)",
+					backgroundColor: "var(--popover)",
+					color: "var(--popover-foreground)",
 				},
 				".cm-tooltip-autocomplete ul li[aria-selected]": {
-					backgroundColor: "var(--editor-selection)",
-					color: "var(--editor-text)",
+					backgroundColor: "var(--selection-surface)",
+					color: "var(--foreground)",
 				},
 				".cm-tooltip-autocomplete": { maxWidth: "320px" },
 			},

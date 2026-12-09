@@ -32,7 +32,7 @@ The seven presets expose 123 distinct CSS color properties on the document root.
 
 ## Controls
 
-The title bar and dock use their own fixed palette in `src/theme/ToolbarGlass.module.css`. The floating surface uses `--glass-floating-surface` for the base tint, `--glass-reflection` and `--glass-rim` for reflected light, and `--glass-bevel` and `--glass-elevation-shadow` for depth. Their menus inherit the toolbar palette. Reduced-transparency mode uses a solid surface. The table below lists document-level control colors.
+The title bar, dock, and editor chrome share a fixed palette in `src/theme/ToolbarGlass.module.css`. The floating surface uses `--glass-floating-surface` for the base tint, `--glass-reflection` and `--glass-rim` for reflected light, and `--glass-bevel` and `--glass-elevation-shadow` for depth. Their menus inherit the toolbar palette. Reduced-transparency mode uses a solid surface. The table below lists document-level control colors.
 
 | Token                   | Industrial Forest                          | Luminous Crystal                           | Scholarly Grimoire                         | Celestial Observatory                      | Porcelain Reverie                          | Sunken Sanctuary                           | Velvet Oracle                              |
 | ----------------------- | ------------------------------------------ | ------------------------------------------ | ------------------------------------------ | ------------------------------------------ | ------------------------------------------ | ------------------------------------------ | ------------------------------------------ |

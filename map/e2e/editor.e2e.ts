@@ -323,12 +323,15 @@ test("console controls align and the diagram menu stays above the editor", async
 	await page.screenshot({ path: test.info().outputPath("diagram-dropdown.png") });
 	await diagramTrigger.click();
 
-	const lightBackground = await panel.evaluate((el) => getComputedStyle(el).backgroundColor);
+	const source = panel.locator(".cm-editor");
+	const lightBackground = await source.evaluate((el) => getComputedStyle(el).backgroundColor);
+	const chrome = await panel.evaluate((el) => getComputedStyle(el).backgroundColor);
 	await page.getByRole("button", { name: "Choose diagram theme" }).click();
 	await page.getByRole("button", { name: /Scholarly Grimoire/ }).click();
 	await expect
-		.poll(() => panel.evaluate((el) => getComputedStyle(el).backgroundColor))
+		.poll(() => source.evaluate((el) => getComputedStyle(el).backgroundColor))
 		.not.toBe(lightBackground);
+	await expect(panel).toHaveCSS("background-color", chrome);
 	await expect(page.locator(".cm-content")).toContainText("from scryr");
 	await expect(runButton).toBeVisible();
 	await page.screenshot({ path: test.info().outputPath("console-dark.png") });

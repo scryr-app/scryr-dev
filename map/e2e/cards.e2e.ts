@@ -1253,6 +1253,18 @@ test("shows child components in a docked card and opens their diagram", async ({
 	await page.reload();
 	await expect(page).toHaveURL(/\?diagram=orders_detail$/);
 	const back = page.getByRole("button", { name: "Back to Orders Overview" });
+	const editorPanel = page.getByRole("region", { name: "Manifest source editor" });
+	await expect(editorPanel).toBeVisible();
+	for (const viewport of [
+		{ width: 760, height: 560 },
+		{ width: 1600, height: 1000 },
+	]) {
+		await page.setViewportSize(viewport);
+		const buttonBounds = await back.boundingBox();
+		const panelBounds = await editorPanel.boundingBox();
+		expect(panelBounds!.y).toBeGreaterThan(buttonBounds!.y + buttonBounds!.height);
+		expect(panelBounds!.y + panelBounds!.height).toBeLessThanOrEqual(viewport.height);
+	}
 	const toolbar = page
 		.getByRole("button", { name: "Show diagram editor", exact: true })
 		.or(page.getByRole("button", { name: "Hide diagram editor", exact: true }))
@@ -1314,6 +1326,13 @@ test("switches semantic colors across the scene, controls, cards, and editor", a
 	const chooser = page.getByRole("button", { name: "Choose diagram theme" });
 	let previous = "";
 	let toolbarInk: string[] | undefined;
+	const panel = page.getByRole("region", { name: "Manifest source editor" });
+	const editor = panel.locator(".cm-editor");
+	const toolbar = page
+		.getByRole("button", { name: /diagram editor$/i })
+		.first()
+		.locator("..");
+	let previousSource: string[] | undefined;
 	for (const name of [
 		"Industrial Forest",
 		"Luminous Crystal",
@@ -1341,6 +1360,28 @@ test("switches semantic colors across the scene, controls, cards, and editor", a
 				.first()
 				.evaluate((el) => getComputedStyle(el).getPropertyValue("--foreground")),
 		]);
+		for (const property of [
+			"background-color",
+			"background-image",
+			"box-shadow",
+			"border-top-color",
+			"backdrop-filter",
+			"color",
+		]) {
+			await expect(panel).toHaveCSS(
+				property,
+				await toolbar.evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop), property),
+			);
+		}
+		const source = await editor.evaluate((el) => [
+			getComputedStyle(el).color,
+			getComputedStyle(el).backgroundColor,
+		]);
+		if (previousSource) {
+			expect(source[0]).not.toBe(previousSource[0]);
+			expect(source[1]).not.toBe(previousSource[1]);
+		}
+		previousSource = source;
 		if (toolbarInk) expect(inks).toEqual(toolbarInk);
 		toolbarInk = inks;
 		const palette = await page.evaluate(() => {

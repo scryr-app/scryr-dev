@@ -139,7 +139,7 @@ Selection updates immediately and persists in `selectedTheme`. Legacy palette an
 `diagramMode` settings resolve to the corresponding complete theme. Changing themes
 rebuilds the 3D scene while keeping the editor, its draft, and map selection mounted.
 
-The Pyodide console follows each theme with coordinated syntax colors and surfaces. Console text uses 97% opacity (3% transparency).
+The editor frame and controls share the title bar and dock’s glass palette. The selected diagram theme supplies the source background, syntax colors, gutter, caret, and selection.
 
 Drag the console’s top bar to reposition it. Its controls remain clickable, and dragging and resizing keep the panel within the viewport.
 
