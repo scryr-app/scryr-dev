@@ -83,9 +83,9 @@ def test_types_respect_pydantic_constructor_coercion_and_strict_fields(tmp_path,
     service = tmp_path / "service.scry"
     entry.write_text("from service import collector, directive\n")
     valid_source = (
-        "from scryr import Collector, ForgeEnvDirective\n"
+        "from scryr import GitHubDeliveryCollector, ForgeEnvDirective\n"
         '\ndirective = ForgeEnvDirective(redact="true")\n'
-        'collector = Collector(name="delivery", every_seconds=5)\n'
+        'collector = GitHubDeliveryCollector(name="delivery", every_seconds=5)\n'
     )
     service.write_text(valid_source)
     assert run(entry, "--typecheck") == 0
@@ -119,3 +119,42 @@ def test_format_preserves_strings_that_resemble_internal_aliases(tmp_path) -> No
     )
     assert run(entry, "--format") == 0
     assert 'name="scryr_scry_2_my_service"' in entry.read_text()
+
+
+def test_named_collectors_typecheck_provider_specific_options(tmp_path, capsys) -> None:
+    """Expose incompatible fields and missing report paths while editing a manifest."""
+    entry = tmp_path / "index.scry"
+    entry.write_text(
+        "from scryr import HealthCollector, JUnitCollector\n"
+        'suite = JUnitCollector(name="unit", label="Unit tests")\n'
+        'checks = HealthCollector(name="checks", report_path="reports/checks.json")\n'
+    )
+    assert run(entry, "--typecheck") == 0
+    entry.write_text(
+        "from scryr import HealthCollector, JUnitCollector\n"
+        'suite = JUnitCollector(name="unit", github_path="src")\n'
+        'checks = HealthCollector(name="checks")\n'
+    )
+    assert run(entry, "--typecheck") == 1
+    diagnostics = capsys.readouterr().out
+    assert "github_path" in diagnostics
+    assert "report_path" in diagnostics
+
+
+def test_query_typecheck_reports_unknown_fields_and_wrong_enum(tmp_path, capsys) -> None:
+    """Catch mistyped filter names and enum domains before executing the manifest."""
+    entry = tmp_path / "index.scry"
+    entry.write_text(
+        "from scryr import DeploymentTarget, ManifestQuery\n"
+        'query = ManifestQuery(owners="Product", deployments=[DeploymentTarget.terraform])\n'
+    )
+    assert run(entry, "--typecheck") == 0
+    entry.write_text(
+        "from scryr import ManifestQuery, ProgrammingLanguage\n"
+        'bad_field = ManifestQuery(owenrs="Product")\n'
+        "bad_type = ManifestQuery(deployments=ProgrammingLanguage.python)\n"
+    )
+    assert run(entry, "--typecheck") == 1
+    diagnostics = capsys.readouterr().out
+    assert "owenrs" in diagnostics
+    assert "invalid-argument-type" in diagnostics

@@ -6,7 +6,6 @@ from scryr import (
     ActionsBuildSource,
     CardType,
     Classification,
-    Collector,
     Connection,
     ConnectionType,
     DeliveryEnvironment,
@@ -14,14 +13,18 @@ from scryr import (
     Forge,
     ForgeTool,
     GitHubDelivery,
+    GitHubDeliveryCollector,
     GitHubDeploymentSource,
     GitHubRepository,
+    HealthCollector,
     Info,
+    JUnitCollector,
     JUnitVerification,
     LocalService,
     Manifest,
     Markdown,
     ProgrammingLanguage,
+    TrivyCollector,
     TrivySecurity,
     WebFramework,
 )
@@ -35,6 +38,21 @@ scryr_forge = Forge(
     tools={"github-cli": ForgeTool(version="2.83.1")},
 )
 
+scryr_server = Manifest(
+    name="Scryr server",
+    classification=Classification.internal_api,
+    tags=["Standalone CLI"],
+    card_types=[CardType.INFO],
+    info=Info(
+        description=Markdown(
+            "GraphQL API, authentication, and persistence for Scryr diagrams.",
+        ),
+        languages=[ProgrammingLanguage.rust],
+        frameworks=[WebFramework.actix],
+        owners="Scryr",
+    ),
+)
+
 scryr_cli = Manifest(
     manifest_id="scryr/cli",
     name="Scryr CLI",
@@ -43,12 +61,12 @@ scryr_cli = Manifest(
     tags=["Standalone CLI"],
     connections=[
         Connection(
-            target="Scryr server",
+            target=scryr_server,
             kind=ConnectionType.pushes_to,
             description="Uploads **manifests** and collector evidence to the GraphQL API.",
         ),
     ],
-    forges=[scryr_forge.name],
+    forges=[scryr_forge],
     card_types=[
         CardType.INFO,
         CardType.HEALTH,
@@ -94,30 +112,14 @@ scryr_cli = Manifest(
     verification=JUnitVerification(report_path=".cache/verification/manifest.xml"),
     security=TrivySecurity(report_path=".cache/security/trivy.json"),
     collectors=[
-        Collector(name="github-delivery", every_seconds=900),
-        Collector(
+        GitHubDeliveryCollector(name="github-delivery", every_seconds=900),
+        HealthCollector(
             name="scryr-checks",
-            provider="health",
             report_path=".cache/verification/health.json",
         ),
-        Collector(name="scryr-tests", provider="junit"),
-        Collector(name="scryr-security", provider="trivy"),
+        JUnitCollector(name="scryr-tests"),
+        TrivyCollector(name="scryr-security"),
     ],
-)
-
-scryr_server = Manifest(
-    name="Scryr server",
-    classification=Classification.internal_api,
-    tags=["Standalone CLI"],
-    card_types=[CardType.INFO],
-    info=Info(
-        description=Markdown(
-            "GraphQL API, authentication, and persistence for Scryr diagrams.",
-        ),
-        languages=[ProgrammingLanguage.rust],
-        frameworks=[WebFramework.actix],
-        owners="Scryr",
-    ),
 )
 
 scryr_map = Manifest(

@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel
 
 from .manifest import Manifest
-from .runtime import SCRY_SUFFIX, load_module_from_path
+from .runtime import SCRY_SUFFIX, document_references, load_module_from_path
 
 if TYPE_CHECKING:
     import io
@@ -51,6 +51,7 @@ def discover_pydantic_instances(
 
         try:
             module = load_module_from_path(py_file, suppress_stdout=False)
+            references = document_references(module)
         except Exception as exc:
             if strict:
                 raise
@@ -61,7 +62,7 @@ def discover_pydantic_instances(
             if not isinstance(obj, BaseModel) or name.startswith("_"):
                 continue
             try:
-                json_data = json.loads(obj.model_dump_json())
+                json_data = json.loads(obj.model_dump_json(context=references))
             except Exception as exc:
                 if strict:
                     raise
@@ -95,6 +96,7 @@ def collect_manifest_blocks(
     for py_file in _iter_manifest_files(samples_dir):
         try:
             module = load_module_from_path(py_file, suppress_stdout=True)
+            references = document_references(module)
         except Exception as exc:
             if strict:
                 raise
@@ -105,7 +107,7 @@ def collect_manifest_blocks(
             if not isinstance(obj, Manifest) or name.startswith("_"):
                 continue
             try:
-                blocks.append(json.loads(obj.model_dump_json()))
+                blocks.append(json.loads(obj.model_dump_json(context=references)))
             except Exception as exc:
                 if strict:
                     raise

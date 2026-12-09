@@ -30,6 +30,9 @@ write, read, and maintain.
   types for individual values, such as `Url` and `SemVer`. Model structured
   input with named `BaseModel` classes so authors can discover fields through
   autocomplete and see which field failed validation.
+- Use the concrete collector model for each provider. Pass declared objects for
+  block, diagram, and forge references, or use the corresponding typed forward
+  reference. Use typed query keywords and enum members in client examples.
 - Start each public SDK change by writing the `index.scry` a client would
   want to maintain. Use public imports and meaningful keyword arguments.
   Try the simplest useful declaration and one with explicit options before

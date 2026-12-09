@@ -2,6 +2,23 @@
 
 from . import manifest as _manifest
 from .action_client import GithubActionsClient, ScryrClient
+from .collectors import (
+    CollectorDeclaration,
+    CollectorProvider,
+    CycloneDXCollector,
+    GitHubAlertStream,
+    GitHubDeliveryCollector,
+    GitHubVulnerabilitiesCollector,
+    HealthCollector,
+    JUnitCollector,
+    K6Collector,
+    MetricsCollector,
+    SARIFCollector,
+    SecretPresenceCollector,
+    SettingsCollector,
+    SPDXCollector,
+    TrivyCollector,
+)
 from .delivery import (
     ActionsBuildSource,
     ActionsReportSource,
@@ -20,6 +37,7 @@ from .github import ActionStatusEvent, GithubActionJob, GithubActionRun, GithubA
 from .metrics import MetricQuery, PrometheusSource, UpperLimit
 from .metrics_source import CredentialRef, PostHogSource
 from .performance import K6Performance
+from .references import DiagramRef, ForgeRef, ManifestRef
 from .runtime import (
     emit_diagram_values,
     emit_forge_values,
@@ -60,7 +78,6 @@ from .types import (
 from .verification import JUnitVerification
 
 CardType = _manifest.CardType
-Collector = _manifest.Collector
 Connection = _manifest.Connection
 ConnectionType = _manifest.ConnectionType
 Diagram = _manifest.Diagram
@@ -76,7 +93,6 @@ Link = _manifest.Link
 LocalService = _manifest.LocalService
 Manifest = _manifest.Manifest
 ManifestQuery = _manifest.ManifestQuery
-MetricsCollector = _manifest.MetricsCollector
 OtherDiagram = _manifest.OtherDiagram
 SecretRequirement = _manifest.SecretRequirement
 
@@ -89,10 +105,12 @@ __all__ = [
     "CalendarVersion",
     "CardType",
     "Classification",
-    "Collector",
+    "CollectorDeclaration",
+    "CollectorProvider",
     "Connection",
     "ConnectionType",
     "CredentialRef",
+    "CycloneDXCollector",
     "DeliveryEnvironment",
     "DeliveryReportSchema",
     "DeliveryTask",
@@ -100,27 +118,35 @@ __all__ = [
     "DeliveryVerificationTask",
     "DeploymentTarget",
     "Diagram",
+    "DiagramRef",
     "Forge",
     "ForgeEnvDirective",
+    "ForgeRef",
     "ForgeTask",
     "ForgeTaskBatch",
     "ForgeTaskCommand",
     "ForgeTaskConfirm",
     "ForgeTool",
+    "GitHubAlertStream",
     "GitHubDelivery",
+    "GitHubDeliveryCollector",
     "GitHubDeploymentSource",
     "GitHubReleaseSource",
     "GitHubRepository",
+    "GitHubVulnerabilitiesCollector",
     "GithubActionJob",
     "GithubActionRun",
     "GithubActionsClient",
     "GithubActionsLog",
+    "HealthCollector",
     "IaCToolType",
     "Incremental",
     "IncrementalVersion",
     "Info",
     "InterfaceType",
+    "JUnitCollector",
     "JUnitVerification",
+    "K6Collector",
     "K6Performance",
     "Label",
     "Link",
@@ -128,6 +154,7 @@ __all__ = [
     "LogAggregationType",
     "Manifest",
     "ManifestQuery",
+    "ManifestRef",
     "Markdown",
     "MetricQuery",
     "MetricTool",
@@ -138,10 +165,15 @@ __all__ = [
     "ProgrammingLanguage",
     "PrometheusSource",
     "RollbackPolicy",
+    "SARIFCollector",
+    "SPDXCollector",
     "ScryrClient",
+    "SecretPresenceCollector",
     "SecretRequirement",
     "SemVer",
+    "SettingsCollector",
     "TracingType",
+    "TrivyCollector",
     "TrivySecurity",
     "UpperLimit",
     "Url",

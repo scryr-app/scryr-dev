@@ -9,7 +9,7 @@ Architecture reference: https://github.com/mattermost/mattermost/blob/master/ser
 Source: https://github.com/mattermost/mattermost
 """
 
-from scryr import Diagram, Info, Link, Manifest
+from scryr import Connection, Diagram, Info, Link, Manifest, ManifestRef
 from scryr.delivery import ActionsBuildSource, GitHubDelivery, GitHubRepository
 from scryr.types import (
     CalendarVersion,
@@ -501,12 +501,12 @@ server_block = Manifest(
     classification=Classification.internal_api,
     tags=["api", "websocket", "core"],
     connections=[
-        Manifest(name="PostgreSQL"),
-        Manifest(name="Redis"),
-        Manifest(name="MinIO"),
-        Manifest(name="Elasticsearch"),
-        Manifest(name="OpenLDAP"),
-        Manifest(name="Keycloak"),
+        Connection(target=postgres_block),
+        Connection(target=redis_block),
+        Connection(target=minio_block),
+        Connection(target=elasticsearch_block),
+        Connection(target=openldap_block),
+        Connection(target=keycloak_block),
     ],
     info=Info(
         description=Markdown(
@@ -589,7 +589,7 @@ webapp_block = Manifest(
     icon="🌐",
     classification=Classification.public_ui,
     tags=["spa", "react", "ui"],
-    connections=[Manifest(name="Mattermost Server")],
+    connections=[Connection(target=server_block)],
     info=Info(
         description=Markdown(
             "## Collaboration workspace\n"
@@ -673,7 +673,7 @@ nginx_block = Manifest(
     icon="⚙️",
     classification=Classification.network_gateway,
     tags=["proxy", "load-balancer", "infra"],
-    connections=[Manifest(name="Mattermost Server")],
+    connections=[Connection(target=server_block)],
     info=Info(
         description=Markdown(
             "## HTTPS and socket ingress\n"
@@ -751,7 +751,7 @@ prometheus_block = Manifest(
     icon="📈",
     classification=Classification.internal_api,
     tags=["metrics", "monitoring", "infra"],
-    connections=[Manifest(name="Mattermost Server")],
+    connections=[Connection(target=server_block)],
     info=Info(
         description=Markdown(
             "## Service measurements\n"
@@ -829,7 +829,7 @@ grafana_block = Manifest(
     icon="📊",
     classification=Classification.admin_ui,
     tags=["dashboards", "observability", "infra"],
-    connections=[Manifest(name="Prometheus"), Manifest(name="Loki")],
+    connections=[Connection(target=prometheus_block), Connection(target=ManifestRef(name="Loki"))],
     info=Info(
         description=Markdown(
             "## Incident dashboards\n"
@@ -985,7 +985,7 @@ otel_collector_block = Manifest(
     icon="🔭",
     classification=Classification.worker,
     tags=["opentelemetry", "traces", "infra"],
-    connections=[Manifest(name="Prometheus"), Manifest(name="Loki")],
+    connections=[Connection(target=prometheus_block), Connection(target=loki_block)],
     info=Info(
         description=Markdown(
             "## Telemetry routing\n"

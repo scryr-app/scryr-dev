@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from scryr import Collector, K6Performance, Manifest
+from scryr import K6Collector, K6Performance, Manifest
 
 
 def test_performance_collection_round_trips() -> None:
@@ -11,7 +11,7 @@ def test_performance_collection_round_trips() -> None:
     performance = K6Performance(
         report_path="results/k6.json", scenario=" Checkout ", environment="staging"
     )
-    collector = Collector(name="checkout-performance", provider="k6", every_seconds=60)
+    collector = K6Collector(name="checkout-performance", every_seconds=60)
     manifest = Manifest(manifest_id="checkout-api", performance=performance, collectors=[collector])
 
     wire = manifest.model_dump(mode="json")
@@ -28,14 +28,14 @@ def test_performance_collection_round_trips() -> None:
 def test_performance_requires_a_stable_manifest_and_exactly_one_collector() -> None:
     """Reject configs that cannot identify one performance report source."""
     performance = K6Performance(report_path="k6.json", scenario="Checkout", environment="staging")
-    collector = Collector(name="checkout-performance", provider="k6")
+    collector = K6Collector(name="checkout-performance")
     with pytest.raises(ValidationError, match="requires a performance configuration"):
         Manifest(manifest_id="checkout-api", collectors=[collector])
     with pytest.raises(ValidationError, match="stable manifest_id"):
         Manifest(performance=performance, collectors=[collector])
     with pytest.raises(ValidationError, match="exactly one k6 collector"):
         Manifest(manifest_id="checkout-api", performance=performance)
-    second = Collector(name="other-performance", provider="k6")
+    second = K6Collector(name="other-performance")
     with pytest.raises(ValidationError, match="exactly one k6 collector"):
         Manifest(
             manifest_id="checkout-api",
@@ -64,5 +64,5 @@ def test_performance_requires_a_local_path_and_valid_labels(
 def test_performance_collection_rejects_credentials() -> None:
     """k6 reports are read from a local file."""
     env_name = "K6_TOKEN"
-    with pytest.raises(ValidationError, match="does not accept token_env"):
-        Collector(name="checkout-performance", provider="k6", token_env=env_name)
+    with pytest.raises(ValidationError, match="Input should be None"):
+        K6Collector.model_validate({"name": "checkout-performance", "token_env": env_name})

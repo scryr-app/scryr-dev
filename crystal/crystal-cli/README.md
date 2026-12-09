@@ -387,15 +387,15 @@ Its `label` appears inside the card and its `report_path` is relative to
 `index.scry`. For example:
 
 ```python
-from scryr import Collector, Manifest
+from scryr import JUnitCollector, Manifest
 
 storefront = Manifest(
     name="Storefront",
     manifest_id="commerce/storefront",
     collectors=[
-        Collector(name="store-unit", provider="junit", label="Unit Tests",
+        JUnitCollector(name="store-unit", label="Unit Tests",
                    report_path="reports/unit.xml"),
-        Collector(name="store-browser", provider="junit", label="Playwright",
+        JUnitCollector(name="store-browser", label="Playwright",
                    report_path="reports/browser.xml"),
     ],
 )
@@ -419,13 +419,13 @@ Use `--dry-run` to preview a collector's output or set `every_seconds` to schedu
 with `scryr collect --watch`.
 
 Existing manifests can still declare one `JUnitVerification(report_path=...)`
-and reference it from one `Collector(name=..., provider="junit")`. That form
+and reference it from one `JUnitCollector(name=...)`. That form
 also supports a `connection` naming the outgoing dependency the suite verifies.
 
 ### Health check summaries
 
 Add a stable manifest ID and declare
-`Collector(name="api-health", provider="health", report_path="reports/health.json")`.
+`HealthCollector(name="api-health", report_path="reports/health.json")`.
 Have the CI job run its checks and write a JSON summary after they complete.
 Write the file even when a check fails. The file contains the observed status
 for each executed or skipped check:
@@ -453,18 +453,25 @@ Each source appears in the same Vulnerabilities card. Report paths are relative
 to the manifest entrypoint.
 
 ```python
-from scryr import Collector, GitHubRepository, Manifest
+from scryr import (
+    CycloneDXCollector,
+    GitHubRepository,
+    GitHubVulnerabilitiesCollector,
+    Manifest,
+    SARIFCollector,
+    SPDXCollector,
+    TrivyCollector,
+)
 
 api = Manifest(
     manifest_id="api",
     collectors=[
-        Collector(name="api-trivy", provider="trivy", report_path="reports/trivy.json"),
-        Collector(name="api-sarif", provider="sarif", report_path="reports/scan.sarif"),
-        Collector(name="api-cdx", provider="cyclonedx", report_path="reports/scan.cdx.json"),
-        Collector(name="api-spdx", provider="spdx", report_path="reports/scan.spdx.json"),
-        Collector(
+        TrivyCollector(name="api-trivy", report_path="reports/trivy.json"),
+        SARIFCollector(name="api-sarif", report_path="reports/scan.sarif"),
+        CycloneDXCollector(name="api-cdx", report_path="reports/scan.cdx.json"),
+        SPDXCollector(name="api-spdx", report_path="reports/scan.spdx.json"),
+        GitHubVulnerabilitiesCollector(
             name="api-dependabot",
-            provider="github-vulnerabilities",
             github_repository=GitHubRepository(owner="acme", name="service"),
             github_path="api",
         ),
@@ -510,7 +517,7 @@ the report format and a Docker Compose and mise example.
 
 Declare each required environment variable by name and environment, for example
 `secrets=[SecretRequirement(name="DATABASE_URL", environment="staging")]`, and
-add `Collector(name="api-secrets", provider="secret-presence")` to the same
+add `SecretPresenceCollector(name="api-secrets")` to the same
 manifest. Run this collector in the trusted job that receives those variables:
 
 ```sh
@@ -544,7 +551,7 @@ Add a stable manifest ID and declare one named k6 collector on the block
 that owns the customer workflow:
 
 ```python
-from scryr import Collector, K6Performance, Manifest
+from scryr import K6Collector, K6Performance, Manifest
 
 checkout = Manifest(
     name="Checkout API",
@@ -554,7 +561,7 @@ checkout = Manifest(
         scenario="Checkout",
         environment="staging",
     ),
-    collectors=[Collector(name="checkout-performance", provider="k6")],
+    collectors=[K6Collector(name="checkout-performance")],
 )
 ```
 
@@ -629,14 +636,14 @@ The manifest's `delivery` selects the GitHub repository, workflow, artifacts,
 and environments. Its `collectors` list names the local jobs that pull that data:
 
 ```python
-from scryr import Collector, Manifest
+from scryr import GitHubDeliveryCollector, Manifest
 
 api = Manifest(
     name="Payments API",
     manifest_id="payments-api",
     delivery=payments_delivery,  # The GitHubDelivery defined in this file.
     collectors=[
-        Collector(name="github-delivery", every_seconds=900, token_env="SCRYR_GITHUB_TOKEN"),
+        GitHubDeliveryCollector(name="github-delivery", every_seconds=900, token_env="SCRYR_GITHUB_TOKEN"),
     ],
 )
 ```

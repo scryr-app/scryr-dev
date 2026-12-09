@@ -6,9 +6,9 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { definitionAt, definitionNavigation } from "./definitionNavigation";
 
 const source = [
-	'web = Manifest(name="Web", connections=[Manifest(name="API")])',
+	'web = Manifest(name="Web", connections=[Connection(target=ManifestRef(name="API"))])',
 	'api = Manifest(name="API")',
-	"diagram = Diagram(blocks=[web, api])",
+	"diagram = Diagram(manifests=[web, api])",
 ].join("\n");
 
 function editorState(doc = source) {

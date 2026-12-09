@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 import pytest
 from pydantic import ValidationError
 
-from scryr import Collector, Manifest
+from scryr import GitHubDeliveryCollector, Manifest
 from scryr.delivery import (
     ActionsBuildSource,
     ActionsReportSource,
@@ -57,7 +57,7 @@ def test_delivery_roundtrip_and_legacy_default() -> None:
 
 def test_collection_roundtrip() -> None:
     """Only declared collectors and their credential references are serialized."""
-    entry = Collector(name="ci", every_seconds=900, token_env="SCRYR_GH_TOKEN")  # noqa: S106 - env name
+    entry = GitHubDeliveryCollector(name="ci", every_seconds=900, token_env="SCRYR_GH_TOKEN")  # noqa: S106 - env name
     service = Manifest(manifest_id="ci", delivery=delivery(), collectors=[entry])
     wire = service.model_dump(mode="json")
     assert wire["collectors"] == [
@@ -80,7 +80,7 @@ def test_invalid_collection_settings() -> None:
     """Reject unaddressable names, invalid intervals and invalid environment references."""
     for settings in ({"everySeconds": 0}, {"tokenEnv": "${TOKEN}"}, {"name": "--watch"}):
         with pytest.raises(ValidationError):
-            Collector.model_validate({"name": "ci", **settings})
+            GitHubDeliveryCollector.model_validate({"name": "ci", **settings})
 
 
 def test_delivery_requires_stable_identity() -> None:

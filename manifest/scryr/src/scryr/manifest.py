@@ -5,8 +5,16 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from enum import Enum, StrEnum
-from json import dumps
-from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal, Never, override
+from typing import (
+    TYPE_CHECKING,
+    Annotated,
+    Any,
+    ClassVar,
+    Literal,
+    Never,
+    Unpack,
+    override,
+)
 from urllib.parse import urlsplit
 
 from pydantic import (
@@ -15,16 +23,33 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    TypeAdapter,
     field_serializer,
     field_validator,
     model_validator,
 )
+from typing_extensions import TypedDict
 
-from .delivery import GitHubDelivery, GitHubRepository
-from .metrics import MetricQuery, MetricsConfiguration, PrometheusSource
+from .collectors import (
+    CollectorDeclaration,
+    CycloneDXCollector,
+    EnvironmentVariableName,
+    GitHubDeliveryCollector,
+    GitHubVulnerabilitiesCollector,
+    HealthCollector,
+    JUnitCollector,
+    K6Collector,
+    MetricsCollector,
+    SARIFCollector,
+    SecretPresenceCollector,
+    SettingsCollector,
+    SPDXCollector,
+    TrivyCollector,
+)
+from .delivery import GitHubDelivery
 from .metrics_source import PostHogSource  # noqa: TC001
 from .performance import K6Performance
-from .report_path import validate_report_path
+from .references import DiagramRef, DocumentReferences, ForgeRef, ManifestRef
 from .security import TrivySecurity
 from .types import (
     CalendarVersion,
@@ -46,6 +71,7 @@ if TYPE_CHECKING:
     import builtins
     from collections.abc import Callable
 
+    from pydantic import FieldSerializationInfo, ModelWrapValidatorHandler
     from pydantic.main import IncEx
 
 type ForgePrimitive = str | int | float | bool
@@ -172,11 +198,6 @@ class LocalService(_Section):
         return Url(health)
 
 
-EnvironmentVariableName = Annotated[
-    str, Field(min_length=1, max_length=256, pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")
-]
-
-
 class SecretRequirement(_Section):
     """Declare the name and environment of a required secret."""
 
@@ -186,176 +207,6 @@ class SecretRequirement(_Section):
     environment: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
-class Collector(_Section):
-    """Configure a named local collector and its optional watch interval."""
-
-    name: str = Field(min_length=1, max_length=256, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$")
-    provider: Literal[
-        "github-delivery",
-        "health",
-        "junit",
-        "k6",
-        "metrics",
-        "secret-presence",
-        "settings",
-        "trivy",
-        "sarif",
-        "cyclonedx",
-        "spdx",
-        "github-vulnerabilities",
-    ] = "github-delivery"
-    every_seconds: int | None = Field(
-        default=None, ge=1, le=31536000, strict=True, alias="everySeconds"
-    )
-    token_env: str | None = Field(
-        default=None, max_length=256, pattern=r"^[A-Za-z_][A-Za-z0-9_]*$", alias="tokenEnv"
-    )
-
-    report_path: str | None = Field(
-        default=None,
-        alias="reportPath",
-        exclude_if=lambda value: value is None,
-        description="Path to a local report, relative to the manifest entrypoint",
-    )
-    label: str | None = Field(
-        default=None,
-        min_length=1,
-        max_length=256,
-        pattern=r"\S",
-        exclude_if=lambda value: value is None,
-        description="Suite label displayed on the Health card for this JUnit collector",
-    )
-
-    public_env_vars: dict[EnvironmentVariableName, EnvironmentVariableName] | None = Field(
-        default=None,
-        alias="publicEnvVars",
-        max_length=256,
-        exclude_if=lambda value: value is None,
-        description="Map public source names to canonical names on the Setting card",
-    )
-
-    github_repository: GitHubRepository | None = Field(
-        default=None, alias="githubRepository", exclude_if=lambda value: value is None
-    )
-    github_alerts: Literal["dependabot", "code-scanning"] | None = Field(
-        default=None,
-        alias="githubAlerts",
-        exclude_if=lambda value: value is None,
-        description="Alert stream for github-vulnerabilities; defaults to Dependabot",
-    )
-    github_path: str | None = Field(
-        default=None,
-        alias="githubPath",
-        exclude_if=lambda value: value is None,
-        description="Optional repository-relative file or directory to scope GitHub alerts",
-    )
-    metrics: MetricsConfiguration | None = Field(
-        default=None, exclude_if=lambda value: value is None
-    )
-
-    @field_validator("report_path", "github_path")
-    @classmethod
-    def _validate_report_path(cls, value: str | None) -> str | None:
-        return None if value is None else validate_report_path(value)
-
-    @model_validator(mode="after")
-    def _validate_provider_settings(self) -> Collector:
-        if (self.provider == "metrics") != (self.metrics is not None):
-            msg = "The metrics configuration and metrics provider must be supplied together"
-            raise ValueError(msg)
-        if (
-            self.provider not in {"github-delivery", "github-vulnerabilities"}
-            and self.token_env is not None
-        ):
-            msg = f"{self.provider} collector does not accept token_env"
-            raise ValueError(msg)
-        if self.public_env_vars is not None and self.provider != "settings":
-            msg = "public_env_vars requires a settings collector"
-            raise ValueError(msg)
-        report_providers = {"health", "sarif", "cyclonedx", "spdx", "settings"}
-        if self.provider in report_providers and self.report_path is None:
-            msg = f"{self.provider} collector requires report_path"
-            raise ValueError(msg)
-        if (
-            self.provider not in report_providers | {"junit", "trivy"}
-            and self.report_path is not None
-        ):
-            msg = f"{self.provider} collector does not accept report_path"
-            raise ValueError(msg)
-        if self.provider != "junit" and self.label is not None:
-            msg = f"{self.provider} collector does not accept label"
-            raise ValueError(msg)
-        github_fields = (self.github_repository, self.github_alerts, self.github_path)
-        if self.provider != "github-vulnerabilities" and any(
-            value is not None for value in github_fields
-        ):
-            msg = f"{self.provider} collector does not accept GitHub alert settings"
-            raise ValueError(msg)
-        return self
-
-
-class MetricsCollector(Collector):
-    """Read live performance metrics from a Prometheus-compatible backend."""
-
-    def __init__(  # noqa: PLR0913
-        self,
-        *,
-        name: str,
-        source: PrometheusSource,
-        environment: str,
-        queries: list[MetricQuery],
-        every_seconds: int | None = None,
-        window_seconds: int = 1800,
-        step_seconds: int = 60,
-        timeout_seconds: int = 10,
-    ) -> None:
-        """Define one or more queries that share a source, environment, and window."""
-        super().__init__(
-            name=name,
-            provider="metrics",
-            every_seconds=every_seconds,
-            metrics=MetricsConfiguration(
-                source=source,
-                environment=environment,
-                queries=queries,
-                window_seconds=window_seconds,
-                step_seconds=step_seconds,
-                timeout_seconds=timeout_seconds,
-            ),
-        )
-
-    @classmethod
-    def http(
-        cls, *, name: str, source: PrometheusSource, environment: str, job: str
-    ) -> MetricsCollector:
-        """Use the standard HTTP server histogram as translated by Prometheus."""
-        labels = f"job={dumps(job, ensure_ascii=False)}"
-        metric = "http_server_request_duration_seconds"
-        total = f"sum(rate({metric}_count{{{labels}}}[5m]))"
-        errors = f'sum(rate({metric}_count{{{labels},http_response_status_code=~"5.."}}[5m]))'
-        return cls(
-            name=name,
-            source=source,
-            environment=environment,
-            queries=[
-                MetricQuery(
-                    name="p95 latency",
-                    expression=(
-                        f"histogram_quantile(0.95, "
-                        f"sum by (le) (rate({metric}_bucket{{{labels}}}[5m])))"
-                    ),
-                    unit="s",
-                ),
-                MetricQuery(name="Request rate", expression=total, unit="{request}/s"),
-                MetricQuery(
-                    name="Server error rate",
-                    expression=f"100 * (({errors} or (0 * {total})) / {total})",
-                    unit="%",
-                ),
-            ],
-        )
-
-
 class Link(BaseModel):
     """A data model representing a site link with name and URL."""
 
@@ -363,6 +214,22 @@ class Link(BaseModel):
 
     site_name: Label | str = Field(default=Label(""), description="Display name for the site")
     http_url: Url | str = Field(default=Url(""), description="URL of the site")
+
+
+def _deployment_from_id(value: object) -> object:
+    """Resolve a serialized deployment identifier before Pydantic enum validation."""
+    if isinstance(value, str):
+        return next((target for target in DeploymentTarget if target.id == value), value)
+    return value
+
+
+def _framework_from_id(value: object) -> object:
+    """Resolve a serialized framework identifier before Pydantic enum validation."""
+    if isinstance(value, str):
+        return next(
+            (framework for framework in WebFramework if framework.framework == value), value
+        )
+    return value
 
 
 class Info(_Section):
@@ -418,24 +285,14 @@ class Info(_Section):
     @classmethod
     def _parse_deployments(cls, value: object) -> object:
         if isinstance(value, list):
-            return [
-                next((target for target in DeploymentTarget if target.id == item), item)
-                if isinstance(item, str)
-                else item
-                for item in value
-            ]
+            return [_deployment_from_id(item) for item in value]
         return value
 
     @field_validator("frameworks", mode="before")
     @classmethod
     def _parse_frameworks(cls, value: object) -> object:
         if isinstance(value, list):
-            return [
-                next((framework for framework in WebFramework if framework.framework == item), item)
-                if isinstance(item, str)
-                else item
-                for item in value
-            ]
+            return [_framework_from_id(item) for item in value]
         return value
 
     @field_serializer("frameworks")
@@ -672,8 +529,8 @@ class Connection(BaseModel):
 
     model_config = ConfigDict(extra="forbid", validate_default=True)
 
-    target: Manifest | str = Field(
-        description="Target block reference, or the Diagram variable name for contains_diagram"
+    target: Manifest | Diagram | ManifestRef | DiagramRef = Field(
+        description="Target declaration or a typed forward reference"
     )
     kind: ConnectionType | None = Field(
         default=None, description="How this component relates to the target"
@@ -682,26 +539,74 @@ class Connection(BaseModel):
         default=None, description="Markdown explaining what the connection does"
     )
 
+    def __init__(
+        self,
+        *,
+        target: Manifest | Diagram | ManifestRef | DiagramRef,
+        kind: ConnectionType | None = None,
+        description: Markdown | str | None = None,
+        **extra: Never,
+    ) -> None:
+        """Connect to a declaration or a typed forward reference."""
+        if isinstance(target, str):
+            msg = "Use a Manifest, Diagram, ManifestRef or DiagramRef as the connection target"
+            raise TypeError(msg)
+        super().__init__(target=target, kind=kind, description=description, **extra)
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def _read_wire_target(
+        cls, value: object, handler: ModelWrapValidatorHandler[Connection]
+    ) -> Connection:
+        if isinstance(value, dict) and "target" not in value:
+            msg = "A connection requires a target"
+            raise ValueError(msg)
+        if isinstance(value, dict) and isinstance(target := value.get("target"), str):
+            reference = (
+                DiagramRef(identifier=target)
+                if value.get("kind") == ConnectionType.contains_diagram
+                else ManifestRef(name=target)
+            )
+            value = {**value, "target": reference}
+        return handler(value)
+
     @field_validator("target")
     @classmethod
-    def _validate_target(cls, target: Manifest | str) -> Manifest | str:
-        if not (target.name if isinstance(target, Manifest) else target).strip():
+    def _validate_target(
+        cls, target: Manifest | Diagram | ManifestRef | DiagramRef
+    ) -> Manifest | Diagram | ManifestRef | DiagramRef:
+        if isinstance(target, (Diagram, DiagramRef)):
+            return target
+        if not target.name.strip():
             msg = "Connection target must have a block name"
             raise ValueError(msg)
         return target
 
     @model_validator(mode="after")
     def _validate_diagram_target(self) -> Connection:
-        if self.kind is ConnectionType.contains_diagram and (
-            not isinstance(self.target, str) or self.target != self.target.strip()
-        ):
-            msg = "A contains_diagram target must be a Diagram identifier without outer whitespace"
+        diagram_target = isinstance(self.target, (Diagram, DiagramRef))
+        if self.kind is ConnectionType.contains_diagram and not diagram_target:
+            msg = "A contains_diagram target must be a Diagram or DiagramRef"
+            raise ValueError(msg)
+        if diagram_target and self.kind is not ConnectionType.contains_diagram:
+            msg = "A Diagram target requires ConnectionType.contains_diagram"
             raise ValueError(msg)
         return self
 
     @field_serializer("target")
-    def _serialize_target(self, target: Manifest | str) -> str:
-        return str(target.name) if isinstance(target, Manifest) else target
+    def _serialize_target(
+        self,
+        target: Manifest | Diagram | ManifestRef | DiagramRef,
+        info: FieldSerializationInfo,
+    ) -> str:
+        if isinstance(target, Diagram):
+            if isinstance(info.context, DocumentReferences):
+                return info.context.diagram_identifiers[id(target)]
+            msg = "Export the containing document to resolve a Diagram object to its variable name"
+            raise ValueError(msg)
+        if isinstance(target, DiagramRef):
+            return target.identifier
+        return str(target.name)
 
 
 class Manifest(BaseModel):
@@ -742,7 +647,7 @@ class Manifest(BaseModel):
         default_factory=list,
         description="Named connections to other blocks or child diagrams",
     )
-    forges: list[Label | str] = Field(
+    forges: list[Forge | ForgeRef] = Field(
         default_factory=list,
         description="Named forge configurations this component uses",
     )
@@ -775,7 +680,9 @@ class Manifest(BaseModel):
     secrets: list[SecretRequirement] = Field(
         default_factory=list, exclude_if=lambda value: not value
     )
-    collectors: list[Collector] = Field(default_factory=list, exclude_if=lambda value: not value)
+    collectors: list[CollectorDeclaration] = Field(
+        default_factory=list, exclude_if=lambda value: not value
+    )
     other_diagram: OtherDiagram | None = Field(
         default=None,
         serialization_alias="otherDiagram",
@@ -791,7 +698,7 @@ class Manifest(BaseModel):
         classification: Classification = Classification.public_api,
         tags: list[Label | str] | None = None,
         connections: list[Manifest | Connection] | None = None,
-        forges: list[Label | str] | None = None,
+        forges: Sequence[Forge | ForgeRef] | None = None,
         card_types: list[CardType] | None = None,
         local_services: list[LocalService] | None = None,
         info: Info | None = None,
@@ -801,7 +708,7 @@ class Manifest(BaseModel):
         performance: K6Performance | None = None,
         security: TrivySecurity | None = None,
         secrets: list[SecretRequirement] | None = None,
-        collectors: list[Collector] | None = None,
+        collectors: Sequence[CollectorDeclaration] | None = None,
         other_diagram: OtherDiagram | None = None,
         description: Markdown | str | None = None,
         version: Version | str | None = None,
@@ -815,6 +722,9 @@ class Manifest(BaseModel):
         **extra: Never,
     ) -> None:
         """Create a manifest, accepting common section fields as init-only sugar."""
+        if forges is not None and any(isinstance(forge, str) for forge in forges):
+            msg = "Use Forge declarations or ForgeRef objects in forges"
+            raise TypeError(msg)
         data: dict[str, Any] = {
             "name": name,
             "icon": icon,
@@ -867,6 +777,20 @@ class Manifest(BaseModel):
 
         super().__init__(**data)
 
+    @model_validator(mode="wrap")
+    @classmethod
+    def _read_wire_forges(
+        cls, value: object, handler: ModelWrapValidatorHandler[Manifest]
+    ) -> Manifest:
+        if isinstance(value, dict) and isinstance(forges := value.get("forges"), list):
+            value = {
+                **value,
+                "forges": [
+                    ForgeRef(name=forge) if isinstance(forge, str) else forge for forge in forges
+                ],
+            }
+        return handler(value)
+
     @model_validator(mode="after")
     def _validate_card_declarations(self) -> Manifest:
         if self.card_types is not None and len(set(self.card_types)) != len(self.card_types):
@@ -878,7 +802,7 @@ class Manifest(BaseModel):
         if self.card_types and CardType.RUNTIME in self.card_types and not self.local_services:
             msg = "The Runtime card requires local_services"
             raise ValueError(msg)
-        has_metrics = any(entry.provider == "metrics" for entry in self.collectors)
+        has_metrics = any(isinstance(entry, MetricsCollector) for entry in self.collectors)
         if has_metrics and self.manifest_id is None:
             msg = "Metrics collectors require a stable manifest_id"
             raise ValueError(msg)
@@ -888,7 +812,9 @@ class Manifest(BaseModel):
     def _validate_health_and_secrets(self) -> Manifest:
         if self.manifest_id is None and (
             self.secrets
-            or any(entry.provider in {"health", "settings"} for entry in self.collectors)
+            or any(
+                isinstance(entry, (HealthCollector, SettingsCollector)) for entry in self.collectors
+            )
         ):
             msg = "Health, settings, and secret requirements need a stable manifest_id"
             raise ValueError(msg)
@@ -902,7 +828,9 @@ class Manifest(BaseModel):
         ):
             msg = f"An environment can declare at most {max_secrets_per_environment} secret names"
             raise ValueError(msg)
-        secret_collectors = sum(entry.provider == "secret-presence" for entry in self.collectors)
+        secret_collectors = sum(
+            isinstance(entry, SecretPresenceCollector) for entry in self.collectors
+        )
         if secret_collectors > 1:
             msg = "A manifest can declare at most one secret-presence collector"
             raise ValueError(msg)
@@ -914,7 +842,7 @@ class Manifest(BaseModel):
     @model_validator(mode="after")
     def _validate_integrations(self) -> Manifest:
         if self.delivery is None and any(
-            entry.provider == "github-delivery" for entry in self.collectors
+            isinstance(entry, GitHubDeliveryCollector) for entry in self.collectors
         ):
             msg = "GitHub delivery collector requires a delivery configuration"
             raise ValueError(msg)
@@ -927,7 +855,16 @@ class Manifest(BaseModel):
         security_collectors = [
             entry
             for entry in self.collectors
-            if entry.provider in {"trivy", "sarif", "cyclonedx", "spdx", "github-vulnerabilities"}
+            if isinstance(
+                entry,
+                (
+                    TrivyCollector,
+                    SARIFCollector,
+                    CycloneDXCollector,
+                    SPDXCollector,
+                    GitHubVulnerabilitiesCollector,
+                ),
+            )
         ]
         if (self.security is not None or security_collectors) and self.manifest_id is None:
             msg = "Security collectors require a stable manifest_id"
@@ -935,7 +872,7 @@ class Manifest(BaseModel):
         legacy_trivy = [
             entry
             for entry in security_collectors
-            if entry.provider == "trivy" and entry.report_path is None
+            if isinstance(entry, TrivyCollector) and entry.report_path is None
         ]
         if self.security is not None and len(legacy_trivy) != 1:
             msg = "Security configuration requires exactly one Trivy collector without report_path"
@@ -945,7 +882,8 @@ class Manifest(BaseModel):
             raise ValueError(msg)
         if (
             any(
-                entry.provider == "github-vulnerabilities" and entry.github_repository is None
+                isinstance(entry, GitHubVulnerabilitiesCollector)
+                and entry.github_repository is None
                 for entry in security_collectors
             )
             and self.delivery is None
@@ -956,7 +894,7 @@ class Manifest(BaseModel):
 
     @model_validator(mode="after")
     def _validate_verification(self) -> Manifest:
-        suites = [entry for entry in self.collectors if entry.provider == "junit"]
+        suites = [entry for entry in self.collectors if isinstance(entry, JUnitCollector)]
         if not suites and self.verification is None:
             return self
         if self.manifest_id is None:
@@ -981,7 +919,7 @@ class Manifest(BaseModel):
             or connection.kind is not ConnectionType.contains_diagram
         )
         if dependency is not None and not any(
-            (target.name if isinstance(target, Manifest) else target) == dependency
+            isinstance(target, (Manifest, ManifestRef)) and target.name == dependency.name
             for target in targets
         ):
             msg = "Verification connection must name an outgoing manifest connection"
@@ -990,7 +928,7 @@ class Manifest(BaseModel):
 
     @model_validator(mode="after")
     def _validate_performance(self) -> Manifest:
-        k6_collectors = sum(entry.provider == "k6" for entry in self.collectors)
+        k6_collectors = sum(isinstance(entry, K6Collector) for entry in self.collectors)
         if self.performance is None:
             if k6_collectors:
                 msg = "k6 collector requires a performance configuration"
@@ -1003,6 +941,10 @@ class Manifest(BaseModel):
             msg = "Performance configuration requires exactly one k6 collector"
             raise ValueError(msg)
         return self
+
+    @field_serializer("forges")
+    def _serialize_forges(self, forges: list[Forge | ForgeRef]) -> list[str]:
+        return [str(forge.name) for forge in forges]
 
     @field_serializer("classification")
     def _serialize_classification(self, value: Classification) -> str:
@@ -1156,7 +1098,12 @@ def _flatten_manifest_query_where(
     for raw_key, value in where.items():
         key = raw_key.replace("__", ".")
         path = f"{prefix}.{key}" if prefix else key
-        if isinstance(value, Mapping):
+        # Section dictionaries contain criteria. A mapping on a leaf is a
+        # serialized field value (for example, one entry in info.docs).
+        if (
+            isinstance(value, Mapping)
+            and _MANIFEST_QUERY_FIELD_ALIASES.get(path, path) in _MANIFEST_QUERY_SECTION_MODELS
+        ):
             nested_value = {
                 str(nested_key): nested_item for nested_key, nested_item in value.items()
             }
@@ -1167,16 +1114,18 @@ def _flatten_manifest_query_where(
     return flattened
 
 
-def _manifest_query_value(value: object) -> object:
+def _manifest_query_value(value: object, context: DocumentReferences | None = None) -> object:
     """Normalize values for stable query comparison."""
     if isinstance(value, Enum):
         return str(value)
+    if isinstance(value, (Forge, ForgeRef)):
+        return str(value.name)
     if isinstance(value, BaseModel):
-        return value.model_dump(mode="json", by_alias=True)
+        return value.model_dump(mode="json", by_alias=True, context=context)
     if isinstance(value, Mapping):
-        return {str(key): _manifest_query_value(item) for key, item in value.items()}
+        return {str(key): _manifest_query_value(item, context) for key, item in value.items()}
     if isinstance(value, Sequence) and not isinstance(value, str):
-        return [_manifest_query_value(item) for item in value]
+        return [_manifest_query_value(item, context) for item in value]
     return (
         str(value)
         if isinstance(value, (Label, Markdown, Url, SemVer, CalendarVersion, IncrementalVersion))
@@ -1184,10 +1133,12 @@ def _manifest_query_value(value: object) -> object:
     )
 
 
-def _manifest_query_matches(actual: object, expected: object) -> bool:
+def _manifest_query_matches(
+    actual: object, expected: object, context: DocumentReferences | None
+) -> bool:
     """Return whether a Manifest field value satisfies a query condition."""
-    normalized_actual = _manifest_query_value(actual)
-    normalized_expected = _manifest_query_value(expected)
+    normalized_actual = _manifest_query_value(actual, context)
+    normalized_expected = _manifest_query_value(expected, context)
 
     if isinstance(normalized_actual, list):
         if isinstance(normalized_expected, list):
@@ -1215,6 +1166,33 @@ def _manifest_query_path_value(manifest: Manifest, path: str) -> object:
     return current
 
 
+type _MemberFilter[T] = T | Sequence[T]
+
+
+class _ManifestQueryFields(TypedDict, total=False, closed=True):
+    """Keyword filters available to manifest authors. Lists match all requested members."""
+
+    manifest_id: str
+    name: str
+    icon: str
+    classification: Classification
+    tags: _MemberFilter[str]
+    forges: _MemberFilter[Forge | ForgeRef]
+    card_types: _MemberFilter[CardType]
+    description: str
+    version: Version | str
+    owners: str
+    languages: _MemberFilter[ProgrammingLanguage]
+    frameworks: _MemberFilter[WebFramework]
+    deployments: _MemberFilter[DeploymentTarget]
+    metric_tools: _MemberFilter[MetricTool]
+    docs: _MemberFilter[Link]
+    website: _MemberFilter[Link]
+
+
+_QUERY_FIELDS = TypeAdapter(_ManifestQueryFields)
+
+
 class ManifestQuery(BaseModel):
     """Filter Manifests by a subset of their Pydantic field values."""
 
@@ -1237,29 +1215,36 @@ class ManifestQuery(BaseModel):
     def __init__(
         self,
         where: Mapping[str, object] | None = None,
-        **fields: object,
+        **fields: Unpack[_ManifestQueryFields],
     ) -> None:
-        """Create a query from a where mapping and/or keyword field shorthands."""
+        """Match typed keyword filters and optional dynamic paths from `where`.
+
+        A sequence on a list field requires every supplied value to match. Dynamic
+        paths accept nested mappings and double-underscore or dotted field names.
+        """
         flattened = _flatten_manifest_query_where(where or {})
-        flattened.update(_flatten_manifest_query_where(fields))
+        typed_fields = _QUERY_FIELDS.validate_python(fields, strict=True, extra="forbid")
+        flattened.update(typed_fields)
         normalized = {
             _normalize_manifest_query_path(path): _manifest_query_value(value)
             for path, value in flattened.items()
         }
         super().__init__(where=normalized)
 
-    def matches(self, manifest: Manifest) -> bool:
+    def matches(self, manifest: Manifest, *, context: DocumentReferences | None = None) -> bool:
         """Return whether *manifest* satisfies every query field condition."""
         for path, expected in self.where.items():
             actual = _manifest_query_path_value(manifest, path)
-            if actual is _QUERY_MISSING or not _manifest_query_matches(actual, expected):
+            if actual is _QUERY_MISSING or not _manifest_query_matches(actual, expected, context):
                 return False
 
         return True
 
-    def filter(self, manifests: Sequence[Manifest]) -> list[Manifest]:
+    def filter(
+        self, manifests: Sequence[Manifest], *, context: DocumentReferences | None = None
+    ) -> list[Manifest]:
         """Return the manifests that match this query, preserving input order."""
-        return [manifest for manifest in manifests if self.matches(manifest)]
+        return [manifest for manifest in manifests if self.matches(manifest, context=context)]
 
 
 class Diagram(BaseModel):
@@ -1299,11 +1284,13 @@ class Diagram(BaseModel):
             raise ValueError(msg)
         return self
 
-    def resolved_manifests(self, manifest_pool: Sequence[Manifest]) -> list[Manifest]:
+    def resolved_manifests(
+        self, manifest_pool: Sequence[Manifest], *, context: DocumentReferences | None = None
+    ) -> list[Manifest]:
         """Return explicit manifests or query-selected manifests from *manifest_pool*."""
         if self.query is None:
             return self.manifests
-        return self.query.filter(manifest_pool)
+        return self.query.filter(manifest_pool, context=context)
 
     @override
     def dict(
@@ -1345,13 +1332,16 @@ class Diagram(BaseModel):
     def to_dict(
         self,
         manifest_pool: Sequence[Manifest] | None = None,
+        *,
+        context: DocumentReferences | None = None,
     ) -> builtins.dict[str, Any]:
-        """Return a plain dict (JSON-safe) representation of this diagram."""
+        """Return a JSON-safe diagram, resolving selections and document references."""
         import json
 
-        data = json.loads(self.model_dump_json(by_alias=True))
+        data = json.loads(self.model_dump_json(by_alias=True, context=context))
         if manifest_pool is not None:
             data["manifests"] = [
-                manifest.to_dict() for manifest in self.resolved_manifests(manifest_pool)
+                json.loads(manifest.model_dump_json(by_alias=True, context=context))
+                for manifest in self.resolved_manifests(manifest_pool, context=context)
             ]
         return data

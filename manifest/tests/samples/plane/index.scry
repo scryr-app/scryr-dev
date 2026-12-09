@@ -7,7 +7,7 @@ Architecture reference: https://github.com/makeplane/plane/blob/preview/docker-c
 Source: https://github.com/makeplane/plane
 """
 
-from scryr import Diagram, Info, Link, Manifest
+from scryr import Connection, Diagram, Info, Link, Manifest
 from scryr.delivery import ActionsBuildSource, GitHubDelivery, GitHubRepository
 from scryr.types import (
     Classification,
@@ -341,10 +341,10 @@ api_block = Manifest(
     classification=Classification.internal_api,
     tags=["api", "django", "core"],
     connections=[
-        Manifest(name="PostgreSQL"),
-        Manifest(name="Valkey"),
-        Manifest(name="RabbitMQ"),
-        Manifest(name="MinIO"),
+        Connection(target=postgres_block),
+        Connection(target=valkey_block),
+        Connection(target=rabbitmq_block),
+        Connection(target=minio_block),
     ],
     info=Info(
         description=Markdown(
@@ -430,10 +430,10 @@ worker_block = Manifest(
     classification=Classification.worker,
     tags=["celery", "async", "worker"],
     connections=[
-        Manifest(name="API Server"),
-        Manifest(name="PostgreSQL"),
-        Manifest(name="Valkey"),
-        Manifest(name="RabbitMQ"),
+        Connection(target=api_block),
+        Connection(target=postgres_block),
+        Connection(target=valkey_block),
+        Connection(target=rabbitmq_block),
     ],
     info=Info(
         description=Markdown(
@@ -513,7 +513,11 @@ beat_worker_block = Manifest(
     icon="🕐",
     classification=Classification.scheduler,
     tags=["celery", "cron", "scheduler"],
-    connections=[Manifest(name="API Server"), Manifest(name="PostgreSQL"), Manifest(name="Valkey")],
+    connections=[
+        Connection(target=api_block),
+        Connection(target=postgres_block),
+        Connection(target=valkey_block),
+    ],
     info=Info(
         description=Markdown(
             "## Periodic work\n"
@@ -592,7 +596,7 @@ live_block = Manifest(
     icon="✍️",
     classification=Classification.internal_api,
     tags=["realtime", "collaboration", "pages"],
-    connections=[Manifest(name="API Server")],
+    connections=[Connection(target=api_block)],
     info=Info(
         description=Markdown(
             "## Collaborative editing\n"
@@ -670,7 +674,7 @@ web_block = Manifest(
     icon="🗂️",
     classification=Classification.public_ui,
     tags=["frontend", "issues", "kanban"],
-    connections=[Manifest(name="API Server"), Manifest(name="Live Server")],
+    connections=[Connection(target=api_block), Connection(target=live_block)],
     info=Info(
         description=Markdown(
             "## Issue management workspace\n"
@@ -752,7 +756,7 @@ admin_block = Manifest(
     icon="🛡️",
     classification=Classification.admin_ui,
     tags=["admin", "instance", "config"],
-    connections=[Manifest(name="API Server"), Manifest(name="Web App")],
+    connections=[Connection(target=api_block), Connection(target=web_block)],
     info=Info(
         description=Markdown(
             "## Instance administration\n"
@@ -836,7 +840,7 @@ space_block = Manifest(
     icon="🌐",
     classification=Classification.public_ui,
     tags=["public", "embed", "spaces"],
-    connections=[Manifest(name="API Server"), Manifest(name="Web App")],
+    connections=[Connection(target=api_block), Connection(target=web_block)],
     info=Info(
         description=Markdown(
             "## Public project view\n"
@@ -916,11 +920,11 @@ proxy_block = Manifest(
     classification=Classification.network_gateway,
     tags=["proxy", "nginx", "infra"],
     connections=[
-        Manifest(name="Web App"),
-        Manifest(name="Admin Panel"),
-        Manifest(name="Spaces"),
-        Manifest(name="API Server"),
-        Manifest(name="Live Server"),
+        Connection(target=web_block),
+        Connection(target=admin_block),
+        Connection(target=space_block),
+        Connection(target=api_block),
+        Connection(target=live_block),
     ],
     info=Info(
         description=Markdown(

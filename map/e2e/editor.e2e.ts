@@ -172,7 +172,7 @@ test("standalone serve edits disk, refreshes fresh blocks, survives restart, and
 	await launch(request);
 	await openEditor(page);
 	const changed = initial
-		.replace("from scryr import Diagram", "from scryr import CardType, Diagram")
+		.replace("from scryr import (", "from scryr import (\n    CardType,")
 		.replace('name="React it all yo",', 'name="Console Web",\n    card_types=[CardType.HEALTH],');
 	await run(page, changed, "disk");
 	expect(await readFile(resolve(directory, "index.scry"), "utf8")).toContain("Console Web");

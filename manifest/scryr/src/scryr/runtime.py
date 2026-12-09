@@ -16,7 +16,8 @@ from pathlib import Path
 from types import CodeType, UnionType
 from typing import TYPE_CHECKING, Any, Union, cast, get_args, get_origin
 
-from scryr.manifest import Diagram, Forge, Manifest
+from scryr.manifest import Connection, Diagram, Forge, Manifest
+from scryr.references import DiagramRef, DocumentReferences, ForgeRef, ManifestRef
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Iterator, Sequence
@@ -370,13 +371,70 @@ def scryr_variable_name(module: ModuleType, python_variable: str) -> str:
     return python_variable
 
 
-def emit_manifest_values(module: ModuleType) -> list[ManifestValueRecord]:
+def document_references(module: ModuleType) -> DocumentReferences:
+    """Index the public declarations and nested blocks available during document export."""
+    diagrams: dict[int, list[str]] = {}
+    diagram_names: set[str] = set()
+    blocks = [block for _, block in iter_manifest_objects(module)]
+    for variable, diagram in iter_diagram_objects(module):
+        name = scryr_variable_name(module, variable)
+        diagrams.setdefault(id(diagram), []).append(name)
+        diagram_names.add(name)
+        blocks.extend(diagram.manifests)
+    # Inline diagram blocks and legacy embedded block connections are also serialized.
+    exported_blocks: dict[int, Manifest] = {}
+    while blocks:
+        block = blocks.pop()
+        if id(block) in exported_blocks:
+            continue
+        exported_blocks[id(block)] = block
+        blocks.extend(edge for edge in block.connections if isinstance(edge, Manifest))
+
+    manifest_names = {block.name for block in exported_blocks.values()}
+    forges = {id(forge): forge.name for _, forge in iter_forge_objects(module)}
+    forge_names = set(forges.values())
+    resolved = {identity: names[0] for identity, names in diagrams.items() if len(names) == 1}
+    for block in exported_blocks.values():
+        for forge in block.forges:
+            if (isinstance(forge, Forge) and id(forge) not in forges) or (
+                isinstance(forge, ForgeRef) and forge.name not in forge_names
+            ):
+                msg = f"Block {block.name!r} references unknown forge {forge.name!r}"
+                raise ValueError(msg)
+        for connection in block.connections:
+            if not isinstance(connection, Connection):
+                continue
+            target = connection.target
+            if isinstance(target, Diagram):
+                if id(target) not in resolved:
+                    names = diagrams.get(id(target), [])
+                    msg = (
+                        f"Block {block.name!r} needs one public binding for diagram "
+                        f"{target.name!r}. Found {names}. Use DiagramRef to select a named binding."
+                    )
+                    raise ValueError(msg)
+            elif isinstance(target, DiagramRef) and target.identifier not in diagram_names:
+                msg = f"Block {block.name!r} references unknown diagram {target.identifier!r}"
+                raise ValueError(msg)
+            elif isinstance(target, ManifestRef) and target.name not in manifest_names:
+                msg = f"Block {block.name!r} references unknown manifest {target.name!r}"
+                raise ValueError(msg)
+    return DocumentReferences(diagram_identifiers=resolved)
+
+
+def emit_manifest_values(
+    module: ModuleType, *, references: DocumentReferences | None = None
+) -> list[ManifestValueRecord]:
     """Serialize public manifest instances from a loaded module."""
+    if references is None:
+        references = document_references(module)
     return [
         {
             "kind": "manifest",
             "variable_name": scryr_variable_name(module, variable),
-            "manifest": cast("ManifestJsonObject", json.loads(obj.model_dump_json())),
+            "manifest": cast(
+                "ManifestJsonObject", json.loads(obj.model_dump_json(context=references))
+            ),
         }
         for variable, obj in iter_manifest_objects(module)
     ]
@@ -394,14 +452,20 @@ def emit_forge_values(module: ModuleType) -> list[ForgeValueRecord]:
     ]
 
 
-def emit_diagram_values(module: ModuleType) -> list[DiagramValueRecord]:
+def emit_diagram_values(
+    module: ModuleType, *, references: DocumentReferences | None = None
+) -> list[DiagramValueRecord]:
     """Serialize public diagram instances from a loaded module."""
+    if references is None:
+        references = document_references(module)
     manifest_pool = [obj for _, obj in iter_manifest_objects(module)]
     return [
         {
             "kind": "diagram",
             "variable_name": scryr_variable_name(module, variable),
-            "diagram": cast("DiagramJsonObject", obj.to_dict(manifest_pool=manifest_pool)),
+            "diagram": cast(
+                "DiagramJsonObject", obj.to_dict(manifest_pool=manifest_pool, context=references)
+            ),
         }
         for variable, obj in iter_diagram_objects(module)
     ]
@@ -409,7 +473,12 @@ def emit_diagram_values(module: ModuleType) -> list[DiagramValueRecord]:
 
 def emit_scryr_values(module: ModuleType) -> list[ScryrValueRecord]:
     """Serialize all public top-level Scryr constructs from a loaded module."""
-    return [*emit_manifest_values(module), *emit_forge_values(module), *emit_diagram_values(module)]
+    references = document_references(module)
+    return [
+        *emit_manifest_values(module, references=references),
+        *emit_forge_values(module),
+        *emit_diagram_values(module, references=references),
+    ]
 
 
 def emit_manifest_types(module: ModuleType) -> list[ManifestTypeRecord]:

@@ -7,14 +7,17 @@ scryr collect payments-api
 
 from scryr import (
     CardType,
-    Collector,
     Diagram,
     Forge,
     ForgeTool,
+    GitHubDeliveryCollector,
+    HealthCollector,
     Info,
     Manifest,
+    SecretPresenceCollector,
     SecretRequirement,
     SemVer,
+    TrivyCollector,
 )
 from scryr.delivery import (
     ActionsBuildSource,
@@ -43,7 +46,7 @@ payments = Manifest(
     manifest_id="payments-api",
     name="Payments API",
     icon="📦",
-    forges=["GitHub delivery"],
+    forges=[delivery_forge],
     card_types=[
         CardType.INFO,
         CardType.HEALTH,
@@ -55,10 +58,10 @@ payments = Manifest(
     secrets=[SecretRequirement(name="PAYMENTS_API_KEY", environment="production")],
     security=TrivySecurity(report_path=".cache/payments-trivy.json"),
     collectors=[
-        Collector(name="payments-api"),
-        Collector(name="payments-checks", provider="health", report_path=".cache/checks.json"),
-        Collector(name="payments-scan", provider="trivy"),
-        Collector(name="payments-secrets", provider="secret-presence"),
+        GitHubDeliveryCollector(name="payments-api"),
+        HealthCollector(name="payments-checks", report_path=".cache/checks.json"),
+        TrivyCollector(name="payments-scan"),
+        SecretPresenceCollector(name="payments-secrets"),
     ],
     info=Info(
         description=Markdown(
