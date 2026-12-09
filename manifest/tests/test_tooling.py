@@ -83,9 +83,9 @@ def test_types_respect_pydantic_constructor_coercion_and_strict_fields(tmp_path,
     service = tmp_path / "service.scry"
     entry.write_text("from service import collector, directive\n")
     valid_source = (
-        "from scryr import Collector, ForgeEnvDirective\n"
+        "from scryr import GitHubDeliveryCollector, ForgeEnvDirective\n"
         '\ndirective = ForgeEnvDirective(redact="true")\n'
-        'collector = Collector(name="delivery", every_seconds=5)\n'
+        'collector = GitHubDeliveryCollector(name="delivery", every_seconds=5)\n'
     )
     service.write_text(valid_source)
     assert run(entry, "--typecheck") == 0

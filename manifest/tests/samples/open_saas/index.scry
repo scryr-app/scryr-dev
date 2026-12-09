@@ -8,7 +8,7 @@ Architecture reference: https://docs.opensaas.sh/start/guided-tour/
 Source: https://github.com/wasp-lang/open-saas
 """
 
-from scryr import Diagram, Info, Link, Manifest, ManifestQuery
+from scryr import Connection, Diagram, Info, Link, Manifest, ManifestQuery, ManifestRef
 from scryr.delivery import ActionsBuildSource, GitHubDelivery, GitHubRepository
 from scryr.types import (
     Classification,
@@ -108,10 +108,10 @@ server_block = Manifest(
     classification=Classification.internal_api,
     tags=["wasp", "server", "auth"],
     connections=[
-        Manifest(name="PostgreSQL"),
-        Manifest(name="Email"),
-        Manifest(name="AWS S3"),
-        Manifest(name="Stripe"),
+        Connection(target=postgres_block),
+        Connection(target=ManifestRef(name="Email")),
+        Connection(target=ManifestRef(name="AWS S3")),
+        Connection(target=ManifestRef(name="Stripe")),
     ],
     info=Info(
         description=Markdown(
@@ -194,7 +194,7 @@ client_block = Manifest(
     icon="🖥️",
     classification=Classification.public_ui,
     tags=["react", "spa", "wasp"],
-    connections=[Manifest(name="Wasp Server"), Manifest(name="Analytics")],
+    connections=[Connection(target=server_block), Connection(target=ManifestRef(name="Analytics"))],
     info=Info(
         description=Markdown(
             "## Product interface\n"

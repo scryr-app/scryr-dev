@@ -19,10 +19,10 @@ brew install scryr-app/tap/scryr
 
 Try it without a repository by saving this file as `index.scry` in an empty folder:
 ```python
-from scryr import Diagram, Manifest
+from scryr import Connection, Diagram, Manifest
 
-api = Manifest(name="API", connections=[Manifest(name="Database")])
 database = Manifest(name="Database")
+api = Manifest(name="API", connections=[Connection(target=database)])
 
 architecture = Diagram(name="Quick start", manifests=[api, database])
 ```
@@ -39,7 +39,7 @@ Manifest rules:
 - The default entrypoint is `index.scry`.
 - `.scry` is Python syntax and may import `.scry` or `.py` modules.
 - Declare public `Manifest` objects and at least one public `Diagram`.
-- Connections reference the exact name of another manifest.
+- Pass the declared object to Connection(target=...). Use ManifestRef(name=...) for a forward reference.
 - Use stable `manifest_id` values for components that receive operational history.
 - A `Diagram` uses either explicit manifests or a `ManifestQuery`, never both.
 - Only run trusted manifests because they execute Python code.

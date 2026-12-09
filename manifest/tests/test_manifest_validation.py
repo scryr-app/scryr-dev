@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from scryr import Connection, ConnectionType, Markdown
+from scryr import Connection, ConnectionType, DiagramRef, ForgeRef, ManifestRef, Markdown
 from scryr.manifest import Forge, Info, Link, Manifest
 
 
@@ -41,7 +41,7 @@ def test_manifest_default_list_fields_are_isolated_per_instance() -> None:
     first.connections.append(Manifest(name="OtherService"))
     first.tags.append("tagged")
     first.info.docs.append(Link(site_name="Docs", http_url="https://docs.example.com"))
-    first.forges.append("node")
+    first.forges.append(ForgeRef(name="node"))
 
     assert second.connections == []
     assert second.tags == []
@@ -60,7 +60,7 @@ def test_manifest_serializes_typed_connections_as_name_references() -> None:
                 kind=ConnectionType.pulls_from,
                 description=Markdown("Read **orders**."),
             ),
-            Connection(target="API"),
+            Connection(target=ManifestRef(name="API")),
             queue,
         ],
     )
@@ -74,8 +74,8 @@ def test_manifest_serializes_typed_connections_as_name_references() -> None:
     assert Manifest.model_validate_json(worker.model_dump_json()).to_dict() == worker.to_dict()
 
     with pytest.raises(ValidationError, match="Connection target must have a block name"):
-        Connection(target=" ")
-    assert Connection(target="API").kind is None
+        Connection(target=Manifest(name=" "))
+    assert Connection(target=ManifestRef(name="API")).kind is None
     for kind in ("other", "connects_to", "typo"):
         with pytest.raises(ValidationError, match="kind"):
             Connection.model_validate({"target": "API", "kind": kind})
@@ -83,13 +83,15 @@ def test_manifest_serializes_typed_connections_as_name_references() -> None:
 
 def test_manifest_serializes_child_diagram_connections() -> None:
     """Child diagram links use stable diagram identifiers in the same connections list."""
-    connection = Connection(target="orders-detail", kind=ConnectionType.contains_diagram)
+    connection = Connection(
+        target=DiagramRef(identifier="orders-detail"), kind=ConnectionType.contains_diagram
+    )
     parent = Manifest(name="Orders", connections=[connection])
     assert parent.to_dict()["connections"] == [
         {"target": "orders-detail", "kind": "contains_diagram", "description": None},
     ]
     assert Manifest.model_validate_json(parent.model_dump_json()).connections == [connection]
-    with pytest.raises(ValidationError, match="must be a Diagram identifier"):
+    with pytest.raises(ValidationError, match="must be a Diagram or DiagramRef"):
         Connection(target=Manifest(name="Orders"), kind=ConnectionType.contains_diagram)
 
 

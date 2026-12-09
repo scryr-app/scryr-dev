@@ -1,11 +1,20 @@
 """Document-scoped resolution of typed manifest, diagram and forge references."""
 
+import json
 from typing import TYPE_CHECKING, cast
 
 import pytest
 from pydantic import ValidationError
 
-from scryr import Connection, Diagram, DiagramRef, run_manifest_file
+from scryr import (
+    Connection,
+    Diagram,
+    DiagramRef,
+    ForgeRef,
+    Manifest,
+    ManifestRef,
+    run_manifest_file,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -93,3 +102,44 @@ def test_diagram_reference_requires_diagram_connection_kind() -> None:
         Connection(target=DiagramRef(identifier="child"))
     with pytest.raises(ValidationError, match=r"requires ConnectionType\.contains_diagram"):
         Connection(target=Diagram(name="Child"))
+
+
+@pytest.mark.parametrize(
+    ("declaration", "expected"),
+    [
+        ('Connection(target="API")', "connection target"),
+        ('Connection(target="details", kind=ConnectionType.contains_diagram)', "connection target"),
+        ('Manifest(forges=["Tools"])', "ForgeRef"),
+        ('JUnitVerification(report_path="report.xml", connection="API")', "ManifestRef"),
+    ],
+)
+def test_raw_authoring_references_are_rejected(
+    tmp_path: Path, declaration: str, expected: str
+) -> None:
+    """Python declarations require objects or explicit typed references."""
+    path = tmp_path / "index.scry"
+    path.write_text(
+        "from scryr import Connection, ConnectionType, JUnitVerification, Manifest\n"
+        f"invalid = {declaration}\n"
+    )
+    with pytest.raises(TypeError, match=expected):
+        run_manifest_file(path)
+
+
+def test_wire_names_hydrate_typed_references() -> None:
+    """Both Pydantic wire readers preserve identifiers and compact connection shapes."""
+    wire = {
+        "name": "Worker",
+        "forges": ["Tools"],
+        "connections": [
+            {"target": "API"},
+            {"target": "detail", "kind": "contains_diagram"},
+        ],
+    }
+    for block in (Manifest.model_validate(wire), Manifest.model_validate_json(json.dumps(wire))):
+        assert block.forges == [ForgeRef(name="Tools")]
+        assert [edge.target for edge in block.connections if isinstance(edge, Connection)] == [
+            ManifestRef(name="API"),
+            DiagramRef(identifier="detail"),
+        ]
+        assert block.to_dict()["forges"] == ["Tools"]

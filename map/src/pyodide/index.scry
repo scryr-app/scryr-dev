@@ -1,6 +1,6 @@
 """Browser-runner MERN sample manifest."""
 
-from scryr import Diagram, Info, Link, Manifest
+from scryr import Connection, Diagram, Info, Link, Manifest, ManifestRef
 from scryr.delivery import ActionsBuildSource, GitHubDelivery, GitHubRepository
 from scryr.types import (
     Classification,
@@ -19,7 +19,7 @@ react_block = Manifest(
     classification=Classification.public_ui,
     icon="🌐",
     tags=["user_interface"],
-    connections=[Manifest(name="Express")],
+    connections=[Connection(target=ManifestRef(name="Express"))],
     info=Info(
         description=(
             "A sample MERN-style application: MongoDB datastore, Express backend, "
@@ -31,10 +31,18 @@ react_block = Manifest(
         deployments=[DeploymentTarget.ec2, DeploymentTarget.terraform],
         owners="Frontend Team",
         metric_tools=[MetricTool.datadog, MetricTool.cloudwatch],
-        website=[Link(site_name="Example Site", http_url=Url("https://www.example.com"))],
+        website=[
+            Link(site_name="Example Site", http_url=Url("https://www.example.com"))
+        ],
         docs=[
-            Link(site_name="MongoDB Documentation", http_url=Url("https://www.mongodb.com/docs/")),
-            Link(site_name="Express Documentation", http_url=Url("https://expressjs.com/")),
+            Link(
+                site_name="MongoDB Documentation",
+                http_url=Url("https://www.mongodb.com/docs/"),
+            ),
+            Link(
+                site_name="Express Documentation",
+                http_url=Url("https://expressjs.com/"),
+            ),
             Link(site_name="React Documentation", http_url=Url("https://reactjs.org/")),
         ],
     ),
@@ -44,7 +52,10 @@ redis_pubsub_block = Manifest(
     classification=Classification.queue,
     icon="📡",
     tags=["user_interface"],
-    connections=[Manifest(name="Express"), Manifest(name="React")],
+    connections=[
+        Connection(target=ManifestRef(name="Express")),
+        Connection(target=react_block),
+    ],
     info=Info(
         description="Redis configured for real-time messaging and event streaming",
         version=SemVer("7.2.0"),
@@ -59,15 +70,21 @@ redis_pubsub_block = Manifest(
             )
         ],
         docs=[
-            Link(site_name="Redis Documentation", http_url=Url("https://redis.io/docs/latest/")),
-            Link(site_name="Redis APIs", http_url=Url("https://redis.io/docs/latest/apis/")),
+            Link(
+                site_name="Redis Documentation",
+                http_url=Url("https://redis.io/docs/latest/"),
+            ),
+            Link(
+                site_name="Redis APIs",
+                http_url=Url("https://redis.io/docs/latest/apis/"),
+            ),
         ],
     ),
 )
 express_block = Manifest(
     name="Express",
     classification=Classification.internal_api,
-    connections=[Manifest(name="MongoDB")],
+    connections=[Connection(target=ManifestRef(name="MongoDB"))],
     info=Info(
         description=Markdown(
             "**Backend API** for customer accounts and application data.\n\n"
@@ -89,11 +106,18 @@ express_block = Manifest(
         owners="Backend Team",
         metric_tools=[MetricTool.prometheus, MetricTool.elk_stack, MetricTool.jaeger],
         website=[
-            Link(site_name="API Explorer", http_url=Url("https://api.example.com/docs")),
-            Link(site_name="API Health", http_url=Url("https://api.example.com/health")),
+            Link(
+                site_name="API Explorer", http_url=Url("https://api.example.com/docs")
+            ),
+            Link(
+                site_name="API Health", http_url=Url("https://api.example.com/health")
+            ),
         ],
         docs=[
-            Link(site_name="Express Documentation", http_url=Url("https://expressjs.com/")),
+            Link(
+                site_name="Express Documentation",
+                http_url=Url("https://expressjs.com/"),
+            ),
             Link(
                 site_name="Backend Runbook",
                 http_url=Url("https://docs.example.com/runbooks/backend"),
@@ -104,7 +128,7 @@ express_block = Manifest(
 mongo_block = Manifest(
     name="MongoDB",
     classification=Classification.database,
-    connections=[Manifest(name="Express"), Manifest(name="React")],
+    connections=[Connection(target=express_block), Connection(target=react_block)],
     info=Info(
         description=(
             "Primary document store for customer profiles and application records. "
@@ -127,7 +151,10 @@ mongo_block = Manifest(
             ),
         ],
         docs=[
-            Link(site_name="MongoDB Documentation", http_url=Url("https://www.mongodb.com/docs/")),
+            Link(
+                site_name="MongoDB Documentation",
+                http_url=Url("https://www.mongodb.com/docs/"),
+            ),
         ],
     ),
 )
@@ -136,7 +163,7 @@ angularjs_admin_block = Manifest(
     name="AngularJS Admin Console",
     classification=Classification.admin_ui,
     icon="🛠️",
-    connections=[Manifest(name="Express")],
+    connections=[Connection(target=express_block)],
     info=Info(
         description="Legacy AngularJS-based admin console for operational management",
         version=SemVer("1.7.9"),
@@ -144,9 +171,14 @@ angularjs_admin_block = Manifest(
         deployments=[DeploymentTarget.cloudfront, DeploymentTarget.cloudformation],
         owners="Ops Team",
         metric_tools=[MetricTool.cloudwatch, MetricTool.elk_stack],
-        website=[Link(site_name="Admin Portal", http_url=Url("https://admin.example.com"))],
+        website=[
+            Link(site_name="Admin Portal", http_url=Url("https://admin.example.com"))
+        ],
         docs=[
-            Link(site_name="AngularJS Documentation", http_url=Url("https://docs.angularjs.org/"))
+            Link(
+                site_name="AngularJS Documentation",
+                http_url=Url("https://docs.angularjs.org/"),
+            )
         ],
     ),
 )

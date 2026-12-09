@@ -16,8 +16,8 @@ function keywordValue(state: EditorState, node: SyntaxNode, keyword: string) {
 	);
 }
 
-function manifestCall(state: EditorState, node: SyntaxNode | null | undefined) {
-	return node?.name === "CallExpression" && spelling(state, node.firstChild) === "Manifest";
+function callName(state: EditorState, node: SyntaxNode | null | undefined) {
+	return node?.name === "CallExpression" ? spelling(state, node.firstChild) : undefined;
 }
 
 function literalName(state: EditorState, node: SyntaxNode) {
@@ -28,13 +28,16 @@ function literalName(state: EditorState, node: SyntaxNode) {
 
 function connectionName(state: EditorState, node: SyntaxNode) {
 	const call = node.parent?.parent;
+	if (keywordValue(state, node, "name") && callName(state, call) === "ManifestRef") {
+		return literalName(state, node);
+	}
 	const list = call?.parent;
 	if (
 		keywordValue(state, node, "name") &&
-		manifestCall(state, call) &&
+		callName(state, call) === "Manifest" &&
 		list?.name === "ArrayExpression" &&
 		keywordValue(state, list, "connections") &&
-		manifestCall(state, list.parent?.parent)
+		callName(state, list.parent?.parent) === "Manifest"
 	) {
 		return literalName(state, node);
 	}
@@ -74,7 +77,7 @@ export function definitionAt(state: EditorState, pos: number): number | null {
 		} else {
 			const value = operator.nextSibling;
 			if (
-				!manifestCall(state, value) ||
+				callName(state, value) !== "Manifest" ||
 				!value?.lastChild
 					?.getChildren("String")
 					.some((arg) => keywordValue(state, arg, "name") && literalName(state, arg) === block)

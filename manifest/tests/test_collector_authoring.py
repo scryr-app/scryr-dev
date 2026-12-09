@@ -1,10 +1,10 @@
 """Provider-specific authoring declarations retain the collector wire contract."""
 
 import pytest
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
+import scryr
 from scryr import (
-    Collector,
     CollectorDeclaration,
     CollectorProvider,
     CycloneDXCollector,
@@ -66,13 +66,13 @@ from scryr import (
 def test_named_collector_wire_contract(
     declaration, provider: str, options: dict[str, object]
 ) -> None:
-    """Typed and historical declarations emit the same provider, defaults, and options."""
+    """The provider discriminator selects the concrete model and preserves its wire fields."""
     wire = {"name": "demo", "provider": provider, "everySeconds": None, "tokenEnv": None, **options}
     assert declaration.provider is CollectorProvider(provider)
     assert declaration.model_dump(mode="json") == wire
-    legacy = Collector.model_validate(wire)
-    assert legacy.provider is CollectorProvider(provider)
-    assert legacy.model_dump(mode="json") == wire
+    restored = TypeAdapter(CollectorDeclaration).validate_python(wire)
+    assert type(restored) is type(declaration)
+    assert restored == declaration
     assert type(declaration).model_validate_json(declaration.model_dump_json()) == declaration
     with pytest.raises(ValidationError, match="provider"):
         type(declaration).model_validate({**wire, "provider": "metrics"})
@@ -97,7 +97,9 @@ def test_collector_options_in_manifest_round_trip() -> None:
             "label": "Unit tests",
         }
     ]
-    assert Manifest.model_validate(wire).model_dump(mode="json") == wire
+    restored = Manifest.model_validate(wire)
+    assert isinstance(restored.collectors[0], JUnitCollector)
+    assert restored.model_dump(mode="json") == wire
 
 
 def test_metrics_declaration_accepts_its_serialized_form() -> None:
@@ -114,3 +116,10 @@ def test_metrics_declaration_accepts_its_serialized_form() -> None:
     wrong = {**declaration.model_dump(mode="json"), "provider": "junit"}
     with pytest.raises(ValidationError, match="provider"):
         MetricsCollector.model_validate(wrong)
+
+
+def test_collectors_require_a_concrete_provider() -> None:
+    """The authoring surface and serialized union have no generic fallback."""
+    assert not hasattr(scryr, "Collector")
+    with pytest.raises(ValidationError, match="union_tag_not_found"):
+        Manifest.model_validate({"collectors": [{"name": "missing-provider"}]})

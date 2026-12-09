@@ -19,7 +19,7 @@ Scryr model
 - Import enums and value types from scryr.types when useful.
 - Each real deployable, application, datastore, queue, worker, external integration, or important infrastructure boundary may become one public Manifest variable.
 - Set a stable manifest_id for each important component, using repository-relative identities such as "apps/web" or "services/catalog-api".
-- Use the exact Manifest.name in connection references: connections=[Manifest(name="Exact Name")].
+- Import Connection and pass the declared block as its target, for example connections=[Connection(target=api)]. For a forward reference, use ManifestRef(name="Exact Name").
 - Add at least one public Diagram. A Diagram may use an explicit manifests list or a ManifestQuery, never both.
 - Prefer a small number of useful diagrams over one enormous undifferentiated view.
 

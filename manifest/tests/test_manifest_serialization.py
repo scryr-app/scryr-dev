@@ -226,8 +226,8 @@ def test_manifest_query_filters_by_nested_field_paths() -> None:
     )
 
     query = ManifestQuery(where={"info": {"owners": "backend"}, "info__languages": "python"})
-    legacy = ManifestQuery.model_validate({"info__languages": ProgrammingLanguage.python})
-    assert legacy.filter([api, web]) == [api]
+    with pytest.raises(ValidationError, match="info__languages"):
+        ManifestQuery.model_validate({"info__languages": ProgrammingLanguage.python})
 
     assert query.filter([api, web]) == [api]
 
@@ -239,10 +239,15 @@ def test_query_fields_validate_provider_and_language_domains() -> None:
     with pytest.raises(ValidationError, match="languages"):
         ManifestQuery.model_validate({"languages": "not-a-language"})
 
-    query = ManifestQuery.model_validate({"deployments": "terraform", "frameworks": "fastapi"})
-    assert query == ManifestQuery(
-        deployments=DeploymentTarget.terraform, frameworks=WebFramework.fastapi
-    )
+    for field, value in (
+        ("deployments", "terraform"),
+        ("frameworks", "fastapi"),
+        ("languages", "python"),
+    ):
+        with pytest.raises(ValidationError, match=field):
+            ManifestQuery.model_validate({field: value})
+
+    query = ManifestQuery(deployments=DeploymentTarget.terraform, frameworks=WebFramework.fastapi)
     assert ManifestQuery.model_validate_json(query.model_dump_json()) == query
 
 
@@ -252,7 +257,7 @@ def test_query_matches_reference_names_and_serialized_links() -> None:
     runbook = Link(site_name="Runbook", http_url=Url("https://example.org/runbook"))
     api = Manifest(name="API", forges=[forge], info=Info(docs=[runbook], website=[runbook]))
     worker = Manifest(name="Worker", forges=[ForgeRef(name="Tools")])
-    assert ManifestQuery(forges="Tools").filter([api, worker]) == [api, worker]
+    assert ManifestQuery(forges=ForgeRef(name="Tools")).filter([api, worker]) == [api, worker]
     query = ManifestQuery(forges=forge, docs=runbook, website=[runbook])
     assert ManifestQuery.model_validate_json(query.model_dump_json()).filter([api, worker]) == [api]
 

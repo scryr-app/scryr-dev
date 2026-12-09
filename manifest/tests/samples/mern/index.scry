@@ -1,4 +1,15 @@
-from scryr import Diagram, Forge, ForgeTask, ForgeTool, Info, Link, Manifest, ManifestQuery
+from scryr import (
+    Connection,
+    Diagram,
+    Forge,
+    ForgeTask,
+    ForgeTool,
+    Info,
+    Link,
+    Manifest,
+    ManifestQuery,
+    ManifestRef,
+)
 from scryr.delivery import ActionsBuildSource, GitHubDelivery, GitHubRepository
 from scryr.types import (
     Classification,
@@ -47,7 +58,7 @@ react_block = Manifest(
     classification=Classification.public_ui,
     tags=["user_interface"],
     forges=[mern_forge],
-    connections=[Manifest(name="Express")],
+    connections=[Connection(target=ManifestRef(name="Express"))],
     info=Info(
         description=Markdown(
             "This be a Billy Goat! A sample MERN-style application: MongoDB datastore, Express backend, React frontend. Boy Howdy\n"
@@ -154,7 +165,7 @@ redis_pubsub_block = Manifest(
     classification=Classification.queue,
     tags=["user_interface"],
     forges=[mern_forge],
-    connections=[Manifest(name="Express"), Manifest(name="React")],
+    connections=[Connection(target=ManifestRef(name="Express")), Connection(target=react_block)],
     info=Info(
         description=Markdown(
             "### Live event distribution\n"
@@ -243,7 +254,7 @@ redis_pubsub_block = Manifest(
 express_block = Manifest(
     name="Express",
     classification=Classification.internal_api,
-    connections=[Manifest(name="MongoDB")],
+    connections=[Connection(target=ManifestRef(name="MongoDB"))],
     forges=[mern_forge],
     info=Info(
         description=Markdown(
@@ -339,7 +350,7 @@ express_block = Manifest(
 mongo_block = Manifest(
     name="MongoDB",
     classification=Classification.database,
-    connections=[Manifest(name="Express"), Manifest(name="React")],
+    connections=[Connection(target=express_block), Connection(target=react_block)],
     forges=[mern_forge],
     info=Info(
         description=Markdown(
@@ -437,7 +448,7 @@ angularjs_admin_block = Manifest(
     icon="🛠️",
     classification=Classification.admin_ui,
     forges=[mern_forge],
-    connections=[Manifest(name="Express")],
+    connections=[Connection(target=express_block)],
     info=Info(
         description=Markdown(
             "### Operations console\n"

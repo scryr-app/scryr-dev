@@ -9,7 +9,7 @@ Architecture reference: https://dokku.com/docs/development/architecture/
 Source: https://github.com/dokku/dokku
 """
 
-from scryr import Diagram, Info, Link, Manifest
+from scryr import Connection, Diagram, Info, Link, Manifest, ManifestRef
 from scryr.delivery import ActionsBuildSource, GitHubDelivery, GitHubRepository
 from scryr.types import (
     Classification,
@@ -30,10 +30,10 @@ dokku_core_block = Manifest(
     classification=Classification.cli,
     tags=["paas", "cli", "core"],
     connections=[
-        Manifest(name="SSH Gateway"),
-        Manifest(name="Git Server"),
-        Manifest(name="Docker Scheduler"),
-        Manifest(name="Nginx Proxy"),
+        Connection(target=ManifestRef(name="SSH Gateway")),
+        Connection(target=ManifestRef(name="Git Server")),
+        Connection(target=ManifestRef(name="Docker Scheduler")),
+        Connection(target=ManifestRef(name="Nginx Proxy")),
     ],
     info=Info(
         description=Markdown(
@@ -99,7 +99,7 @@ ssh_gateway_block = Manifest(
     icon="🔑",
     classification=Classification.network_gateway,
     tags=["ssh", "auth", "access-control"],
-    connections=[Manifest(name="Git Server")],
+    connections=[Connection(target=ManifestRef(name="Git Server"))],
     info=Info(
         description=Markdown(
             "SSH server layer built on `sshcommand`. Authenticates incoming connections using stored public keys (`dokku ssh-keys:add`), then translates the git push command into a dokku deploy trigger — without granting shell access to the server.\n"
@@ -164,7 +164,7 @@ git_server_block = Manifest(
     icon="📦",
     classification=Classification.internal_api,
     tags=["git", "vcs", "deploy-trigger"],
-    connections=[Manifest(name="App Builder")],
+    connections=[Connection(target=ManifestRef(name="App Builder"))],
     info=Info(
         description=Markdown(
             "Bare git repository manager (Go plugin). Maintains one bare repo per app under `/var/lib/dokku/`. On `git push`, the post-receive hook fires and passes the source archive to the build pipeline.\n"
@@ -230,7 +230,7 @@ app_builder_block = Manifest(
     icon="🔨",
     classification=Classification.job_processor,
     tags=["buildpack", "docker", "image-build"],
-    connections=[Manifest(name="Docker Scheduler")],
+    connections=[Connection(target=ManifestRef(name="Docker Scheduler"))],
     info=Info(
         description=Markdown(
             "Pluggable build subsystem. Default builder is Herokuish — auto-detects language via official Heroku Buildpacks and compiles a Docker image. Alternatives include Dockerfile, Cloud Native Buildpacks (pack), Nixpacks, and Railpack. Outputs a tagged Docker image pushed to the local daemon.\n"
@@ -297,7 +297,7 @@ docker_scheduler_block = Manifest(
     icon="🐳",
     classification=Classification.scheduler,
     tags=["scheduler", "containers", "runtime"],
-    connections=[Manifest(name="Nginx Proxy")],
+    connections=[Connection(target=ManifestRef(name="Nginx Proxy"))],
     info=Info(
         description=Markdown(
             "Default container scheduler (`scheduler-docker-local`). Runs app processes defined in `Procfile` as Docker containers on the local daemon, enforces resource limits, performs zero-downtime deploy checks, and manages persistent storage mounts.\n"
@@ -363,7 +363,7 @@ cron_scheduler_block = Manifest(
     icon="⏰",
     classification=Classification.scheduler,
     tags=["cron", "tasks", "scheduler"],
-    connections=[Manifest(name="Docker Scheduler")],
+    connections=[Connection(target=docker_scheduler_block)],
     info=Info(
         description=Markdown(
             "Manages scheduled one-off tasks declared in `app.json` (cron section). Writes systemd crontab entries per app and fires `dokku run` containers on schedule, with full log capture.\n"
@@ -495,7 +495,7 @@ certs_plugin_block = Manifest(
     icon="🔒",
     classification=Classification.worker,
     tags=["tls", "certs", "security"],
-    connections=[Manifest(name="Nginx Proxy")],
+    connections=[Connection(target=nginx_proxy_block)],
     info=Info(
         description=Markdown(
             "TLS certificate manager. Stores and applies per-app or wildcard certs (`dokku certs:add`). Integrates with the community `dokku-letsencrypt` plugin for automatic ACME certificate issuance and renewal via the Nginx HTTP-01 challenge.\n"
@@ -558,7 +558,7 @@ plugin_system_block = Manifest(
     icon="🧩",
     classification=Classification.sdk,
     tags=["plugins", "extensibility", "hooks"],
-    connections=[Manifest(name="Dokku Core")],
+    connections=[Connection(target=dokku_core_block)],
     info=Info(
         description=Markdown(
             "Bash-based plugin trigger and lifecycle system. Installs community plugins from git URLs (`dokku plugin:install`), manages plugin updates, and dispatches named trigger hooks (50+ built-in triggers) to all registered plugins in priority order, enabling the full plugin ecosystem.\n"

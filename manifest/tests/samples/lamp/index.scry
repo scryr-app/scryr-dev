@@ -1,6 +1,6 @@
 """LAMP stack sample focused on Info card fields only."""
 
-from scryr import Diagram, Info, Link, Manifest
+from scryr import Connection, Diagram, Info, Link, Manifest, ManifestRef
 from scryr.delivery import ActionsBuildSource, GitHubDelivery, GitHubRepository
 from scryr.types import (
     Classification,
@@ -17,9 +17,9 @@ linux_host_block = Manifest(
     name="Linux Host",
     classification=Classification.network_gateway,
     connections=[
-        Manifest(name="Apache Web Server"),
-        Manifest(name="PHP Application"),
-        Manifest(name="MySQL Database"),
+        Connection(target=ManifestRef(name="Apache Web Server")),
+        Connection(target=ManifestRef(name="PHP Application")),
+        Connection(target=ManifestRef(name="MySQL Database")),
     ],
     info=Info(
         description=Markdown(
@@ -86,7 +86,7 @@ linux_host_block = Manifest(
 apache_web_block = Manifest(
     name="Apache Web Server",
     classification=Classification.public_ui,
-    connections=[Manifest(name="PHP Application")],
+    connections=[Connection(target=ManifestRef(name="PHP Application"))],
     info=Info(
         description=Markdown(
             "Apache HTTP Server terminates browser traffic, serves static assets, and forwards dynamic page requests to the PHP application runtime.\n"
@@ -155,7 +155,7 @@ apache_web_block = Manifest(
 php_app_block = Manifest(
     name="PHP Application",
     classification=Classification.internal_api,
-    connections=[Manifest(name="MySQL Database")],
+    connections=[Connection(target=ManifestRef(name="MySQL Database"))],
     info=Info(
         description=Markdown(
             "PHP application layer rendering server-side pages, handling form submissions, and coordinating reads and writes against MySQL.\n"

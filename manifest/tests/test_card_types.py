@@ -3,7 +3,18 @@
 import pytest
 from pydantic import ValidationError
 
-from scryr import CardType, Collector, Diagram, LocalService, Manifest, SecretRequirement
+from scryr import (
+    CardType,
+    Diagram,
+    GitHubDeliveryCollector,
+    HealthCollector,
+    JUnitCollector,
+    LocalService,
+    Manifest,
+    SecretPresenceCollector,
+    SecretRequirement,
+    SettingsCollector,
+)
 
 
 def test_card_types_distinguish_omitted_empty_and_explicit_lists() -> None:
@@ -80,8 +91,8 @@ def test_local_runtime_card_round_trips_service_configuration() -> None:
 
 def test_health_and_secrets_configuration_round_trips() -> None:
     """The typed card selectors leave provider and requirement configuration available."""
-    health = Collector(name="verify", provider="health", report_path="reports/checks.json")
-    presence = Collector(name="required-secrets", provider="secret-presence")
+    health = HealthCollector(name="verify", report_path="reports/checks.json")
+    presence = SecretPresenceCollector(name="required-secrets")
     secret = SecretRequirement(name="SERVICE_KEY", environment="production")
     manifest = Manifest(
         manifest_id="api",
@@ -101,13 +112,13 @@ def test_health_and_secrets_configuration_round_trips() -> None:
 
 def test_health_collection_rejects_invalid_report_configuration() -> None:
     """Health reports must stay within the source directory and belong to a stable block."""
-    with pytest.raises(ValidationError, match="requires report_path"):
-        Collector(name="verify", provider="health")
+    with pytest.raises(ValidationError, match="Field required"):
+        HealthCollector.model_validate({"name": "verify"})
     with pytest.raises(ValidationError, match="relative file path"):
-        Collector(name="verify", provider="health", report_path="../checks.json")
-    with pytest.raises(ValidationError, match="does not accept report_path"):
-        Collector(name="build", provider="github-delivery", report_path="checks.json")
-    health = Collector(name="verify", provider="health", report_path="checks.json")
+        HealthCollector(name="verify", report_path="../checks.json")
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        GitHubDeliveryCollector.model_validate({"name": "build", "report_path": "checks.json"})
+    health = HealthCollector(name="verify", report_path="checks.json")
     with pytest.raises(ValidationError, match="stable manifest_id"):
         Manifest(collectors=[health])
 
@@ -115,7 +126,7 @@ def test_health_collection_rejects_invalid_report_configuration() -> None:
 def test_secret_requirements_are_names_only_and_environment_scoped() -> None:
     """A collector can only observe declared names, with one requirement per environment."""
     secret = SecretRequirement(name="SERVICE_KEY", environment="production")
-    presence = Collector(name="required-secrets", provider="secret-presence")
+    presence = SecretPresenceCollector(name="required-secrets")
     env_name = "SERVICE_KEY"
 
     with pytest.raises(ValidationError, match="requires secret declarations"):
@@ -126,12 +137,12 @@ def test_secret_requirements_are_names_only_and_environment_scoped() -> None:
         Manifest(
             manifest_id="api",
             secrets=[secret],
-            collectors=[presence, Collector(name="other-secrets", provider="secret-presence")],
+            collectors=[presence, SecretPresenceCollector(name="other-secrets")],
         )
     with pytest.raises(ValidationError, match="unique within an environment"):
         Manifest(manifest_id="api", secrets=[secret, secret])
-    with pytest.raises(ValidationError, match="does not accept token_env"):
-        Collector(name="required-secrets", provider="secret-presence", token_env=env_name)
+    with pytest.raises(ValidationError, match="Input should be None"):
+        SecretPresenceCollector.model_validate({"name": "required-secrets", "token_env": env_name})
     with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
         SecretRequirement.model_validate(
             {"name": "SERVICE_KEY", "environment": "production", "value": "unexpected"}
@@ -169,9 +180,8 @@ def test_nested_secret_validation_errors_hide_rejected_values() -> None:
 
 def test_setting_collector_round_trips_public_names() -> None:
     """A Setting collector can map a source name to a canonical variable."""
-    collector = Collector(
+    collector = SettingsCollector(
         name="api-helm",
-        provider="settings",
         report_path="reports/helm.json",
         public_env_vars={"HTTP_PORT": "PORT"},
     )
@@ -183,8 +193,8 @@ def test_setting_collector_round_trips_public_names() -> None:
 
     with pytest.raises(ValidationError, match="stable manifest_id"):
         Manifest(collectors=[collector])
-    with pytest.raises(ValidationError, match="requires a settings collector"):
-        Collector(name="api-tests", provider="junit", public_env_vars={"PORT": "PORT"})
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        JUnitCollector.model_validate({"name": "api-tests", "public_env_vars": {"PORT": "PORT"}})
 
 
 def test_local_runtime_tcp_probe_requires_an_explicit_loopback_port() -> None:

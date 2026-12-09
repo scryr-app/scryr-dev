@@ -85,7 +85,7 @@ def test_run_manifest_cli_json_serializes_forge_values(tmp_path: Path) -> None:
     manifest_file.write_text(
         "from scryr import Diagram, Forge, Manifest\n"
         'node = Forge(name="Node", tools={"node": "22"})\n'
-        'web = Manifest(name="Web", forges=["Node"])\n'
+        'web = Manifest(name="Web", forges=[node])\n'
         'main_diagram = Diagram(name="Main", manifests=[web])\n',
     )
 
@@ -135,7 +135,8 @@ def test_emit_diagram_values_resolves_query_backed_diagrams(tmp_path: Path) -> N
         'api = Manifest(name="API", languages=[ProgrammingLanguage.python], tags=["backend"])\n'
         'web = Manifest(name="Web", languages=[ProgrammingLanguage.typescript], '
         'tags=["frontend"])\n'
-        'main = Diagram(name="Backend", query=Diagram.Query(languages="python", tags="backend"))\n',
+        'main = Diagram(name="Backend", '
+        'query=Diagram.Query(languages=ProgrammingLanguage.python, tags="backend"))\n',
     )
     module = load_manifest_module(manifest_file)
 

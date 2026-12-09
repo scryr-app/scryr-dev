@@ -22,7 +22,7 @@ def test_top_level_package_exports_core_manifest_api() -> None:
             languages=[scryr.ProgrammingLanguage.python],
             frameworks=[scryr.WebFramework.fastapi],
         ),
-        forges=[forge.name],
+        forges=[forge],
     )
     diagram = scryr.Diagram(name="Package Diagram", manifests=[manifest])
     query = scryr.ManifestQuery(languages=[scryr.ProgrammingLanguage.python])

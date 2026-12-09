@@ -27,6 +27,19 @@ Values serialize as strings. `InterfaceType` remains an import alias for
 `Classification`; its former tuple values and interface metadata properties
 (`category`, `id`, and `description`) are no longer supported.
 
+## Migrating an existing index.scry
+
+Choose a collector class for each report source. For example, replace
+`Collector(name="api-tests", provider="junit")` with `JUnitCollector(name="api-tests")`.
+For a collector that previously omitted its provider, use `GitHubDeliveryCollector`.
+Annotate a list that accumulates different providers as `list[CollectorDeclaration]`.
+
+Pass the declared object when connecting blocks, linking a child diagram, or
+selecting a forge. Use `ManifestRef`, `DiagramRef`, or `ForgeRef` for forward
+references. In query keywords, use Python field names such as `metric_tools`
+and enum members such as `DeploymentTarget.terraform`. Use `where=` for filters
+assembled from external data. Run `scryr check` against the migrated entrypoint.
+
 ## Connections
 
 Declare connections on the component that initiates the interaction. Both
@@ -85,6 +98,8 @@ overview = Diagram(name="System Overview", manifests=[orders])
 
 Pass a declared forge directly in `Manifest(forges=[project_forge])`. For a forge
 declared later, use `ForgeRef(name="Project tools")` with its declared name.
+The SDK writes these references as strings in JSON and restores their typed
+forms with `Manifest.model_validate_json(...)`.
 
 ## Diagram queries
 

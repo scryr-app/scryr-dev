@@ -3,6 +3,7 @@
 from . import manifest as _manifest
 from .action_client import GithubActionsClient, ScryrClient
 from .collectors import (
+    CollectorDeclaration,
     CollectorProvider,
     CycloneDXCollector,
     GitHubAlertStream,
@@ -11,6 +12,7 @@ from .collectors import (
     HealthCollector,
     JUnitCollector,
     K6Collector,
+    MetricsCollector,
     SARIFCollector,
     SecretPresenceCollector,
     SettingsCollector,
@@ -76,8 +78,6 @@ from .types import (
 from .verification import JUnitVerification
 
 CardType = _manifest.CardType
-Collector = _manifest.Collector
-CollectorDeclaration = _manifest.CollectorDeclaration
 Connection = _manifest.Connection
 ConnectionType = _manifest.ConnectionType
 Diagram = _manifest.Diagram
@@ -93,7 +93,6 @@ Link = _manifest.Link
 LocalService = _manifest.LocalService
 Manifest = _manifest.Manifest
 ManifestQuery = _manifest.ManifestQuery
-MetricsCollector = _manifest.MetricsCollector
 OtherDiagram = _manifest.OtherDiagram
 SecretRequirement = _manifest.SecretRequirement
 
@@ -106,7 +105,6 @@ __all__ = [
     "CalendarVersion",
     "CardType",
     "Classification",
-    "Collector",
     "CollectorDeclaration",
     "CollectorProvider",
     "Connection",

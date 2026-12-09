@@ -7,7 +7,7 @@ Architecture reference: https://opentelemetry.io/docs/demo/architecture/
 Source: https://github.com/open-telemetry/opentelemetry-demo
 """
 
-from scryr import Diagram, Info, Link, Manifest
+from scryr import Connection, Diagram, Info, Link, Manifest, ManifestRef
 from scryr.delivery import ActionsBuildSource, GitHubDelivery, GitHubRepository
 from scryr.types import (
     Classification,
@@ -307,7 +307,7 @@ accounting_block = Manifest(
     icon="🧾",
     classification=Classification.worker,
     tags=["orders", "finance"],
-    connections=[Manifest(name="Kafka"), Manifest(name="PostgreSQL")],
+    connections=[Connection(target=kafka_block), Connection(target=postgres_block)],
     info=Info(
         description=Markdown(
             "### Asynchronous order bookkeeping\n"
@@ -377,7 +377,7 @@ ad_block = Manifest(
     icon="📢",
     classification=Classification.internal_api,
     tags=["ads", "recommendations"],
-    connections=[Manifest(name="Flagd")],
+    connections=[Connection(target=flagd_block)],
     info=Info(
         description=Markdown(
             "### Contextual storefront content\n"
@@ -449,7 +449,7 @@ cart_block = Manifest(
     icon="🛒",
     classification=Classification.internal_api,
     tags=["cart", "shopping"],
-    connections=[Manifest(name="Valkey"), Manifest(name="Flagd")],
+    connections=[Connection(target=valkey_block), Connection(target=flagd_block)],
     info=Info(
         description=Markdown(
             "### Shopping session boundary\n"
@@ -520,13 +520,13 @@ checkout_block = Manifest(
     classification=Classification.internal_api,
     tags=["checkout", "orders", "orchestration"],
     connections=[
-        Manifest(name="Cart"),
-        Manifest(name="Currency"),
-        Manifest(name="Email"),
-        Manifest(name="Payment"),
-        Manifest(name="Product Catalog"),
-        Manifest(name="Shipping"),
-        Manifest(name="Kafka"),
+        Connection(target=cart_block),
+        Connection(target=ManifestRef(name="Currency")),
+        Connection(target=ManifestRef(name="Email")),
+        Connection(target=ManifestRef(name="Payment")),
+        Connection(target=ManifestRef(name="Product Catalog")),
+        Connection(target=ManifestRef(name="Shipping")),
+        Connection(target=kafka_block),
     ],
     info=Info(
         description=Markdown(
@@ -738,7 +738,7 @@ flagd_ui_block = Manifest(
     icon="🎛️",
     classification=Classification.admin_ui,
     tags=["feature-flags", "admin"],
-    connections=[Manifest(name="Flagd")],
+    connections=[Connection(target=flagd_block)],
     info=Info(
         description=Markdown(
             "### Experiment control surface\n"
@@ -809,7 +809,7 @@ fraud_detection_block = Manifest(
     icon="🕵️",
     classification=Classification.worker,
     tags=["fraud", "risk", "async"],
-    connections=[Manifest(name="Kafka")],
+    connections=[Connection(target=kafka_block)],
     info=Info(
         description=Markdown(
             "### Mock asynchronous risk analysis\n"
@@ -949,7 +949,7 @@ payment_block = Manifest(
     icon="💰",
     classification=Classification.internal_api,
     tags=["payments", "billing"],
-    connections=[Manifest(name="Flagd")],
+    connections=[Connection(target=flagd_block)],
     info=Info(
         description=Markdown(
             "### Mock payment boundary\n"
@@ -1020,7 +1020,7 @@ product_catalog_block = Manifest(
     icon="📦",
     classification=Classification.internal_api,
     tags=["products", "catalog"],
-    connections=[Manifest(name="Flagd")],
+    connections=[Connection(target=flagd_block)],
     info=Info(
         description=Markdown(
             "### Product discovery and lookup\n"
@@ -1233,7 +1233,7 @@ recommendation_block = Manifest(
     icon="👍",
     classification=Classification.internal_api,
     tags=["recommendations", "personalization"],
-    connections=[Manifest(name="Product Catalog")],
+    connections=[Connection(target=product_catalog_block)],
     info=Info(
         description=Markdown(
             "### Related product selection\n"
@@ -1304,7 +1304,7 @@ shipping_block = Manifest(
     icon="🚚",
     classification=Classification.internal_api,
     tags=["shipping", "logistics"],
-    connections=[Manifest(name="Quote")],
+    connections=[Connection(target=quote_block)],
     info=Info(
         description=Markdown(
             "### Mock fulfillment boundary\n"
@@ -1375,14 +1375,14 @@ frontend_block = Manifest(
     classification=Classification.public_ui,
     tags=["web", "storefront", "ui"],
     connections=[
-        Manifest(name="Ad"),
-        Manifest(name="Cart"),
-        Manifest(name="Checkout"),
-        Manifest(name="Currency"),
-        Manifest(name="Product Catalog"),
-        Manifest(name="Recommendation"),
-        Manifest(name="Shipping"),
-        Manifest(name="Product Reviews"),
+        Connection(target=ad_block),
+        Connection(target=cart_block),
+        Connection(target=checkout_block),
+        Connection(target=currency_block),
+        Connection(target=product_catalog_block),
+        Connection(target=recommendation_block),
+        Connection(target=shipping_block),
+        Connection(target=product_reviews_block),
     ],
     info=Info(
         description=Markdown(
@@ -1460,9 +1460,9 @@ frontend_proxy_block = Manifest(
     classification=Classification.network_gateway,
     tags=["proxy", "ingress", "envoy"],
     connections=[
-        Manifest(name="Frontend"),
-        Manifest(name="Flagd-UI"),
-        Manifest(name="Image Provider"),
+        Connection(target=frontend_block),
+        Connection(target=flagd_ui_block),
+        Connection(target=image_provider_block),
     ],
     info=Info(
         description=Markdown(
@@ -1533,7 +1533,7 @@ load_generator_block = Manifest(
     icon="⚡",
     classification=Classification.worker,
     tags=["testing", "load", "simulation"],
-    connections=[Manifest(name="Frontend Proxy")],
+    connections=[Connection(target=frontend_proxy_block)],
     info=Info(
         description=Markdown(
             "### Repeatable synthetic traffic\n"
@@ -1603,7 +1603,7 @@ react_native_app_block = Manifest(
     icon="📱",
     classification=Classification.mobile_app,
     tags=["mobile", "react-native", "ui"],
-    connections=[Manifest(name="Frontend Proxy")],
+    connections=[Connection(target=frontend_proxy_block)],
     info=Info(
         description=Markdown(
             "### Mobile shopping client\n"

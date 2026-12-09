@@ -8,7 +8,7 @@ Architecture reference: https://github.com/calcom/cal.com
 Source: https://github.com/calcom/cal.com
 """
 
-from scryr import Diagram, Info, Link, Manifest
+from scryr import Connection, Diagram, Info, Link, Manifest, ManifestRef
 from scryr.delivery import ActionsBuildSource, GitHubDelivery, GitHubRepository
 from scryr.types import (
     Classification,
@@ -185,11 +185,11 @@ web_block = Manifest(
     classification=Classification.public_ui,
     tags=["frontend", "scheduling", "monolith"],
     connections=[
-        Manifest(name="PostgreSQL"),
-        Manifest(name="Redis"),
-        Manifest(name="Email"),
-        Manifest(name="Daily.co"),
-        Manifest(name="Workflow Cron"),
+        Connection(target=postgres_block),
+        Connection(target=redis_block),
+        Connection(target=ManifestRef(name="Email")),
+        Connection(target=ManifestRef(name="Daily.co")),
+        Connection(target=ManifestRef(name="Workflow Cron")),
     ],
     info=Info(
         description=Markdown(
@@ -272,7 +272,7 @@ api_v2_block = Manifest(
     icon="🔌",
     classification=Classification.public_api,
     tags=["api", "platform", "headless"],
-    connections=[Manifest(name="PostgreSQL"), Manifest(name="Redis")],
+    connections=[Connection(target=postgres_block), Connection(target=redis_block)],
     info=Info(
         description=Markdown(
             "## Embedded scheduling contract\n"
@@ -435,7 +435,7 @@ workflow_cron_block = Manifest(
     icon="⏰",
     classification=Classification.scheduler,
     tags=["cron", "workflows", "automation"],
-    connections=[Manifest(name="PostgreSQL"), Manifest(name="Email")],
+    connections=[Connection(target=postgres_block), Connection(target=email_block)],
     info=Info(
         description=Markdown(
             "## Scheduled workflow execution\n"
@@ -591,7 +591,7 @@ app_store_block = Manifest(
     icon="🧩",
     classification=Classification.sdk,
     tags=["integrations", "calendars", "payments"],
-    connections=[Manifest(name="PostgreSQL"), Manifest(name="Web App")],
+    connections=[Connection(target=postgres_block), Connection(target=web_block)],
     info=Info(
         description=Markdown(
             "## Integration boundaries\n"

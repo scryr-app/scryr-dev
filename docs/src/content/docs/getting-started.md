@@ -30,13 +30,14 @@ cd scryr-quick-start
 Save this small example as `index.scry`:
 
 ```python title="index.scry"
-from scryr import Diagram, Info, Manifest
+from scryr import Connection, Diagram, Info, Manifest
 from scryr.types import ProgrammingLanguage, WebFramework
 
+database = Manifest(name="Postgres")
 api = Manifest(
     manifest_id="services/api",
     name="Public API",
-    connections=[Manifest(name="Postgres")],
+    connections=[Connection(target=database)],
     info=Info(
         description="Business API",
         languages=[ProgrammingLanguage.python],
@@ -45,7 +46,6 @@ api = Manifest(
     ),
 )
 
-database = Manifest(name="Postgres")
 architecture = Diagram(name="System architecture", manifests=[api, database])
 ```
 

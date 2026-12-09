@@ -104,9 +104,9 @@ def test_plural_query_fields_match_membership_and_iac_deployments() -> None:
         metric_tools=MetricTool.loki,
     )
     assert query.filter([manifest]) == [manifest]
-    assert (
-        ManifestQuery.model_validate({"metricTools": MetricTool.datadog}).filter([manifest]) == []
-    )
+    assert ManifestQuery(metric_tools=MetricTool.datadog).filter([manifest]) == []
+    with pytest.raises(ValidationError, match="metricTools"):
+        ManifestQuery.model_validate({"metricTools": MetricTool.datadog})
 
 
 def test_deployment_identifiers_are_unique_and_all_round_trip() -> None:
