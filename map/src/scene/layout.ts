@@ -357,31 +357,36 @@ export function getNodeWorldPosition(
 }
 
 /**
- * Get edge path points in world coordinates
+ * Lift the routed path to the center of each endpoint's block, above the
+ * region surfaces and signs. Preserve ELK's ground-plane bends.
  */
 export function getEdgeWorldPath(
 	edge: LayoutEdge,
-	scale = LAYOUT_SCALE,
+	layout: LayoutResult,
 ): Array<[number, number, number]> | null {
-	if (!edge.sections || edge.sections.length === 0) return null;
+	const section = edge.sections?.[0];
+	if (!section) return null;
 
-	const section = edge.sections[0];
-	const points: Array<[number, number, number]> = [];
-
-	// Start point
-	points.push(toWorldCoordinates(section.startPoint.x, section.startPoint.y, scale));
-
-	// Bend points
-	if (section.bendPoints) {
-		for (const bendPoint of section.bendPoints) {
-			points.push(toWorldCoordinates(bendPoint.x, bendPoint.y, scale));
-		}
+	const points = [section.startPoint, ...(section.bendPoints ?? []), section.endPoint];
+	const distances = [0];
+	for (let index = 1; index < points.length; index++) {
+		const { x, y } = points[index];
+		const previous = points[index - 1];
+		distances.push(distances[index - 1] + Math.hypot(x - previous.x, y - previous.y));
 	}
+	const length = distances[distances.length - 1];
+	if (length === 0) return null;
 
-	// End point
-	points.push(toWorldCoordinates(section.endPoint.x, section.endPoint.y, scale));
-
-	return points;
+	const sourceHeight = getBlockHeight(edge.source, layout);
+	const targetHeight = getBlockHeight(edge.target, layout);
+	return points.map(({ x, y }, index) =>
+		toWorldCoordinates(
+			x,
+			y,
+			LAYOUT_SCALE,
+			sourceHeight + (targetHeight - sourceHeight) * (distances[index] / length),
+		),
+	);
 }
 
 /**
@@ -477,14 +482,6 @@ export function calculateBlockZOffset(blockName: string, layout: LayoutResult): 
 export function getBlockHeight(blockName: string, layout: LayoutResult): number {
 	const regionZOffset = calculateBlockZOffset(blockName, layout);
 	return regionZOffset + BLOCK_CENTER_HEIGHT; // 1.2 units above the region
-}
-
-/**
- * Get the Y-axis height for an edge (just above the region surface)
- */
-export function getEdgeHeight(blockName: string, layout: LayoutResult): number {
-	const regionZOffset = calculateBlockZOffset(blockName, layout);
-	return regionZOffset + 0.1; // 0.1 units above the region
 }
 
 /**
