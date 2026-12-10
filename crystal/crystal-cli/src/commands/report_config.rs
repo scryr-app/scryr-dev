@@ -40,7 +40,7 @@ pub(crate) fn resolve(
     match selected.as_slice() {
         [manifest] => {
             if manifest["manifestId"].as_str().is_none_or(str::is_empty) {
-                return Err("Reporting requires a stable manifest_id in index.scry".into());
+                return Err("Reporting requires a stable manifest identifier in index.scry".into());
             }
             Ok(Some((
                 (*manifest).clone(),

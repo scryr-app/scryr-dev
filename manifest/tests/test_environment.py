@@ -31,16 +31,16 @@ def deployment_manifest(tmp_path: Path) -> Path:
 def api_manifest(environment: Environment) -> Manifest:
     assert isinstance(environment, Environment)
     return Manifest(
-        manifest_id="orders-api",
-        name="Orders API",
+        identifier="orders-api",
+        title="Orders API",
         description=f"Orders API in {environment}",
         collectors=[
-            JUnitCollector(name="api-tests", report_path=f"reports/{environment}/junit.xml")
+            JUnitCollector(identifier="api-tests", report_path=f"reports/{environment}/junit.xml")
         ],
         local_services=[
             LocalService(
                 id="orders-api",
-                name="Orders service",
+                title="Orders service",
                 start=["python", "-m", "http.server", "8080"],
                 health="http://127.0.0.1:8080",
             )
@@ -55,11 +55,11 @@ def api_manifest(environment: Environment) -> Manifest:
     )
 
 
-store = Manifest(name="Store")
-detail = Diagram(name="Order storage", manifests=[store])
-audit-detail = Diagram(name="Audit detail", manifests=[store])
+store = Manifest(title="Store")
+detail = Diagram(title="Order storage", manifests=[store])
+audit-detail = Diagram(title="Audit detail", manifests=[store])
 api = api_manifest(current_environment())
-orders = Diagram(name="Orders", manifests=[api])
+orders = Diagram(title="Orders", manifests=[api])
 """
     )
     return path
@@ -125,7 +125,7 @@ def test_environment_reloads_local_imports(tmp_path: Path, monkeypatch: pytest.M
     helper.write_text(
         "from scryr import Manifest\n"
         "from deployment_settings import deployment\n"
-        "api = Manifest(name=f'API in {deployment}')\n"
+        "api = Manifest(title=f'API in {deployment}')\n"
     )
     path = tmp_path / "index.scry"
     path.write_text("from deployment_blocks import api\n")

@@ -92,6 +92,9 @@ all diagrams from one entrypoint are saved together. Successful saves invalidate
 the diagram list and blocks cache immediately. Organization changes discard the
 previous editor session and cancel its Python worker.
 
+In the editor, press F12 on a `ManifestRef(identifier=...)` value to jump to the
+matching manifest declaration in the current file.
+
 `scryr serve` injects a same-origin `/graphql` runtime configuration into its
 embedded UI, so custom ports work without rebuilding. Only the registered local
 entrypoint can be written. Cloud mode edits stored snapshots, not Git or local disk.
@@ -241,7 +244,7 @@ explicit empty list creates a block with no cards. For the Python declarations, 
 
 - **Info** shows the description, technology logos, and named documentation and website links.
 - **Tests** shows evidence for the diagram's exact Git revision. One card per
-  block charts the outcomes of its JUnit reports using their collector labels.
+  block charts the outcomes of its JUnit reports using their collector titles.
   Scroll the docked card to see more reports. Every outcome bar in the diagram
   uses the same break interval of 10, 100, 1,000, or 10,000 tests. The largest
   current report sets the interval. Hover

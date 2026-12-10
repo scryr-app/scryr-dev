@@ -6,12 +6,13 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    FieldSerializationInfo,
     field_serializer,
     field_validator,
     model_validator,
 )
 
-from .references import ManifestRef
+from .references import DocumentReferences, ManifestRef
 from .report_path import validate_report_path
 
 if TYPE_CHECKING:
@@ -30,7 +31,7 @@ class JUnitVerification(BaseModel):
     connection: ManifestRef | None = Field(
         default=None,
         exclude_if=lambda value: value is None,
-        description="Name of the outgoing dependency that this suite verifies",
+        description="Identifier of the outgoing dependency that this suite verifies",
     )
 
     _validate_report_path = field_validator("report_path")(validate_report_path)
@@ -38,7 +39,7 @@ class JUnitVerification(BaseModel):
     def __init__(
         self, *, report_path: str, connection: ManifestRef | None = None, **extra: Never
     ) -> None:
-        """Associate evidence with the named target of an outgoing edge."""
+        """Associate evidence with the target of an outgoing edge."""
         if isinstance(connection, str):
             msg = "Use ManifestRef for the verified connection"
             raise TypeError(msg)
@@ -57,9 +58,15 @@ class JUnitVerification(BaseModel):
                 msg = "JUnit verification requires a report path"
                 raise ValueError(msg)
             if isinstance(connection := value.get("connection"), str):
-                value["connection"] = ManifestRef(name=connection)
+                value["connection"] = ManifestRef.from_wire_title(connection)
         return handler(value)
 
     @field_serializer("connection")
-    def _serialize_connection(self, value: ManifestRef | None) -> str | None:
-        return value.name if value is not None else None
+    def _serialize_connection(
+        self, value: ManifestRef | None, info: FieldSerializationInfo
+    ) -> str | None:
+        if value is None:
+            return None
+        if isinstance(info.context, DocumentReferences):
+            return info.context.manifest_title(value)
+        return value.identifier

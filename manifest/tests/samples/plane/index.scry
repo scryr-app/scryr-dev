@@ -24,7 +24,7 @@ from scryr.types import (
 _SOURCE = Url("https://github.com/makeplane/plane")
 _DOCS = Url("https://developers.plane.so/")
 postgres_block = Manifest(
-    name="PostgreSQL",
+    title="PostgreSQL",
     icon="🐘",
     classification=Classification.database,
     tags=["database", "sql", "infra"],
@@ -98,11 +98,11 @@ postgres_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Plane Docs", http_url=_DOCS)],
+        website=[Link(title="Plane Docs", http_url=_DOCS)],
     ),
 )
 valkey_block = Manifest(
-    name="Valkey",
+    title="Valkey",
     icon="🔴",
     classification=Classification.cache_store,
     tags=["cache", "celery", "infra"],
@@ -176,11 +176,11 @@ valkey_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Plane Docs", http_url=_DOCS)],
+        website=[Link(title="Plane Docs", http_url=_DOCS)],
     ),
 )
 rabbitmq_block = Manifest(
-    name="RabbitMQ",
+    title="RabbitMQ",
     icon="🐰",
     classification=Classification.queue,
     tags=["messaging", "async", "infra"],
@@ -254,11 +254,11 @@ rabbitmq_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Plane Docs", http_url=_DOCS)],
+        website=[Link(title="Plane Docs", http_url=_DOCS)],
     ),
 )
 minio_block = Manifest(
-    name="MinIO",
+    title="MinIO",
     icon="🗄️",
     classification=Classification.object_storage,
     tags=["storage", "s3", "infra"],
@@ -332,11 +332,11 @@ minio_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="MinIO Docs", http_url=Url("https://min.io/docs/"))],
+        website=[Link(title="MinIO Docs", http_url=Url("https://min.io/docs/"))],
     ),
 )
 api_block = Manifest(
-    name="API Server",
+    title="API Server",
     icon="⚙️",
     classification=Classification.internal_api,
     tags=["api", "django", "core"],
@@ -418,14 +418,14 @@ api_block = Manifest(
         ],
         website=[
             Link(
-                site_name="API Reference",
+                title="API Reference",
                 http_url=Url("https://developers.plane.so/api-reference/introduction"),
             )
         ],
     ),
 )
 worker_block = Manifest(
-    name="Background Worker",
+    title="Background Worker",
     icon="⚡",
     classification=Classification.worker,
     tags=["celery", "async", "worker"],
@@ -505,11 +505,11 @@ worker_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Plane Docs", http_url=_DOCS)],
+        website=[Link(title="Plane Docs", http_url=_DOCS)],
     ),
 )
 beat_worker_block = Manifest(
-    name="Beat Worker",
+    title="Beat Worker",
     icon="🕐",
     classification=Classification.scheduler,
     tags=["celery", "cron", "scheduler"],
@@ -588,11 +588,11 @@ beat_worker_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Plane Docs", http_url=_DOCS)],
+        website=[Link(title="Plane Docs", http_url=_DOCS)],
     ),
 )
 live_block = Manifest(
-    name="Live Server",
+    title="Live Server",
     icon="✍️",
     classification=Classification.internal_api,
     tags=["realtime", "collaboration", "pages"],
@@ -666,11 +666,11 @@ live_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Plane Docs", http_url=_DOCS)],
+        website=[Link(title="Plane Docs", http_url=_DOCS)],
     ),
 )
 web_block = Manifest(
-    name="Web App",
+    title="Web App",
     icon="🗂️",
     classification=Classification.public_ui,
     tags=["frontend", "issues", "kanban"],
@@ -746,13 +746,13 @@ web_block = Manifest(
             MetricTool.jaeger,
         ],
         website=[
-            Link(site_name="Plane", http_url=Url("https://app.plane.so")),
-            Link(site_name="Source", http_url=_SOURCE),
+            Link(title="Plane", http_url=Url("https://app.plane.so")),
+            Link(title="Source", http_url=_SOURCE),
         ],
     ),
 )
 admin_block = Manifest(
-    name="Admin Panel",
+    title="Admin Panel",
     icon="🛡️",
     classification=Classification.admin_ui,
     tags=["admin", "instance", "config"],
@@ -829,14 +829,14 @@ admin_block = Manifest(
         ],
         website=[
             Link(
-                site_name="God Mode Docs",
+                title="God Mode Docs",
                 http_url=Url("https://developers.plane.so/self-hosting/govern/instance-admin"),
             )
         ],
     ),
 )
 space_block = Manifest(
-    name="Spaces",
+    title="Spaces",
     icon="🌐",
     classification=Classification.public_ui,
     tags=["public", "embed", "spaces"],
@@ -911,11 +911,11 @@ space_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Plane Docs", http_url=_DOCS)],
+        website=[Link(title="Plane Docs", http_url=_DOCS)],
     ),
 )
 proxy_block = Manifest(
-    name="Proxy",
+    title="Proxy",
     icon="🔀",
     classification=Classification.network_gateway,
     tags=["proxy", "nginx", "infra"],
@@ -995,15 +995,15 @@ proxy_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Plane Docs", http_url=_DOCS)],
+        website=[Link(title="Plane Docs", http_url=_DOCS)],
     ),
 )
 
 _delivery = GitHubDelivery(
-    repository=GitHubRepository(owner="makeplane", name="plane"),
+    repository=GitHubRepository(owner="makeplane", identifier="plane"),
     builds=ActionsBuildSource(workflow=".github/workflows/ci.yml"),
 )
-for _manifest_id, _manifest in {
+for _identifier, _manifest in {
     "postgres": postgres_block,
     "valkey": valkey_block,
     "rabbitmq": rabbitmq_block,
@@ -1017,11 +1017,11 @@ for _manifest_id, _manifest in {
     "space": space_block,
     "proxy": proxy_block,
 }.items():
-    _manifest.manifest_id = f"plane/{_manifest_id}"
+    _manifest.identifier = f"plane/{_identifier}"
     _manifest.delivery = _delivery
 
 plane_diagram = Diagram(
-    name="Plane",
+    title="Plane",
     manifests=[
         postgres_block,
         valkey_block,
@@ -1039,7 +1039,7 @@ plane_diagram = Diagram(
 )
 
 plane_issue_workflow_diagram = Diagram(
-    name="Plane Issue Workflow",
+    title="Plane Issue Workflow",
     manifests=[
         web_block,
         api_block,

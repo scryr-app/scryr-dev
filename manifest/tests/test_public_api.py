@@ -13,18 +13,18 @@ from scryr.cli import main
 def test_top_level_package_exports_core_manifest_api() -> None:
     """Consumers can import the common model, enum, and runtime helpers from scryr."""
     forge = scryr.Forge(
-        name="Package Forge",
+        identifier="Package Forge",
         tools={"python": scryr.ForgeTool(version="3.14")},
     )
     manifest = scryr.Manifest(
-        name="PackageAPI",
+        title="PackageAPI",
         info=scryr.Info(
             languages=[scryr.ProgrammingLanguage.python],
             frameworks=[scryr.WebFramework.fastapi],
         ),
         forges=[forge],
     )
-    diagram = scryr.Diagram(name="Package Diagram", manifests=[manifest])
+    diagram = scryr.Diagram(title="Package Diagram", manifests=[manifest])
     query = scryr.ManifestQuery(languages=[scryr.ProgrammingLanguage.python])
 
     assert forge.to_mise_dict()["tools"]["python"]["version"] == "3.14"
@@ -71,7 +71,7 @@ def test_removed_sections_are_not_public_or_serialized() -> None:
     import pytest
     from pydantic import ValidationError
 
-    manifest = scryr.Manifest(name="API")
+    manifest = scryr.Manifest(title="API")
     for name in ("Github", "Metrics", "CICD", "Tests", "Dependencies"):
         assert not hasattr(scryr, name)
         assert not hasattr(scryr.Manifest, name)

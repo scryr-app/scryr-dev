@@ -78,16 +78,20 @@ impl InspectArgs {
 pub(crate) struct QueryArgs {
     #[command(flatten)]
     pub common: GenerateCommonArgs,
-    /// Query name from a metrics or analytics declaration.
-    #[arg(required_unless_present = "list", conflicts_with = "list")]
+    /// Query identifier from a metrics or analytics declaration.
+    #[arg(
+        value_name = "IDENTIFIER",
+        required_unless_present = "list",
+        conflicts_with = "list"
+    )]
     pub name: Option<String>,
     /// List available queries without contacting a provider.
     #[arg(long)]
     pub list: bool,
-    /// Select a public manifest variable, name, or manifest ID.
+    /// Select a public manifest by variable, title, or identifier.
     #[arg(long)]
     pub manifest: Option<String>,
-    /// Restrict selection when a manifest uses the same query name in both providers.
+    /// Restrict selection when a manifest uses the same query identifier in both providers.
     #[arg(long, value_parser = ["prometheus", "posthog"])]
     pub provider: Option<String>,
     /// Print machine-readable results.
@@ -100,7 +104,8 @@ pub(crate) struct QueryArgs {
 pub(crate) struct CollectArgs {
     #[command(flatten)]
     pub common: GenerateCommonArgs,
-    /// Run only the collector with this name.
+    /// Run only the collector with this identifier.
+    #[arg(value_name = "IDENTIFIER")]
     pub name: Option<String>,
     /// Run scheduled collectors immediately and repeat at their declared interval.
     #[arg(long, conflicts_with = "file")]
@@ -144,7 +149,7 @@ pub(crate) struct ReportSourceArgs {
     pub manifest_dir: std::path::PathBuf,
     #[arg(long)]
     pub scryr_dir: Option<std::path::PathBuf>,
-    /// Public variable, manifest name, or stable manifest ID.
+    /// Public manifest variable, title, or identifier.
     #[arg(long)]
     pub manifest: Option<String>,
 }

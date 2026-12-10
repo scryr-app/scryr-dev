@@ -23,7 +23,7 @@ from scryr.types import (
 )
 
 mern_forge = Forge(
-    name="MERN Forge",
+    identifier="MERN Forge",
     description="Node.js toolchain, environment, and common developer tasks for the MERN sample.",
     tools={
         "node": ForgeTool(version="22", postinstall="corepack enable"),
@@ -53,12 +53,12 @@ mern_forge = Forge(
     },
 )
 react_block = Manifest(
-    name="React it all yo",
+    title="React it all yo",
     icon="🌐",
     classification=Classification.public_ui,
     tags=["user_interface"],
     forges=[mern_forge],
-    connections=[Connection(target=ManifestRef(name="Express"))],
+    connections=[Connection(target=ManifestRef(identifier="mern/express"))],
     info=Info(
         description=Markdown(
             "This be a Billy Goat! A sample MERN-style application: MongoDB datastore, Express backend, React frontend. Boy Howdy\n"
@@ -147,25 +147,26 @@ react_block = Manifest(
             MetricTool.prometheus,
         ],
         website=[
-            Link(site_name="Storefront", http_url=Url("https://www.example.com")),
-            Link(site_name="Component Library", http_url=Url("https://ui.example.com")),
-            Link(
-                site_name="Frontend Dashboard", http_url=Url("https://metrics.example.com/frontend")
-            ),
+            Link(title="Storefront", http_url=Url("https://www.example.com")),
+            Link(title="Component Library", http_url=Url("https://ui.example.com")),
+            Link(title="Frontend Dashboard", http_url=Url("https://metrics.example.com/frontend")),
         ],
         docs=[
-            Link(site_name="React", http_url="https://react.dev/"),
-            Link(site_name="Next.js", http_url="https://nextjs.org/docs"),
-            Link(site_name="Frontend guide", http_url="https://docs.example.com/mern/frontend"),
+            Link(title="React", http_url="https://react.dev/"),
+            Link(title="Next.js", http_url="https://nextjs.org/docs"),
+            Link(title="Frontend guide", http_url="https://docs.example.com/mern/frontend"),
         ],
     ),
 )
 redis_pubsub_block = Manifest(
-    name="Redis Pub/Sub",
+    title="Redis Pub/Sub",
     classification=Classification.queue,
     tags=["user_interface"],
     forges=[mern_forge],
-    connections=[Connection(target=ManifestRef(name="Express")), Connection(target=react_block)],
+    connections=[
+        Connection(target=ManifestRef(identifier="mern/express")),
+        Connection(target=react_block),
+    ],
     info=Info(
         description=Markdown(
             "### Live event distribution\n"
@@ -239,22 +240,22 @@ redis_pubsub_block = Manifest(
         ],
         website=[
             Link(
-                site_name="Redis Pub/Sub Documentation",
+                title="Redis Pub/Sub Documentation",
                 http_url=Url("https://redis.io/docs/manual/pubsub/"),
             ),
-            Link(site_name="Event Dashboard", http_url=Url("https://metrics.example.com/redis")),
-            Link(site_name="Channel Catalog", http_url=Url("https://docs.example.com/mern/events")),
+            Link(title="Event Dashboard", http_url=Url("https://metrics.example.com/redis")),
+            Link(title="Channel Catalog", http_url=Url("https://docs.example.com/mern/events")),
         ],
         docs=[
-            Link(site_name="Redis", http_url="https://redis.io/docs/latest/"),
-            Link(site_name="Redis APIs", http_url="https://redis.io/docs/latest/apis/"),
+            Link(title="Redis", http_url="https://redis.io/docs/latest/"),
+            Link(title="Redis APIs", http_url="https://redis.io/docs/latest/apis/"),
         ],
     ),
 )
 express_block = Manifest(
-    name="Express",
+    title="Express",
     classification=Classification.internal_api,
-    connections=[Connection(target=ManifestRef(name="MongoDB"))],
+    connections=[Connection(target=ManifestRef(identifier="mern/mongodb"))],
     forges=[mern_forge],
     info=Info(
         description=Markdown(
@@ -336,19 +337,19 @@ express_block = Manifest(
             MetricTool.grafana,
         ],
         docs=[
-            Link(site_name="Express", http_url="https://expressjs.com/"),
-            Link(site_name="API guide", http_url="https://docs.example.com/mern/api"),
-            Link(site_name="API rollout", http_url="https://docs.example.com/runbooks/api-rollout"),
+            Link(title="Express", http_url="https://expressjs.com/"),
+            Link(title="API guide", http_url="https://docs.example.com/mern/api"),
+            Link(title="API rollout", http_url="https://docs.example.com/runbooks/api-rollout"),
         ],
         website=[
-            Link(site_name="API Explorer", http_url=Url("https://api.example.com/docs")),
-            Link(site_name="API Dashboard", http_url=Url("https://metrics.example.com/api")),
-            Link(site_name="Request Traces", http_url=Url("https://traces.example.com/api")),
+            Link(title="API Explorer", http_url=Url("https://api.example.com/docs")),
+            Link(title="API Dashboard", http_url=Url("https://metrics.example.com/api")),
+            Link(title="Request Traces", http_url=Url("https://traces.example.com/api")),
         ],
     ),
 )
 mongo_block = Manifest(
-    name="MongoDB",
+    title="MongoDB",
     classification=Classification.database,
     connections=[Connection(target=express_block), Connection(target=react_block)],
     forges=[mern_forge],
@@ -428,23 +429,21 @@ mongo_block = Manifest(
         ],
         deployments=[DeploymentTarget.ec2, DeploymentTarget.terraform],
         docs=[
-            Link(site_name="MongoDB", http_url="https://www.mongodb.com/docs/"),
-            Link(site_name="Data model", http_url="https://docs.example.com/mern/data-model"),
+            Link(title="MongoDB", http_url="https://www.mongodb.com/docs/"),
+            Link(title="Data model", http_url="https://docs.example.com/mern/data-model"),
             Link(
-                site_name="MongoDB restore",
+                title="MongoDB restore",
                 http_url="https://docs.example.com/runbooks/mongodb-restore",
             ),
         ],
         website=[
-            Link(
-                site_name="Database Dashboard", http_url=Url("https://metrics.example.com/mongodb")
-            ),
-            Link(site_name="Backup Reports", http_url=Url("https://ops.example.com/backups")),
+            Link(title="Database Dashboard", http_url=Url("https://metrics.example.com/mongodb")),
+            Link(title="Backup Reports", http_url=Url("https://ops.example.com/backups")),
         ],
     ),
 )
 angularjs_admin_block = Manifest(
-    name="AngularJS Admin Console",
+    title="AngularJS Admin Console",
     icon="🛠️",
     classification=Classification.admin_ui,
     forges=[mern_forge],
@@ -523,36 +522,36 @@ angularjs_admin_block = Manifest(
             MetricTool.prometheus,
         ],
         website=[
-            Link(site_name="Admin Portal", http_url=Url("https://admin.example.com")),
-            Link(site_name="Support Playbook", http_url=Url("https://docs.example.com/support")),
+            Link(title="Admin Portal", http_url=Url("https://admin.example.com")),
+            Link(title="Support Playbook", http_url=Url("https://docs.example.com/support")),
             Link(
-                site_name="Migration Plan",
+                title="Migration Plan",
                 http_url=Url("https://docs.example.com/mern/admin-migration"),
             ),
         ],
         docs=[
-            Link(site_name="AngularJS", http_url="https://docs.angularjs.org/"),
-            Link(site_name="Admin guide", http_url="https://docs.example.com/mern/admin"),
+            Link(title="AngularJS", http_url="https://docs.angularjs.org/"),
+            Link(title="Admin guide", http_url="https://docs.example.com/mern/admin"),
         ],
     ),
 )
 
 _delivery = GitHubDelivery(
-    repository=GitHubRepository(owner="example", name="mern-store"),
+    repository=GitHubRepository(owner="example", identifier="mern-store"),
     builds=ActionsBuildSource(workflow=".github/workflows/build.yml"),
 )
-for _manifest_id, _manifest in {
+for _identifier, _manifest in {
     "react": react_block,
     "redis-pubsub": redis_pubsub_block,
     "express": express_block,
     "mongodb": mongo_block,
     "angularjs-admin": angularjs_admin_block,
 }.items():
-    _manifest.manifest_id = f"mern/{_manifest_id}"
+    _manifest.identifier = f"mern/{_identifier}"
     _manifest.delivery = _delivery
 
 mern_diagram = Diagram(
-    name="MERN",
+    title="MERN",
     manifests=[
         react_block,
         redis_pubsub_block,
@@ -563,7 +562,7 @@ mern_diagram = Diagram(
 )
 
 mern_customer_path_diagram = Diagram(
-    name="MERN Customer Path",
+    title="MERN Customer Path",
     manifests=[
         react_block,
         express_block,
@@ -572,11 +571,11 @@ mern_customer_path_diagram = Diagram(
 )
 
 mern_terraform_managed_diagram = Diagram(
-    name="MERN Terraform Managed",
+    title="MERN Terraform Managed",
     query=ManifestQuery(deployments=DeploymentTarget.terraform),
 )
 
 mern_operability_diagram = Diagram(
-    name="MERN Operability",
+    title="MERN Operability",
     query=ManifestQuery(metric_tools=MetricTool.elk_stack),
 )

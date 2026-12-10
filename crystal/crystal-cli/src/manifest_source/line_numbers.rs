@@ -89,19 +89,19 @@ mod tests {
     #[test]
     fn assignment_variable_name_supports_plain_and_annotated_assignments() {
         assert_eq!(
-            assignment_variable_name("api = Manifest(name='API')"),
+            assignment_variable_name("api = Manifest(title='API')"),
             Some("api".to_string())
         );
         assert_eq!(
-            assignment_variable_name("api: Manifest = Manifest(name='API')"),
+            assignment_variable_name("api: Manifest = Manifest(title='API')"),
             Some("api".to_string())
         );
         assert_eq!(
-            assignment_variable_name("api: Final[Manifest] = Manifest(name='API')"),
+            assignment_variable_name("api: Final[Manifest] = Manifest(title='API')"),
             Some("api".to_string())
         );
         assert_eq!(
-            assignment_variable_name("ex-northwind-commerce-diagram = Diagram(name='API')"),
+            assignment_variable_name("ex-northwind-commerce-diagram = Diagram(title='API')"),
             Some("ex-northwind-commerce-diagram".to_string())
         );
         assert_eq!(assignment_variable_name("# api = Manifest()"), None);

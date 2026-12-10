@@ -1,35 +1,66 @@
-"""Typed names for forward references in a Scryr document."""
+"""Typed identifiers for forward references in a Scryr document."""
+
+from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Annotated
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, PrivateAttr, model_validator
 
 if TYPE_CHECKING:
+    from pydantic import ModelWrapValidatorHandler
+
     from .environment import Environment
 
 
 class _Reference(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, serialize_by_alias=True)
 
 
 class DiagramRef(_Reference):
     """Reference a public diagram by its declared variable identifier."""
 
-    identifier: Annotated[str, Field(min_length=1, pattern=r"^\S+$")]
+    identifier: str = Field(
+        min_length=1,
+        pattern=r"^\S+$",
+    )
 
 
 class ManifestRef(_Reference):
-    """Reference a block by its display name before it has been declared."""
+    """Reference a block by its stable identifier before it has been declared."""
 
-    name: Annotated[str, Field(pattern=r"\S")]
+    identifier: str = Field(
+        pattern=r"\S",
+        validation_alias=AliasChoices("identifier", "name"),
+        serialization_alias="name",
+    )
+    _wire_title: bool = PrivateAttr(default=False)
+
+    @classmethod
+    def from_wire_title(cls, title: str) -> ManifestRef:
+        """Decode an already-resolved title from generated JSON."""
+        return cls.model_validate({"name": title})
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def _read_legacy_title(
+        cls, value: object, handler: ModelWrapValidatorHandler[ManifestRef]
+    ) -> ManifestRef:
+        reference = handler(value)
+        if isinstance(value, dict) and "name" in value and "identifier" not in value:
+            reference._wire_title = True
+        return reference
 
 
 class ForgeRef(_Reference):
-    """Reference a forge by its display name before it has been declared."""
+    """Reference a forge by its identifier before it has been declared."""
 
-    name: Annotated[str, Field(pattern=r"\S")]
+    identifier: str = Field(
+        pattern=r"\S",
+        validation_alias=AliasChoices("identifier", "name"),
+        serialization_alias="name",
+    )
 
 
 @dataclass(frozen=True)
@@ -38,6 +69,22 @@ class DocumentReferences:
 
     diagram_identifiers: dict[int, str]
     environment: Environment | None = None
+    manifest_identifiers: dict[str, set[str]] = field(default_factory=dict)
+    manifest_titles: set[str] = field(default_factory=set)
+
+    def manifest_title(self, reference: ManifestRef) -> str:
+        """Resolve an authored identifier to the block title used in serialized connections."""
+        if not reference._wire_title:
+            titles = self.manifest_identifiers.get(reference.identifier)
+            if titles:
+                if len(titles) == 1:
+                    return next(iter(titles))
+                msg = f"ambiguous manifest identifier {reference.identifier!r}"
+                raise ValueError(msg)
+        if reference.identifier in self.manifest_titles:
+            return reference.identifier
+        msg = f"unknown manifest {reference.identifier!r}"
+        raise ValueError(msg)
 
     def diagram_identifier(self, identifier: str) -> str:
         """Resolve a child diagram within the document's deployment."""

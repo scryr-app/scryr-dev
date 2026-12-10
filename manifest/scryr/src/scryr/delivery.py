@@ -3,16 +3,16 @@
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AliasChoices, AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 from pydantic.alias_generators import to_camel
 
-type GitHubName = Annotated[
+type GitHubIdentifier = Annotated[
     str, Field(min_length=1, max_length=100, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 ]
 type WorkflowPath = Annotated[
     str, Field(pattern=r"^\.github/workflows/[A-Za-z0-9_.-]+\.ya?ml$", max_length=256)
 ]
-type EnvironmentName = Annotated[str, Field(min_length=1, max_length=100)]
+type EnvironmentIdentifier = Annotated[str, Field(min_length=1, max_length=100)]
 
 
 class _DeliveryModel(BaseModel):
@@ -29,16 +29,21 @@ class GitHubRepository(_DeliveryModel):
     """GitHub repository identity; authentication belongs to the collector's gh session."""
 
     host: str = Field(default="github.com", pattern=r"^[A-Za-z0-9][A-Za-z0-9.-]*$", max_length=253)
-    owner: GitHubName
-    name: GitHubName
+    owner: GitHubIdentifier
+    identifier: GitHubIdentifier = Field(
+        validation_alias=AliasChoices("identifier", "name"), serialization_alias="name"
+    )
 
 
 class ActionsBuildSource(_DeliveryModel):
-    """Select build runs by exact workflow path and their named artifacts."""
+    """Select build runs by exact workflow path and artifact identifiers."""
 
     workflow: WorkflowPath
-    artifact_names: list[Annotated[str, Field(min_length=1, max_length=256)]] = Field(
-        default_factory=list, alias="artifactNames", max_length=100
+    artifact_identifiers: list[Annotated[str, Field(min_length=1, max_length=256)]] = Field(
+        default_factory=list,
+        validation_alias=AliasChoices("artifact_identifiers", "artifactNames", "artifact_names"),
+        serialization_alias="artifactNames",
+        max_length=100,
     )
 
 
@@ -52,7 +57,7 @@ class GitHubReleaseSource(_DeliveryModel):
 class GitHubDeploymentSource(_DeliveryModel):
     """Select GitHub deployment records; success is a reported deployment outcome."""
 
-    environment: EnvironmentName
+    environment: EnvironmentIdentifier
     task: str = Field(default="deploy", min_length=1, max_length=100)
 
 
@@ -68,7 +73,12 @@ class ActionsReportSource(_DeliveryModel):
     """Versioned evidence uploaded by an explicitly selected Actions workflow."""
 
     workflow: WorkflowPath
-    artifact_name: str = Field(alias="artifactName", min_length=1, max_length=256)
+    artifact_identifier: str = Field(
+        validation_alias=AliasChoices("artifact_identifier", "artifactName", "artifact_name"),
+        serialization_alias="artifactName",
+        min_length=1,
+        max_length=256,
+    )
     report_schema: DeliveryReportSchema = Field(alias="schema")
     max_age_seconds: int = Field(default=900, alias="maxAgeSeconds", ge=60, le=604800)
 
@@ -84,7 +94,9 @@ class RollbackPolicy(_DeliveryModel):
 class DeliveryEnvironment(_DeliveryModel):
     """Environment-specific deployment, runtime and rollback evidence bindings."""
 
-    name: EnvironmentName
+    identifier: EnvironmentIdentifier = Field(
+        validation_alias=AliasChoices("identifier", "name"), serialization_alias="name"
+    )
     deployments: GitHubDeploymentSource
     runtime: ActionsReportSource | None = None
     compatibility: ActionsReportSource | None = None
@@ -93,8 +105,8 @@ class DeliveryEnvironment(_DeliveryModel):
     @model_validator(mode="after")
     def validate_sources(self) -> DeliveryEnvironment:
         """Prevent accidentally treating another report kind or environment as evidence."""
-        if self.name != self.deployments.environment:
-            msg = "Deployment environment must match the delivery environment name"
+        if self.identifier != self.deployments.environment:
+            msg = "Deployment environment must match the delivery environment identifier"
             raise ValueError(msg)
         if self.runtime and self.runtime.report_schema != DeliveryReportSchema.runtime:
             msg = "Runtime sources require scryr.runtime.v1"
@@ -140,10 +152,10 @@ class GitHubDelivery(_DeliveryModel):
 
     @model_validator(mode="after")
     def validate_environments(self) -> GitHubDelivery:
-        """Environment names are unique keys for operational evidence."""
-        names = [environment.name for environment in self.environments]
-        if len(names) != len(set(names)):
-            msg = "Delivery environment names must be unique"
+        """Environment identifiers are unique keys for operational evidence."""
+        identifiers = [environment.identifier for environment in self.environments]
+        if len(identifiers) != len(set(identifiers)):
+            msg = "Delivery environment identifiers must be unique"
             raise ValueError(msg)
         return self
 
@@ -157,8 +169,11 @@ class DeliveryLink(_DeliveryModel):
     """Explicit build-to-deployment link published as deployment payload.scryr."""
 
     report_schema: Literal["scryr.delivery.v1"] = Field(default="scryr.delivery.v1", alias="schema")
-    manifest_id: EvidenceIdentity
-    environment: EnvironmentName
+    manifest_identifier: EvidenceIdentity = Field(
+        validation_alias=AliasChoices("manifest_identifier", "manifestId", "manifest_id"),
+        serialization_alias="manifestId",
+    )
+    environment: EnvironmentIdentifier
     deployment_id: EvidenceIdentity | None = None
     build_run_id: EvidenceIdentity
     build_attempt: int = Field(ge=1)
@@ -171,7 +186,9 @@ class DeliveryLink(_DeliveryModel):
 class DeliveryRuntimeWorkload(_DeliveryModel):
     """An actual probe's observed replica distribution for one workload and digest."""
 
-    name: EvidenceIdentity
+    identifier: EvidenceIdentity = Field(
+        validation_alias=AliasChoices("identifier", "name"), serialization_alias="name"
+    )
     artifact_digest: ArtifactDigest
     replicas: int = Field(ge=1)
     ready_replicas: int = Field(ge=0)
@@ -189,8 +206,11 @@ class DeliveryRuntimeEvidence(_DeliveryModel):
     """Versioned runtime report for upload to a configured Actions artifact."""
 
     report_schema: Literal["scryr.runtime.v1"] = Field(default="scryr.runtime.v1", alias="schema")
-    manifest_id: EvidenceIdentity
-    environment: EnvironmentName
+    manifest_identifier: EvidenceIdentity = Field(
+        validation_alias=AliasChoices("manifest_identifier", "manifestId", "manifest_id"),
+        serialization_alias="manifestId",
+    )
+    environment: EnvironmentIdentifier
     deployment_id: EvidenceIdentity
     configuration_revision: EvidenceIdentity
     schema_revision: EvidenceIdentity
@@ -199,9 +219,11 @@ class DeliveryRuntimeEvidence(_DeliveryModel):
 
 
 class DeliveryCompatibilityCheck(_DeliveryModel):
-    """Result of a named check, never a boolean assertion that rollback is safe."""
+    """Result of a single compatibility check."""
 
-    name: EvidenceIdentity
+    identifier: EvidenceIdentity = Field(
+        validation_alias=AliasChoices("identifier", "name"), serialization_alias="name"
+    )
     outcome: Literal["passed", "failed", "unknown"]
     message: str | None = Field(default=None, max_length=4096)
 
@@ -212,8 +234,11 @@ class DeliveryCompatibilityEvidence(_DeliveryModel):
     report_schema: Literal["scryr.compatibility.v1"] = Field(
         default="scryr.compatibility.v1", alias="schema"
     )
-    manifest_id: EvidenceIdentity
-    environment: EnvironmentName
+    manifest_identifier: EvidenceIdentity = Field(
+        validation_alias=AliasChoices("manifest_identifier", "manifestId", "manifest_id"),
+        serialization_alias="manifestId",
+    )
+    environment: EnvironmentIdentifier
     candidate_digest: ArtifactDigest
     current_schema_revision: EvidenceIdentity
     current_configuration_revision: EvidenceIdentity

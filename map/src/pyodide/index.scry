@@ -15,11 +15,11 @@ from scryr.types import (
 
 # Full type hints and autocomplete! IDE knows all parameter types
 react_block = Manifest(
-    name="React",
+    title="React",
     classification=Classification.public_ui,
     icon="🌐",
     tags=["user_interface"],
-    connections=[Connection(target=ManifestRef(name="Express"))],
+    connections=[Connection(target=ManifestRef(identifier="mern/express"))],
     info=Info(
         description=(
             "A sample MERN-style application: MongoDB datastore, Express backend, "
@@ -32,28 +32,28 @@ react_block = Manifest(
         owners="Frontend Team",
         metric_tools=[MetricTool.datadog, MetricTool.cloudwatch],
         website=[
-            Link(site_name="Example Site", http_url=Url("https://www.example.com"))
+            Link(title="Example Site", http_url=Url("https://www.example.com"))
         ],
         docs=[
             Link(
-                site_name="MongoDB Documentation",
+                title="MongoDB Documentation",
                 http_url=Url("https://www.mongodb.com/docs/"),
             ),
             Link(
-                site_name="Express Documentation",
+                title="Express Documentation",
                 http_url=Url("https://expressjs.com/"),
             ),
-            Link(site_name="React Documentation", http_url=Url("https://reactjs.org/")),
+            Link(title="React Documentation", http_url=Url("https://reactjs.org/")),
         ],
     ),
 )
 redis_pubsub_block = Manifest(
-    name="Redis Pub/Sub",
+    title="Redis Pub/Sub",
     classification=Classification.queue,
     icon="📡",
     tags=["user_interface"],
     connections=[
-        Connection(target=ManifestRef(name="Express")),
+        Connection(target=ManifestRef(identifier="mern/express")),
         Connection(target=react_block),
     ],
     info=Info(
@@ -65,26 +65,26 @@ redis_pubsub_block = Manifest(
         metric_tools=[MetricTool.prometheus, MetricTool.elk_stack, MetricTool.jaeger],
         website=[
             Link(
-                site_name="Redis Pub/Sub Documentation",
+                title="Redis Pub/Sub Documentation",
                 http_url=Url("https://redis.io/docs/manual/pubsub/"),
             )
         ],
         docs=[
             Link(
-                site_name="Redis Documentation",
+                title="Redis Documentation",
                 http_url=Url("https://redis.io/docs/latest/"),
             ),
             Link(
-                site_name="Redis APIs",
+                title="Redis APIs",
                 http_url=Url("https://redis.io/docs/latest/apis/"),
             ),
         ],
     ),
 )
 express_block = Manifest(
-    name="Express",
+    title="Express",
     classification=Classification.internal_api,
-    connections=[Connection(target=ManifestRef(name="MongoDB"))],
+    connections=[Connection(target=ManifestRef(identifier="mern/mongodb"))],
     info=Info(
         description=Markdown(
             "**Backend API** for customer accounts and application data.\n\n"
@@ -107,26 +107,26 @@ express_block = Manifest(
         metric_tools=[MetricTool.prometheus, MetricTool.elk_stack, MetricTool.jaeger],
         website=[
             Link(
-                site_name="API Explorer", http_url=Url("https://api.example.com/docs")
+                title="API Explorer", http_url=Url("https://api.example.com/docs")
             ),
             Link(
-                site_name="API Health", http_url=Url("https://api.example.com/health")
+                title="API Health", http_url=Url("https://api.example.com/health")
             ),
         ],
         docs=[
             Link(
-                site_name="Express Documentation",
+                title="Express Documentation",
                 http_url=Url("https://expressjs.com/"),
             ),
             Link(
-                site_name="Backend Runbook",
+                title="Backend Runbook",
                 http_url=Url("https://docs.example.com/runbooks/backend"),
             ),
         ],
     ),
 )
 mongo_block = Manifest(
-    name="MongoDB",
+    title="MongoDB",
     classification=Classification.database,
     connections=[Connection(target=express_block), Connection(target=react_block)],
     info=Info(
@@ -142,17 +142,17 @@ mongo_block = Manifest(
         metric_tools=[MetricTool.cloudwatch, MetricTool.aws_xray],
         website=[
             Link(
-                site_name="Database Dashboard",
+                title="Database Dashboard",
                 http_url=Url("https://monitoring.example.com/mongodb"),
             ),
             Link(
-                site_name="Backup Runbook",
+                title="Backup Runbook",
                 http_url=Url("https://docs.example.com/runbooks/database-backups"),
             ),
         ],
         docs=[
             Link(
-                site_name="MongoDB Documentation",
+                title="MongoDB Documentation",
                 http_url=Url("https://www.mongodb.com/docs/"),
             ),
         ],
@@ -160,7 +160,7 @@ mongo_block = Manifest(
 )
 # Legacy AngularJS admin console (static site)
 angularjs_admin_block = Manifest(
-    name="AngularJS Admin Console",
+    title="AngularJS Admin Console",
     classification=Classification.admin_ui,
     icon="🛠️",
     connections=[Connection(target=express_block)],
@@ -172,11 +172,11 @@ angularjs_admin_block = Manifest(
         owners="Ops Team",
         metric_tools=[MetricTool.cloudwatch, MetricTool.elk_stack],
         website=[
-            Link(site_name="Admin Portal", http_url=Url("https://admin.example.com"))
+            Link(title="Admin Portal", http_url=Url("https://admin.example.com"))
         ],
         docs=[
             Link(
-                site_name="AngularJS Documentation",
+                title="AngularJS Documentation",
                 http_url=Url("https://docs.angularjs.org/"),
             )
         ],
@@ -184,21 +184,21 @@ angularjs_admin_block = Manifest(
 )
 
 _delivery = GitHubDelivery(
-    repository=GitHubRepository(owner="example", name="mern-store"),
+    repository=GitHubRepository(owner="example", identifier="mern-store"),
     builds=ActionsBuildSource(workflow=".github/workflows/build.yml"),
 )
-for _manifest_id, _manifest in {
+for _identifier, _manifest in {
     "react": react_block,
     "redis-pubsub": redis_pubsub_block,
     "express": express_block,
     "mongodb": mongo_block,
     "angularjs-admin": angularjs_admin_block,
 }.items():
-    _manifest.manifest_id = f"mern/{_manifest_id}"
+    _manifest.identifier = f"mern/{_identifier}"
     _manifest.delivery = _delivery
 
 diagram = Diagram(
-    name="MERN",
+    title="MERN",
     manifests=[
         react_block,
         redis_pubsub_block,
@@ -209,11 +209,11 @@ diagram = Diagram(
 )
 
 customer_path = Diagram(
-    name="MERN Customer Path",
+    title="MERN Customer Path",
     manifests=[react_block, express_block, mongo_block],
 )
 
 operability = Diagram(
-    name="MERN Operability",
+    title="MERN Operability",
     manifests=[redis_pubsub_block, express_block, mongo_block],
 )

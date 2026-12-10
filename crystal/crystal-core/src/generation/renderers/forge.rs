@@ -138,7 +138,7 @@ fn select_forge<'a>(
             .collect::<Vec<_>>()
             .join(", ");
         Err(format!(
-            "Manifest file defined multiple Forges. Pass `--forge <name-or-variable>`. Available: {names}"
+            "Manifest file defined multiple Forges. Pass `--forge <identifier-or-variable>`. Available: {names}"
         ))
     }
 }

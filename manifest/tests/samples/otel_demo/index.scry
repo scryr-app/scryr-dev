@@ -23,7 +23,7 @@ from scryr.types import (
 _SOURCE = Url("https://github.com/open-telemetry/opentelemetry-demo")
 _DOCS = Url("https://opentelemetry.io/docs/demo/")
 kafka_block = Manifest(
-    name="Kafka",
+    title="Kafka",
     icon="📨",
     classification=Classification.queue,
     tags=["messaging", "async", "infra"],
@@ -89,11 +89,11 @@ kafka_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(title="Demo Docs", http_url=_DOCS)],
     ),
 )
 valkey_block = Manifest(
-    name="Valkey",
+    title="Valkey",
     icon="🗄️",
     classification=Classification.cache_store,
     tags=["cache", "infra"],
@@ -159,11 +159,11 @@ valkey_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(title="Demo Docs", http_url=_DOCS)],
     ),
 )
 postgres_block = Manifest(
-    name="PostgreSQL",
+    title="PostgreSQL",
     icon="🐘",
     classification=Classification.database,
     tags=["database", "sql", "infra"],
@@ -229,11 +229,11 @@ postgres_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(title="Demo Docs", http_url=_DOCS)],
     ),
 )
 flagd_block = Manifest(
-    name="Flagd",
+    title="Flagd",
     icon="🚩",
     classification=Classification.internal_api,
     tags=["feature-flags", "infra"],
@@ -299,11 +299,11 @@ flagd_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(title="Demo Docs", http_url=_DOCS)],
     ),
 )
 accounting_block = Manifest(
-    name="Accounting",
+    title="Accounting",
     icon="🧾",
     classification=Classification.worker,
     tags=["orders", "finance"],
@@ -369,11 +369,11 @@ accounting_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(title="Demo Docs", http_url=_DOCS)],
     ),
 )
 ad_block = Manifest(
-    name="Ad",
+    title="Ad",
     icon="📢",
     classification=Classification.internal_api,
     tags=["ads", "recommendations"],
@@ -441,11 +441,11 @@ ad_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(title="Demo Docs", http_url=_DOCS)],
     ),
 )
 cart_block = Manifest(
-    name="Cart",
+    title="Cart",
     icon="🛒",
     classification=Classification.internal_api,
     tags=["cart", "shopping"],
@@ -511,21 +511,21 @@ cart_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(title="Demo Docs", http_url=_DOCS)],
     ),
 )
 checkout_block = Manifest(
-    name="Checkout",
+    title="Checkout",
     icon="💳",
     classification=Classification.internal_api,
     tags=["checkout", "orders", "orchestration"],
     connections=[
         Connection(target=cart_block),
-        Connection(target=ManifestRef(name="Currency")),
-        Connection(target=ManifestRef(name="Email")),
-        Connection(target=ManifestRef(name="Payment")),
-        Connection(target=ManifestRef(name="Product Catalog")),
-        Connection(target=ManifestRef(name="Shipping")),
+        Connection(target=ManifestRef(identifier="otel-demo/currency")),
+        Connection(target=ManifestRef(identifier="otel-demo/email")),
+        Connection(target=ManifestRef(identifier="otel-demo/payment")),
+        Connection(target=ManifestRef(identifier="otel-demo/product-catalog")),
+        Connection(target=ManifestRef(identifier="otel-demo/shipping")),
         Connection(target=kafka_block),
     ],
     info=Info(
@@ -589,11 +589,11 @@ checkout_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(title="Demo Docs", http_url=_DOCS)],
     ),
 )
 currency_block = Manifest(
-    name="Currency",
+    title="Currency",
     icon="💱",
     classification=Classification.internal_api,
     tags=["currency", "finance"],
@@ -659,11 +659,11 @@ currency_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(title="Demo Docs", http_url=_DOCS)],
     ),
 )
 email_block = Manifest(
-    name="Email",
+    title="Email",
     icon="✉️",
     classification=Classification.internal_api,
     tags=["email", "notifications"],
@@ -730,11 +730,11 @@ email_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(title="Demo Docs", http_url=_DOCS)],
     ),
 )
 flagd_ui_block = Manifest(
-    name="Flagd-UI",
+    title="Flagd-UI",
     icon="🎛️",
     classification=Classification.admin_ui,
     tags=["feature-flags", "admin"],
@@ -800,12 +800,12 @@ flagd_ui_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(title="Demo Docs", http_url=_DOCS)],
         frameworks=[WebFramework.phoenix],
     ),
 )
 fraud_detection_block = Manifest(
-    name="Fraud Detection",
+    title="Fraud Detection",
     icon="🕵️",
     classification=Classification.worker,
     tags=["fraud", "risk", "async"],
@@ -871,11 +871,11 @@ fraud_detection_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(title="Demo Docs", http_url=_DOCS)],
     ),
 )
 image_provider_block = Manifest(
-    name="Image Provider",
+    title="Image Provider",
     icon="🖼️",
     classification=Classification.object_storage,
     tags=["assets", "static", "images"],
@@ -941,11 +941,11 @@ image_provider_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(title="Demo Docs", http_url=_DOCS)],
     ),
 )
 payment_block = Manifest(
-    name="Payment",
+    title="Payment",
     icon="💰",
     classification=Classification.internal_api,
     tags=["payments", "billing"],
@@ -1012,11 +1012,11 @@ payment_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(title="Demo Docs", http_url=_DOCS)],
     ),
 )
 product_catalog_block = Manifest(
-    name="Product Catalog",
+    title="Product Catalog",
     icon="📦",
     classification=Classification.internal_api,
     tags=["products", "catalog"],
@@ -1082,11 +1082,11 @@ product_catalog_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(title="Demo Docs", http_url=_DOCS)],
     ),
 )
 product_reviews_block = Manifest(
-    name="Product Reviews",
+    title="Product Reviews",
     icon="⭐",
     classification=Classification.internal_api,
     tags=["reviews", "genai", "llm"],
@@ -1154,11 +1154,11 @@ product_reviews_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(title="Demo Docs", http_url=_DOCS)],
     ),
 )
 quote_block = Manifest(
-    name="Quote",
+    title="Quote",
     icon="📬",
     classification=Classification.internal_api,
     tags=["shipping", "quotes", "pricing"],
@@ -1225,11 +1225,11 @@ quote_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(title="Demo Docs", http_url=_DOCS)],
     ),
 )
 recommendation_block = Manifest(
-    name="Recommendation",
+    title="Recommendation",
     icon="👍",
     classification=Classification.internal_api,
     tags=["recommendations", "personalization"],
@@ -1296,11 +1296,11 @@ recommendation_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(title="Demo Docs", http_url=_DOCS)],
     ),
 )
 shipping_block = Manifest(
-    name="Shipping",
+    title="Shipping",
     icon="🚚",
     classification=Classification.internal_api,
     tags=["shipping", "logistics"],
@@ -1366,11 +1366,11 @@ shipping_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(title="Demo Docs", http_url=_DOCS)],
     ),
 )
 frontend_block = Manifest(
-    name="Frontend",
+    title="Frontend",
     icon="🌐",
     classification=Classification.public_ui,
     tags=["web", "storefront", "ui"],
@@ -1448,14 +1448,14 @@ frontend_block = Manifest(
         ],
         website=[
             Link(
-                site_name="Demo Screenshots",
+                title="Demo Screenshots",
                 http_url=Url("https://opentelemetry.io/docs/demo/screenshots/"),
             )
         ],
     ),
 )
 frontend_proxy_block = Manifest(
-    name="Frontend Proxy",
+    title="Frontend Proxy",
     icon="🔀",
     classification=Classification.network_gateway,
     tags=["proxy", "ingress", "envoy"],
@@ -1525,11 +1525,11 @@ frontend_proxy_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(title="Demo Docs", http_url=_DOCS)],
     ),
 )
 load_generator_block = Manifest(
-    name="Load Generator",
+    title="Load Generator",
     icon="⚡",
     classification=Classification.worker,
     tags=["testing", "load", "simulation"],
@@ -1595,11 +1595,11 @@ load_generator_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(title="Demo Docs", http_url=_DOCS)],
     ),
 )
 react_native_app_block = Manifest(
-    name="React Native App",
+    title="React Native App",
     icon="📱",
     classification=Classification.mobile_app,
     tags=["mobile", "react-native", "ui"],
@@ -1665,15 +1665,15 @@ react_native_app_block = Manifest(
             MetricTool.jaeger,
             MetricTool.grafana,
         ],
-        website=[Link(site_name="Demo Docs", http_url=_DOCS)],
+        website=[Link(title="Demo Docs", http_url=_DOCS)],
     ),
 )
 
 _delivery = GitHubDelivery(
-    repository=GitHubRepository(owner="open-telemetry", name="opentelemetry-demo"),
+    repository=GitHubRepository(owner="open-telemetry", identifier="opentelemetry-demo"),
     builds=ActionsBuildSource(workflow=".github/workflows/ci.yml"),
 )
-for _manifest_id, _manifest in {
+for _identifier, _manifest in {
     "kafka": kafka_block,
     "valkey": valkey_block,
     "postgres": postgres_block,
@@ -1698,11 +1698,11 @@ for _manifest_id, _manifest in {
     "load-generator": load_generator_block,
     "react-native-app": react_native_app_block,
 }.items():
-    _manifest.manifest_id = f"otel-demo/{_manifest_id}"
+    _manifest.identifier = f"otel-demo/{_identifier}"
     _manifest.delivery = _delivery
 
 otel_demo_diagram = Diagram(
-    name="OpenTelemetry Demo",
+    title="OpenTelemetry Demo",
     manifests=[
         kafka_block,
         valkey_block,
@@ -1731,7 +1731,7 @@ otel_demo_diagram = Diagram(
 )
 
 otel_demo_checkout_flow_diagram = Diagram(
-    name="OpenTelemetry Checkout Flow",
+    title="OpenTelemetry Checkout Flow",
     manifests=[
         frontend_block,
         frontend_proxy_block,

@@ -134,7 +134,7 @@ fn inspect_defaults_to_index_scry() -> Result<(), Box<dyn Error>> {
     fs::create_dir_all(&manifest_dir)?;
     fs::write(
         manifest_dir.join("index.scry"),
-        "sample_manifest = Manifest(name='Sample')\n",
+        "sample_manifest = Manifest(title='Sample')\n",
     )?;
     let (uv_installer_path, log_path) = fake_uv_installer(&temp_dir)?;
 
@@ -491,7 +491,7 @@ fn push_without_graphql_url_uses_default_local_endpoint() -> Result<(), Box<dyn 
     fs::create_dir_all(&manifest_dir)?;
     fs::write(
         manifest_dir.join("sample.py"),
-        "sample_manifest = Manifest(name='Sample')\n",
+        "sample_manifest = Manifest(title='Sample')\n",
     )?;
     let (uv_installer_path, log_path) = fake_uv_installer(&temp_dir)?;
 
@@ -550,7 +550,7 @@ fn inspect_requires_scryr_toml_to_use_project_dependencies() -> Result<(), Box<d
         fs::create_dir_all(&manifest_dir)?;
         fs::write(
             manifest_dir.join("index.scry"),
-            "sample = Manifest(name='Sample')\n",
+            "sample = Manifest(title='Sample')\n",
         )?;
         // Parent project markers must not opt child directories into project mode.
         fs::write(temp_dir.path().join("scryr.toml"), "")?;
@@ -611,7 +611,7 @@ fn scryr_project_requires_its_own_python_metadata() -> Result<(), Box<dyn Error>
     fs::write(manifest_dir.join("scryr.toml"), "")?;
     fs::write(
         manifest_dir.join("index.scry"),
-        "sample = Manifest(name='Sample')\n",
+        "sample = Manifest(title='Sample')\n",
     )?;
     let (installer, log_path) = fake_uv_installer(&temp_dir)?;
     cli_command()?

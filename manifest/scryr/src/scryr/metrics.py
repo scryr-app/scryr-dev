@@ -4,7 +4,15 @@ from __future__ import annotations
 
 from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_validator
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    ConfigDict,
+    Field,
+    HttpUrl,
+    field_validator,
+    model_validator,
+)
 
 
 class _MetricsModel(BaseModel):
@@ -47,7 +55,13 @@ class UpperLimit(_MetricsModel):
 class MetricQuery(_MetricsModel):
     """A PromQL expression returning a single series for a card tile."""
 
-    name: str = Field(min_length=1, max_length=128, pattern=r"\S")
+    identifier: str = Field(
+        min_length=1,
+        max_length=128,
+        pattern=r"\S",
+        validation_alias=AliasChoices("identifier", "name"),
+        serialization_alias="name",
+    )
     expression: str = Field(min_length=1, max_length=4096, pattern=r"\S")
     unit: str = Field(min_length=1, max_length=32, pattern=r"^\S+$")
     threshold: UpperLimit | None = Field(default=None, exclude_if=lambda value: value is None)
@@ -71,7 +85,7 @@ class MetricsConfiguration(_MetricsModel):
         if self.window_seconds % self.step_seconds:
             msg = "window_seconds must be a multiple of step_seconds"
             raise ValueError(msg)
-        if len({query.name for query in self.queries}) != len(self.queries):
-            msg = "Metric query names must be unique within a collector"
+        if len({query.identifier for query in self.queries}) != len(self.queries):
+            msg = "Metric query identifiers must be unique within a collector"
             raise ValueError(msg)
         return self

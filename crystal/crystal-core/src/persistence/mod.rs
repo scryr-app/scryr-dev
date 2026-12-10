@@ -203,7 +203,7 @@ mod tests {
             clerk_org_permissions: vec![],
         };
         let mut envelope = json!({
-            "files": [{"path":"index.scry","content":"api = Manifest(name='API')"}],
+            "files": [{"path":"index.scry","content":"api = Manifest(title='API')"}],
             "manifests": [{"name":"API","line_number":1}]
         });
         let original = envelope["manifests"].clone();
@@ -277,8 +277,14 @@ mod tests {
             })
         };
         for (environment, source) in [
-            (Environment::Staging, "api = Manifest(name='API') # staging"),
-            (Environment::Prod, "api = Manifest(name='API') # production"),
+            (
+                Environment::Staging,
+                "api = Manifest(title='API') # staging",
+            ),
+            (
+                Environment::Prod,
+                "api = Manifest(title='API') # production",
+            ),
         ] {
             let maps = map_artifacts_from_manifest_json(
                 &envelope(environment, source).to_string(),
@@ -304,7 +310,10 @@ mod tests {
         }
 
         let staging = super::documents::read_document(&pool, "org", "commerce@staging").await?;
-        let edited = envelope(Environment::Staging, "api = Manifest(name='API') # revised");
+        let edited = envelope(
+            Environment::Staging,
+            "api = Manifest(title='API') # revised",
+        );
         assert!(
             super::documents::prepare_save(&staging, &envelope(Environment::Prod, "wrong"))
                 .is_err()
@@ -429,7 +438,7 @@ mod tests {
         .bind("org")
         .bind(
             r#"{
-                "files": [{"path":"index.scry","content":"sample = Manifest(name='Sample')"}],
+                "files": [{"path":"index.scry","content":"sample = Manifest(title='Sample')"}],
                 "manifests": [{"name":"Sample","line_number":1}]
             }"#,
         )
@@ -488,7 +497,7 @@ mod tests {
         let test_run_id = uuid::Uuid::new_v4();
         let sample_key = format!("sample-fallback-{test_run_id}");
         let content = r#"{
-            "files": [{"path":"index.scry","content":"sample = Manifest(name='Sample')"}],
+            "files": [{"path":"index.scry","content":"sample = Manifest(title='Sample')"}],
             "manifests": [{"name":"Sample","line_number":1}]
         }"#;
 

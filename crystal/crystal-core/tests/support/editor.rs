@@ -16,7 +16,7 @@ fn context(org: &str) -> ManifestRequestContext {
     }
 }
 fn envelope(name: &str) -> serde_json::Value {
-    json!({"files":[{"path":"index.scry","content":format!("api = Manifest(name='{name}')")},{"path":"helper.py","content":"VALUE = 1"}],
+    json!({"files":[{"path":"index.scry","content":format!("api = Manifest(title='{name}')")},{"path":"helper.py","content":"VALUE = 1"}],
         "manifests":[{"name":name,"variable_name":"api","line_number":1},{"name":"Worker","variable_name":"worker","line_number":2}],
         "forges":[{"name":"Forge","variable_name":"forge","line_number":3}],
         "diagrams":[{"name":"Main","variable_name":"main_diagram","manifests":[{"name":name}]},{"name":"Jobs","variable_name":"jobs_diagram","manifests":[{"name":"Worker"}]}]})

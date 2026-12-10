@@ -18,8 +18,8 @@ Scryr model
 - Import public models from scryr: Manifest, Diagram, Info, OtherDiagram, Link, Forge, and ManifestQuery as needed.
 - Import enums and value types from scryr.types when useful.
 - Each real deployable, application, datastore, queue, worker, external integration, or important infrastructure boundary may become one public Manifest variable.
-- Set a stable manifest_id for each important component, using repository-relative identities such as "apps/web" or "services/catalog-api".
-- Import Connection and pass the declared block as its target, for example connections=[Connection(target=api)]. For a forward reference, use ManifestRef(name="Exact Name").
+- Set a display title and a stable identifier for each important component, using repository-relative identities such as "apps/web" or "services/catalog-api".
+- Import Connection and pass the declared block as its target, for example connections=[Connection(target=api)]. For a forward reference, use ManifestRef(identifier="services/catalog-api").
 - Add at least one public Diagram. A Diagram may use an explicit manifests list or a ManifestQuery, never both.
 - Prefer a small number of useful diagrams over one enormous undifferentiated view.
 
@@ -34,7 +34,7 @@ Authoring rules
 - Keep the file readable and typed. Reuse component variables in Diagram.manifests.
 - Add Info(description=...) that explains responsibility and interactions in one or two precise sentences.
 - Add tags for meaningful filtering, not decorative labels.
-- Add repository links through Info.links using Link(site_name="Source", http_url=...) only when the canonical repository URL is known.
+- Add repository links through Info.website using Link(title="Source", http_url=...) only when the canonical repository URL is known.
 - Use supported Scryr enums when you can verify them; omit uncertain optional fields rather than guessing.
 - Model directed connections according to the actual dependency or call direction used by the repository.
 - If the repository is a monorepo, group components logically and consider multiple diagrams for system context, runtime flow, and operations.
@@ -43,7 +43,7 @@ Authoring rules
 Validation
 - If the scryr command is available, run: scryr format; scryr check
 - Fix every formatting, lint, typing, execution, missing-reference, duplicate-identifier, and diagram-rule error.
-- If scryr is unavailable, still check that the file is valid Python and that every connection name matches a declared Manifest.
+- If scryr is unavailable, still check that the file is valid Python and that every connection references a declared Manifest.
 
 Deliverable
 Create or update only index.scry unless a supporting local module is clearly necessary for readability. Then summarize:

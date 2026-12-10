@@ -1,0 +1,22 @@
+"""JUnit reports for comparing Dev and Staging in the Health card."""
+
+from scryr import Diagram, Environment, JUnitCollector, Manifest, current_environment
+
+
+def _orders_api(environment: Environment) -> Manifest:
+    report = "staging" if environment is Environment.STAGING else "dev"
+    return Manifest(
+        title="Orders API",
+        identifier="tested-orders/api",
+        collectors=[
+            JUnitCollector(
+                identifier="orders-tests",
+                title=f"{environment.value.title()} order tests",
+                report_path=f"reports/{report}.xml",
+            ),
+        ],
+    )
+
+
+api = _orders_api(current_environment())
+tested_orders = Diagram(title="Tested Orders", manifests=[api])

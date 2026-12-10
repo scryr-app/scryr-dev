@@ -1,0 +1,51 @@
+"""A storefront overview with a child diagram for Checkout."""
+
+from scryr import Classification, Connection, ConnectionType, Diagram, DiagramRef, Manifest
+
+checkout = Manifest(
+    title="Checkout",
+    identifier="nested-orders/checkout",
+    classification=Classification.public_api,
+    connections=[
+        Connection(
+            target=DiagramRef(identifier="checkout_detail"),
+            kind=ConnectionType.contains_diagram,
+        ),
+    ],
+)
+
+storefront = Manifest(
+    title="Storefront",
+    identifier="nested-orders/storefront",
+    classification=Classification.public_ui,
+    connections=[Connection(target=checkout, kind=ConnectionType.calls)],
+)
+
+nested_orders = Diagram(title="Nested Orders", manifests=[storefront, checkout])
+
+payments = Manifest(
+    title="Payments",
+    identifier="nested-orders/payments",
+    classification=Classification.internal_api,
+)
+
+order_writer = Manifest(
+    title="Order Writer",
+    identifier="nested-orders/order-writer",
+    classification=Classification.worker,
+)
+
+checkout_handler = Manifest(
+    title="Checkout Handler",
+    identifier="nested-orders/checkout-handler",
+    classification=Classification.internal_api,
+    connections=[
+        Connection(target=payments, kind=ConnectionType.calls),
+        Connection(target=order_writer, kind=ConnectionType.depends_on),
+    ],
+)
+
+checkout_detail = Diagram(
+    title="Checkout Internals",
+    manifests=[checkout_handler, payments, order_writer],
+)

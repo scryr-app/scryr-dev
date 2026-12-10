@@ -50,14 +50,18 @@ pub(crate) async fn run(args: QueryArgs) -> Result<(), String> {
     let name = args
         .name
         .as_deref()
-        .ok_or("Provide a query name or --list")?;
+        .ok_or("Provide a query identifier or --list")?;
     let selected: Vec<_> = choices
         .into_iter()
         .filter(|(_, _, n)| n.as_str() == name)
         .collect();
     let (_, config, _) = match selected.as_slice() {
         [choice] => choice,
-        [] => return Err(format!("No query named {name}; use scryr query --list")),
+        [] => {
+            return Err(format!(
+                "Unknown query identifier {name}; use scryr query --list"
+            ));
+        }
         _ => {
             return Err(format!(
                 "Query {name} is ambiguous; select --manifest and, if needed, --provider"

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 if TYPE_CHECKING:
     from scryr.visual.block_id import BlockID
@@ -18,11 +18,12 @@ class Region(BaseModel):
     Represents a logical grouping or container for related blocks.
     """
 
-    model_config = ConfigDict(extra="forbid", validate_default=True)
+    model_config = ConfigDict(extra="forbid", serialize_by_alias=True, validate_default=True)
 
-    label: Renderable = Field(
-        ...,
-        description="Label for the region (required)",
+    title: Renderable = Field(
+        validation_alias=AliasChoices("title", "label"),
+        serialization_alias="label",
+        description="Display title for the region",
     )
 
     description: Renderable | None = Field(

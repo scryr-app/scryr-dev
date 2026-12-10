@@ -193,7 +193,7 @@ mod tests {
     #[test]
     fn multi_diagram_manifest_json_splits_into_scoped_map_artifacts() -> Result<(), String> {
         let manifest_json = json!({
-            "files": [{"path": "index.scry", "content": "web = Manifest(name='Web')"}],
+            "files": [{"path": "index.scry", "content": "web = Manifest(title='Web')"}],
             "manifests": [
                 {"name": "Web", "line_number": 1},
                 {"name": "API", "line_number": 2},

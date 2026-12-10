@@ -466,40 +466,78 @@ def document_references(module: ModuleType) -> DocumentReferences:
         exported_blocks[id(block)] = block
         blocks.extend(edge for edge in block.connections if isinstance(edge, Manifest))
 
-    manifest_names = {block.name for block in exported_blocks.values()}
-    forges = {id(forge): forge.name for _, forge in iter_forge_objects(module)}
-    forge_names = set(forges.values())
+    targets = [
+        connection.target
+        for block in exported_blocks.values()
+        for connection in block.connections
+        if isinstance(connection, Connection) and isinstance(connection.target, Manifest)
+    ]
+    indexed_blocks = [*exported_blocks.values(), *targets]
+    manifest_identifiers: dict[str, set[str]] = {}
+    for block in indexed_blocks:
+        if block.identifier is not None:
+            manifest_identifiers.setdefault(block.identifier, set()).add(block.title)
+    forges = {id(forge): forge.identifier for _, forge in iter_forge_objects(module)}
+    forge_identifiers = set(forges.values())
     resolved = {identity: names[0] for identity, names in diagrams.items() if len(names) == 1}
+    environment = getattr(module, SCRYR_ENVIRONMENT_NAME, None)
+    references = DocumentReferences(
+        diagram_identifiers=resolved,
+        environment=environment if isinstance(environment, Environment) else None,
+        manifest_identifiers=manifest_identifiers,
+        manifest_titles={block.title for block in indexed_blocks},
+    )
     for block in exported_blocks.values():
         for forge in block.forges:
             if (isinstance(forge, Forge) and id(forge) not in forges) or (
-                isinstance(forge, ForgeRef) and forge.name not in forge_names
+                isinstance(forge, ForgeRef) and forge.identifier not in forge_identifiers
             ):
-                msg = f"Block {block.name!r} references unknown forge {forge.name!r}"
+                msg = f"Block {block.title!r} references unknown forge {forge.identifier!r}"
                 raise ValueError(msg)
-        for connection in block.connections:
-            if not isinstance(connection, Connection):
-                continue
-            target = connection.target
-            if isinstance(target, Diagram):
-                if id(target) not in resolved:
-                    names = diagrams.get(id(target), [])
-                    msg = (
-                        f"Block {block.name!r} needs one public binding for diagram "
-                        f"{target.name!r}. Found {names}. Use DiagramRef to select a named binding."
-                    )
-                    raise ValueError(msg)
-            elif isinstance(target, DiagramRef) and target.identifier not in diagram_names:
-                msg = f"Block {block.name!r} references unknown diagram {target.identifier!r}"
+        _validate_block_connections(block, references, diagrams, diagram_names)
+    return references
+
+
+def _validate_block_connections(
+    block: Manifest,
+    references: DocumentReferences,
+    diagrams: dict[int, list[str]],
+    diagram_names: set[str],
+) -> None:
+    """Validate resolved edges and the verification edge within a document."""
+    outgoing_titles = set()
+    for connection in block.connections:
+        if isinstance(connection, Manifest):
+            outgoing_titles.add(connection.title)
+            continue
+        target = connection.target
+        if isinstance(target, Diagram):
+            if id(target) not in references.diagram_identifiers:
+                names = diagrams.get(id(target), [])
+                msg = (
+                    f"Block {block.title!r} needs one public binding for diagram "
+                    f"{target.title!r}. Found {names}. "
+                    "Use DiagramRef to select a specific binding."
+                )
                 raise ValueError(msg)
-            elif isinstance(target, ManifestRef) and target.name not in manifest_names:
-                msg = f"Block {block.name!r} references unknown manifest {target.name!r}"
-                raise ValueError(msg)
-    environment = getattr(module, SCRYR_ENVIRONMENT_NAME, None)
-    return DocumentReferences(
-        diagram_identifiers=resolved,
-        environment=environment if isinstance(environment, Environment) else None,
-    )
+        elif isinstance(target, DiagramRef) and target.identifier not in diagram_names:
+            msg = f"Block {block.title!r} references unknown diagram {target.identifier!r}"
+            raise ValueError(msg)
+        elif isinstance(target, ManifestRef):
+            try:
+                outgoing_titles.add(references.manifest_title(target))
+            except ValueError as exc:
+                msg = f"Block {block.title!r} references {exc}"
+                raise ValueError(msg) from exc
+        elif isinstance(target, Manifest):
+            outgoing_titles.add(target.title)
+    if (
+        block.verification is not None
+        and (dependency := block.verification.connection) is not None
+        and references.manifest_title(dependency) not in outgoing_titles
+    ):
+        msg = f"Verification on {block.title!r} must refer to an outgoing manifest connection"
+        raise ValueError(msg)
 
 
 def emit_manifest_values(
@@ -584,7 +622,7 @@ def emit_manifest_types(module: ModuleType) -> list[ManifestTypeRecord]:
             {
                 "kind": kind,
                 "variable": scryr_variable_name(module, variable),
-                "manifest_name": obj.name,
+                "manifest_name": obj.title,
                 "field_types": field_types,
             }
         )
@@ -605,7 +643,7 @@ def emit_manifest_types(module: ModuleType) -> list[ManifestTypeRecord]:
             {
                 "kind": kind,
                 "variable": scryr_variable_name(module, variable),
-                "forge_name": obj.name,
+                "forge_name": obj.identifier,
                 "field_types": field_types,
             }
         )
@@ -626,7 +664,7 @@ def emit_manifest_types(module: ModuleType) -> list[ManifestTypeRecord]:
             {
                 "kind": kind,
                 "variable": scryr_variable_name(module, variable),
-                "diagram_name": obj.name,
+                "diagram_name": obj.title,
                 "field_types": field_types,
             }
         )

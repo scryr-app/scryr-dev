@@ -12,15 +12,15 @@ def test_posthog_roundtrip_and_required_filters() -> None:
         "AND timestamp < toDateTime({end}) AND properties.environment = {environment}"
     )
     source = PostHogSource(
-        credentials=CredentialRef(name="posthog"),
+        credentials=CredentialRef(identifier="posthog"),
         queries={"views": query},
-        labels={"views": "Views"},
+        titles={"views": "Views"},
     )
-    manifest = Manifest(name="web", analytics=source)
+    manifest = Manifest(title="web", analytics=source)
     assert manifest.model_dump(mode="json", by_alias=True)["analytics"]["kind"] == "posthog"
     assert source.window == 86400
     with pytest.raises(ValueError, match="placeholders"):
         PostHogSource(
-            credentials=CredentialRef(name="posthog"),
+            credentials=CredentialRef(identifier="posthog"),
             queries={"views": "SELECT count() FROM events"},
         )

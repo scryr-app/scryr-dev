@@ -25,7 +25,7 @@ from scryr.types import (
 _SOURCE = Url("https://github.com/wasp-lang/open-saas")
 _DOCS = Url("https://docs.opensaas.sh/")
 postgres_block = Manifest(
-    name="PostgreSQL",
+    title="PostgreSQL",
     icon="🐘",
     classification=Classification.database,
     tags=["database", "sql", "infra"],
@@ -99,19 +99,19 @@ postgres_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Open SaaS Docs", http_url=_DOCS)],
+        website=[Link(title="Open SaaS Docs", http_url=_DOCS)],
     ),
 )
 server_block = Manifest(
-    name="Wasp Server",
+    title="Wasp Server",
     icon="⚙️",
     classification=Classification.internal_api,
     tags=["wasp", "server", "auth"],
     connections=[
         Connection(target=postgres_block),
-        Connection(target=ManifestRef(name="Email")),
-        Connection(target=ManifestRef(name="AWS S3")),
-        Connection(target=ManifestRef(name="Stripe")),
+        Connection(target=ManifestRef(identifier="open-saas/email")),
+        Connection(target=ManifestRef(identifier="open-saas/s3")),
+        Connection(target=ManifestRef(identifier="open-saas/stripe")),
     ],
     info=Info(
         description=Markdown(
@@ -184,17 +184,20 @@ server_block = Manifest(
             MetricTool.jaeger,
         ],
         website=[
-            Link(site_name="Wasp Docs", http_url=Url("https://wasp.sh/docs")),
-            Link(site_name="Open SaaS Docs", http_url=_DOCS),
+            Link(title="Wasp Docs", http_url=Url("https://wasp.sh/docs")),
+            Link(title="Open SaaS Docs", http_url=_DOCS),
         ],
     ),
 )
 client_block = Manifest(
-    name="Wasp Client",
+    title="Wasp Client",
     icon="🖥️",
     classification=Classification.public_ui,
     tags=["react", "spa", "wasp"],
-    connections=[Connection(target=server_block), Connection(target=ManifestRef(name="Analytics"))],
+    connections=[
+        Connection(target=server_block),
+        Connection(target=ManifestRef(identifier="open-saas/analytics")),
+    ],
     info=Info(
         description=Markdown(
             "## Product interface\n"
@@ -264,11 +267,11 @@ client_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Open SaaS Live Demo", http_url=Url("https://opensaas.sh"))],
+        website=[Link(title="Open SaaS Live Demo", http_url=Url("https://opensaas.sh"))],
     ),
 )
 blog_block = Manifest(
-    name="Blog & Docs",
+    title="Blog & Docs",
     icon="📚",
     classification=Classification.public_ui,
     tags=["astro", "blog", "docs"],
@@ -343,11 +346,11 @@ blog_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Open SaaS Docs", http_url=_DOCS)],
+        website=[Link(title="Open SaaS Docs", http_url=_DOCS)],
     ),
 )
 stripe_block = Manifest(
-    name="Stripe",
+    title="Stripe",
     icon="💳",
     classification=Classification.public_api,
     tags=["payments", "billing", "stripe"],
@@ -422,16 +425,16 @@ stripe_block = Manifest(
             MetricTool.jaeger,
         ],
         website=[
-            Link(site_name="Stripe Docs", http_url=Url("https://stripe.com/docs")),
+            Link(title="Stripe Docs", http_url=Url("https://stripe.com/docs")),
             Link(
-                site_name="Payment Guide",
+                title="Payment Guide",
                 http_url=Url("https://docs.opensaas.sh/guides/payment-integrations/stripe/"),
             ),
         ],
     ),
 )
 email_block = Manifest(
-    name="Email",
+    title="Email",
     icon="✉️",
     classification=Classification.public_api,
     tags=["email", "transactional", "auth"],
@@ -507,14 +510,14 @@ email_block = Manifest(
         ],
         website=[
             Link(
-                site_name="Email Guide",
+                title="Email Guide",
                 http_url=Url("https://docs.opensaas.sh/guides/email-sending/"),
             )
         ],
     ),
 )
 s3_block = Manifest(
-    name="AWS S3",
+    title="AWS S3",
     icon="🗄️",
     classification=Classification.object_storage,
     tags=["storage", "s3", "aws"],
@@ -590,14 +593,14 @@ s3_block = Manifest(
         ],
         website=[
             Link(
-                site_name="File Upload Guide",
+                title="File Upload Guide",
                 http_url=Url("https://docs.opensaas.sh/guides/file-uploading/"),
             )
         ],
     ),
 )
 analytics_block = Manifest(
-    name="Analytics",
+    title="Analytics",
     icon="📈",
     classification=Classification.public_api,
     tags=["analytics", "stats", "admin"],
@@ -673,7 +676,7 @@ analytics_block = Manifest(
         ],
         website=[
             Link(
-                site_name="Analytics Guide",
+                title="Analytics Guide",
                 http_url=Url("https://docs.opensaas.sh/guides/analytics/"),
             )
         ],
@@ -681,10 +684,10 @@ analytics_block = Manifest(
 )
 
 _delivery = GitHubDelivery(
-    repository=GitHubRepository(owner="wasp-lang", name="open-saas"),
+    repository=GitHubRepository(owner="wasp-lang", identifier="open-saas"),
     builds=ActionsBuildSource(workflow=".github/workflows/ci.yml"),
 )
-for _manifest_id, _manifest in {
+for _identifier, _manifest in {
     "postgres": postgres_block,
     "server": server_block,
     "client": client_block,
@@ -694,11 +697,11 @@ for _manifest_id, _manifest in {
     "s3": s3_block,
     "analytics": analytics_block,
 }.items():
-    _manifest.manifest_id = f"open-saas/{_manifest_id}"
+    _manifest.identifier = f"open-saas/{_identifier}"
     _manifest.delivery = _delivery
 
 open_saas_diagram = Diagram(
-    name="OpenSaaS",
+    title="OpenSaaS",
     manifests=[
         postgres_block,
         server_block,
@@ -712,12 +715,12 @@ open_saas_diagram = Diagram(
 )
 
 open_saas_product_surface_diagram = Diagram(
-    name="OpenSaaS Product Surface",
+    title="OpenSaaS Product Surface",
     query=ManifestQuery(owners="Product", languages=ProgrammingLanguage.typescript),
 )
 
 open_saas_external_integrations_diagram = Diagram(
-    name="OpenSaaS External Integrations",
+    title="OpenSaaS External Integrations",
     query=ManifestQuery(
         classification=Classification.public_api,
     ),

@@ -11,8 +11,8 @@ Because the file executes as Python, it is useful beyond drawing the diagram. Te
 
 A public `Manifest` variable becomes a block on the diagram. Its core fields are:
 
-- `manifest_id`: stable organization-scoped component identity.
-- `name`: the display label and connection target.
+- `identifier` identifies the component within an organization.
+- `title` is the text shown on the block.
 - `icon`: an emoji or short icon string.
 - `classification`: the block's architectural role.
 - `tags`: useful categories for filtering and queries.
@@ -30,8 +30,8 @@ A public `Diagram` selects the blocks a reader should see together.
 ```python
 from scryr import Diagram
 
-system = Diagram(name="System", manifests=[web, api, database])
-customer_path = Diagram(name="Customer path", manifests=[web, api])
+system = Diagram(title="System", manifests=[web, api, database])
+customer_path = Diagram(title="Customer path", manifests=[web, api])
 ```
 
 For large systems, use multiple diagrams for system context, customer paths, operability, or ownership boundaries.
@@ -45,7 +45,7 @@ from scryr import Diagram, ManifestQuery
 from scryr.types import ProgrammingLanguage
 
 python_services = Diagram(
-    name="Python services",
+    title="Python services",
     query=ManifestQuery(languages=ProgrammingLanguage.python),
 )
 ```
@@ -54,13 +54,29 @@ A diagram accepts either `manifests=[...]` or `query=...`, never both.
 
 ## Stable identity
 
-Set `manifest_id` on components that need a durable identity:
+Set `identifier` on components that need a durable identity.
 
 ```python
-catalog = Manifest(manifest_id="services/catalog-api", name="Catalog API")
+catalog = Manifest(identifier="services/catalog-api", title="Catalog API")
 ```
 
-The ID remains stable if the display name changes. Use repository-relative, organization-scoped values with letters, digits, dots, underscores, colons, slashes, or hyphens.
+Keep the identifier stable when editing the title. Use repository-relative, organization-scoped values with letters, digits, dots, underscores, colons, slashes, or hyphens. A forward connection can use `ManifestRef(identifier="services/catalog-api")`.
+
+## Collector identifiers and titles
+
+Use a stable `identifier` to select a collector. A JUnit collector's optional `title` is displayed on the Tests card.
+
+```python
+from scryr import JUnitCollector
+
+api_tests = JUnitCollector(
+    identifier="api-tests",
+    title="API tests",
+    report_path="test-results/junit.xml",
+)
+```
+
+Include `api_tests` in the component's `collectors` and run `scryr collect api-tests` to upload the report.
 
 ## Split a large repository
 
@@ -70,7 +86,7 @@ The entrypoint can import local `.scry` and `.py` modules:
 from services.catalog import catalog_api
 from services.checkout import checkout_api
 
-commerce = Diagram(name="Commerce", manifests=[catalog_api, checkout_api])
+commerce = Diagram(title="Commerce", manifests=[catalog_api, checkout_api])
 ```
 
 Scryr's formatter, linter, and type checker follow reachable local imports. Public imported Scryr objects can also be exports, so unused-import warnings are suppressed for this workflow.
@@ -83,7 +99,7 @@ A public `Forge` models tools, environment variables, variables, tasks, settings
 from scryr import Forge
 
 local = Forge(
-    name="Developer environment",
+    identifier="Developer environment",
     tools={"python": "3.14", "node": "24", "postgres": "17"},
     tasks={
         "install": "uv sync && npm install",

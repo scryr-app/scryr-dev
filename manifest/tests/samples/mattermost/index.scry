@@ -27,7 +27,7 @@ from scryr.types import (
 _SOURCE = Url("https://github.com/mattermost/mattermost")
 _DOCS = Url("https://docs.mattermost.com/")
 postgres_block = Manifest(
-    name="PostgreSQL",
+    title="PostgreSQL",
     icon="🐘",
     classification=Classification.database,
     tags=["database", "sql", "infra"],
@@ -101,11 +101,11 @@ postgres_block = Manifest(
             MetricTool.grafana,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Mattermost Docs", http_url=_DOCS)],
+        website=[Link(title="Mattermost Docs", http_url=_DOCS)],
     ),
 )
 redis_block = Manifest(
-    name="Redis",
+    title="Redis",
     icon="🔴",
     classification=Classification.cache_store,
     tags=["cache", "pubsub", "infra"],
@@ -179,11 +179,11 @@ redis_block = Manifest(
             MetricTool.grafana,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Mattermost Docs", http_url=_DOCS)],
+        website=[Link(title="Mattermost Docs", http_url=_DOCS)],
     ),
 )
 minio_block = Manifest(
-    name="MinIO",
+    title="MinIO",
     icon="🗄️",
     classification=Classification.object_storage,
     tags=["storage", "s3", "infra"],
@@ -257,11 +257,11 @@ minio_block = Manifest(
             MetricTool.grafana,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Mattermost Docs", http_url=_DOCS)],
+        website=[Link(title="Mattermost Docs", http_url=_DOCS)],
     ),
 )
 elasticsearch_block = Manifest(
-    name="Elasticsearch",
+    title="Elasticsearch",
     icon="🔍",
     classification=Classification.search_store,
     tags=["search", "index", "infra"],
@@ -335,11 +335,11 @@ elasticsearch_block = Manifest(
             MetricTool.grafana,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Mattermost Docs", http_url=_DOCS)],
+        website=[Link(title="Mattermost Docs", http_url=_DOCS)],
     ),
 )
 openldap_block = Manifest(
-    name="OpenLDAP",
+    title="OpenLDAP",
     icon="📂",
     classification=Classification.internal_api,
     tags=["ldap", "auth", "infra"],
@@ -413,11 +413,11 @@ openldap_block = Manifest(
             MetricTool.grafana,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Mattermost Docs", http_url=_DOCS)],
+        website=[Link(title="Mattermost Docs", http_url=_DOCS)],
     ),
 )
 keycloak_block = Manifest(
-    name="Keycloak",
+    title="Keycloak",
     icon="🔐",
     classification=Classification.public_api,
     tags=["sso", "auth", "infra"],
@@ -492,11 +492,11 @@ keycloak_block = Manifest(
             MetricTool.grafana,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Mattermost Docs", http_url=_DOCS)],
+        website=[Link(title="Mattermost Docs", http_url=_DOCS)],
     ),
 )
 server_block = Manifest(
-    name="Mattermost Server",
+    title="Mattermost Server",
     icon="💬",
     classification=Classification.internal_api,
     tags=["api", "websocket", "core"],
@@ -579,13 +579,13 @@ server_block = Manifest(
             MetricTool.jaeger,
         ],
         website=[
-            Link(site_name="Mattermost Docs", http_url=_DOCS),
-            Link(site_name="API Reference", http_url=Url("https://api.mattermost.com/")),
+            Link(title="Mattermost Docs", http_url=_DOCS),
+            Link(title="API Reference", http_url=Url("https://api.mattermost.com/")),
         ],
     ),
 )
 webapp_block = Manifest(
-    name="Mattermost Webapp",
+    title="Mattermost Webapp",
     icon="🌐",
     classification=Classification.public_ui,
     tags=["spa", "react", "ui"],
@@ -660,16 +660,16 @@ webapp_block = Manifest(
             MetricTool.jaeger,
         ],
         website=[
-            Link(site_name="Mattermost Docs", http_url=_DOCS),
+            Link(title="Mattermost Docs", http_url=_DOCS),
             Link(
-                site_name="Webapp Dev Docs",
+                title="Webapp Dev Docs",
                 http_url=Url("https://developers.mattermost.com/contribute/more-info/webapp/"),
             ),
         ],
     ),
 )
 nginx_block = Manifest(
-    name="Nginx",
+    title="Nginx",
     icon="⚙️",
     classification=Classification.network_gateway,
     tags=["proxy", "load-balancer", "infra"],
@@ -743,11 +743,11 @@ nginx_block = Manifest(
             MetricTool.grafana,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Mattermost Docs", http_url=_DOCS)],
+        website=[Link(title="Mattermost Docs", http_url=_DOCS)],
     ),
 )
 prometheus_block = Manifest(
-    name="Prometheus",
+    title="Prometheus",
     icon="📈",
     classification=Classification.internal_api,
     tags=["metrics", "monitoring", "infra"],
@@ -821,15 +821,18 @@ prometheus_block = Manifest(
             MetricTool.grafana,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Mattermost Docs", http_url=_DOCS)],
+        website=[Link(title="Mattermost Docs", http_url=_DOCS)],
     ),
 )
 grafana_block = Manifest(
-    name="Grafana",
+    title="Grafana",
     icon="📊",
     classification=Classification.admin_ui,
     tags=["dashboards", "observability", "infra"],
-    connections=[Connection(target=prometheus_block), Connection(target=ManifestRef(name="Loki"))],
+    connections=[
+        Connection(target=prometheus_block),
+        Connection(target=ManifestRef(identifier="mattermost/loki")),
+    ],
     info=Info(
         description=Markdown(
             "## Incident dashboards\n"
@@ -899,11 +902,11 @@ grafana_block = Manifest(
             MetricTool.grafana,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Mattermost Docs", http_url=_DOCS)],
+        website=[Link(title="Mattermost Docs", http_url=_DOCS)],
     ),
 )
 loki_block = Manifest(
-    name="Loki",
+    title="Loki",
     icon="📝",
     classification=Classification.datastore,
     tags=["logs", "observability", "infra"],
@@ -977,11 +980,11 @@ loki_block = Manifest(
             MetricTool.grafana,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Mattermost Docs", http_url=_DOCS)],
+        website=[Link(title="Mattermost Docs", http_url=_DOCS)],
     ),
 )
 otel_collector_block = Manifest(
-    name="OTel Collector",
+    title="OTel Collector",
     icon="🔭",
     classification=Classification.worker,
     tags=["opentelemetry", "traces", "infra"],
@@ -1055,15 +1058,15 @@ otel_collector_block = Manifest(
             MetricTool.grafana,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Mattermost Docs", http_url=_DOCS)],
+        website=[Link(title="Mattermost Docs", http_url=_DOCS)],
     ),
 )
 
 _delivery = GitHubDelivery(
-    repository=GitHubRepository(owner="mattermost", name="mattermost"),
+    repository=GitHubRepository(owner="mattermost", identifier="mattermost"),
     builds=ActionsBuildSource(workflow=".github/workflows/ci.yml"),
 )
-for _manifest_id, _manifest in {
+for _identifier, _manifest in {
     "postgres": postgres_block,
     "redis": redis_block,
     "minio": minio_block,
@@ -1078,11 +1081,11 @@ for _manifest_id, _manifest in {
     "loki": loki_block,
     "otel-collector": otel_collector_block,
 }.items():
-    _manifest.manifest_id = f"mattermost/{_manifest_id}"
+    _manifest.identifier = f"mattermost/{_identifier}"
     _manifest.delivery = _delivery
 
 mattermost_diagram = Diagram(
-    name="Mattermost",
+    title="Mattermost",
     manifests=[
         postgres_block,
         redis_block,

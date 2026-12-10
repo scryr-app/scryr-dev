@@ -13,12 +13,12 @@ Add the canonical repository and useful documentation or operational links to a 
 from scryr import Info, Link, Manifest
 
 api = Manifest(
-    name="Public API",
+    title="Public API",
     info=Info(
-        docs=[Link(site_name="API guide", http_url="https://docs.acme.test/api")],
+        docs=[Link(title="API guide", http_url="https://docs.acme.test/api")],
         website=[
-            Link(site_name="Source", http_url="https://github.com/acme/api"),
-            Link(site_name="Runbook", http_url="https://ops.acme.test/api"),
+            Link(title="Source", http_url="https://github.com/acme/api"),
+            Link(title="Runbook", http_url="https://ops.acme.test/api"),
         ],
     ),
 )

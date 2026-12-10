@@ -9,8 +9,8 @@ Use `Classification` from `scryr.types` for architectural roles and interfaces:
 from scryr import Manifest
 from scryr.types import Classification
 
-api = Manifest(name="API", classification=Classification.rest)
-edge = Manifest(name="Edge", classification=Classification.reverse_proxy)
+api = Manifest(title="API", classification=Classification.rest)
+edge = Manifest(title="Edge", classification=Classification.reverse_proxy)
 ```
 
 `Classification` includes existing roles such as `public_api`, `database`, and
@@ -29,8 +29,21 @@ Values serialize as strings. `InterfaceType` remains an import alias for
 
 ## Migrating an existing index.scry
 
+Use `title` for display text and `identifier` for a stable key. If your manifest
+already uses `label` as a key, rename that keyword to `identifier` and keep its value.
+
+| Declaration | Display text | Identifier |
+| --- | --- | --- |
+| `Manifest` | `title`, formerly `name` | `identifier`, formerly `manifest_id` |
+| `Diagram` | `title`, formerly `name` | The exported variable name |
+| Collector | `title` on JUnit collectors, formerly `label` | `identifier`, formerly `name` |
+| `Forge` | — | `identifier`, formerly `name` |
+
+Use the collector identifier in `scryr collect`. Keep a manifest's identifier stable when
+editing its title so existing report history still follows the block.
+
 Choose a collector class for each report source. For example, replace
-`Collector(name="api-tests", provider="junit")` with `JUnitCollector(name="api-tests")`.
+`Collector(name="api-tests", provider="junit")` with `JUnitCollector(identifier="api-tests")`.
 For a collector that previously omitted its provider, use `GitHubDeliveryCollector`.
 Annotate a list that accumulates different providers as `list[CollectorDeclaration]`.
 
@@ -49,9 +62,9 @@ reference to declare an undirected connection.
 ```python
 from scryr import Connection, ConnectionType, Manifest
 
-queue = Manifest(name="Orders queue")
+queue = Manifest(title="Orders queue")
 worker = Manifest(
-    name="Order worker",
+    title="Order worker",
     connections=[
         Connection(
             target=queue,
@@ -62,27 +75,29 @@ worker = Manifest(
 )
 ```
 
-Use `ManifestRef(name="Orders queue")` to reference a block declared later. Hover over a
+Use `ManifestRef(identifier="orders-queue")` to reference a block declared later
+as `Manifest(title="Orders queue", identifier="orders-queue")`. Hover over a
 connection in Map to see its type and Markdown description. Pulses follow the
 direction indicated below. Links on an active collector's block pulse more
 prominently while it runs.
 
 Use `ConnectionType.contains_diagram` to open a more detailed diagram from a
 block. Pass the published `Diagram` as the target. For a forward reference, use
-`DiagramRef(identifier="orders_detail")` with the diagram's exported variable name. Map shows
-an **Open** link on the block and a return control in the child diagram.
+`DiagramRef(identifier="orders_detail")` with the diagram's exported variable
+name. Map shows an **Open** link on the block and a return control in the child
+diagram.
 
 ```python
 from scryr import Connection, ConnectionType, Diagram, Manifest
 
-api = Manifest(name="Orders API")
-orders_detail = Diagram(name="Orders Internals", manifests=[api])
+api = Manifest(title="Orders API")
+orders_detail = Diagram(title="Orders Internals", manifests=[api])
 
 orders = Manifest(
-    name="Orders",
+    title="Orders",
     connections=[Connection(target=orders_detail, kind=ConnectionType.contains_diagram)],
 )
-overview = Diagram(name="System Overview", manifests=[orders])
+overview = Diagram(title="System Overview", manifests=[orders])
 ```
 
 | Type | Use | Pulse direction |
@@ -97,7 +112,7 @@ overview = Diagram(name="System Overview", manifests=[orders])
 | `syncs_with` | Two-way synchronization | Both directions |
 
 Pass a declared forge directly in `Manifest(forges=[project_forge])`. For a forge
-declared later, use `ForgeRef(name="Project tools")` with its declared name.
+declared later, use `ForgeRef(identifier="Project tools")` with its declared identifier.
 The SDK writes these references as strings in JSON and restores their typed
 forms with `Manifest.model_validate_json(...)`.
 
@@ -110,7 +125,7 @@ TypeScript services owned by Product:
 from scryr import Diagram, ManifestQuery, ProgrammingLanguage
 
 product = Diagram(
-    name="Product services",
+    title="Product services",
     query=ManifestQuery(owners="Product", languages=ProgrammingLanguage.typescript),
 )
 ```
@@ -138,17 +153,17 @@ from scryr import Diagram, Environment, JUnitCollector, Manifest, current_enviro
 
 def api_manifest(environment: Environment) -> Manifest:
     return Manifest(
-        manifest_id="orders-api",
-        name="Orders API",
+        identifier="orders-api",
+        title="Orders API",
         description=f"Orders API in {environment}",
         collectors=[
-            JUnitCollector(name="api-tests", report_path=f"reports/{environment}/junit.xml")
+            JUnitCollector(identifier="api-tests", report_path=f"reports/{environment}/junit.xml")
         ],
     )
 
 
 api = api_manifest(current_environment())
-orders = Diagram(name="Orders", manifests=[api])
+orders = Diagram(title="Orders", manifests=[api])
 ```
 
 Scryr scopes report history, child-diagram links, and local Runtime service
@@ -171,18 +186,18 @@ continue to use their declared settings when their cards are hidden.
 from scryr import CardType, HealthCollector, Manifest, SecretPresenceCollector, SecretRequirement
 
 api = Manifest(
-    name="Customer API",
-    manifest_id="customer-api",
+    title="Customer API",
+    identifier="customer-api",
     card_types=[CardType.INFO, CardType.HEALTH, CardType.SECRETS],
-    secrets=[SecretRequirement(name="DATABASE_PASSWORD", environment="staging")],
+    secrets=[SecretRequirement(identifier="DATABASE_PASSWORD", environment="staging")],
     collectors=[
-        HealthCollector(name="api-checks", report_path="reports/checks.json"),
-        SecretPresenceCollector(name="api-secrets"),
+        HealthCollector(identifier="api-checks", report_path="reports/checks.json"),
+        SecretPresenceCollector(identifier="api-secrets"),
     ],
 )
 ```
 
-Use a stable `manifest_id` for evidence. Info reads the block's `Info` section and
+Use a stable manifest `identifier` for evidence. Info reads the block's `Info` section and
 related diagrams. Health also reads existing JUnit and k6 evidence.
 Vulnerabilities groups Trivy, SARIF, CycloneDX, SPDX, and GitHub findings by collector. Artifacts and Deployments share the
 configured GitHub delivery snapshot.
@@ -207,12 +222,12 @@ in `index.scry` and supply values through the runner's secret configuration.
 from scryr import CardType, LocalService, Manifest
 
 application = Manifest(
-    name="Customer application",
+    title="Customer application",
     card_types=[CardType.INFO, CardType.RUNTIME],
     local_services=[
         LocalService(
             id="customer-api",
-            name="Customer API",
+            title="Customer API",
             start=["mise", "run", "api"],
             health="http://127.0.0.1:8080/ready",
             service_port=8000,
@@ -231,26 +246,26 @@ Map. Use command arguments that are safe to include in a diagram.
 
 ### Setting card
 
-Declare one `settings` collector per layer. The collector name labels the layer.
+Declare one `settings` collector per layer. Give each layer a collector identifier.
 Each collector imports a projected JSON file. Explicitly map public source keys
 to the environment variable names they represent. Map a name to itself to keep
-it as-is. Settings collectors require a stable `manifest_id`.
+it as-is. Settings collectors require a stable manifest `identifier`.
 
 ```python
 from scryr import Manifest, SecretRequirement, SettingsCollector
 
 api = Manifest(
-    name="API",
-    manifest_id="api",
-    secrets=[SecretRequirement(name="API_TOKEN", environment="local")],
+    title="API",
+    identifier="api",
+    secrets=[SecretRequirement(identifier="API_TOKEN", environment="local")],
     collectors=[
         SettingsCollector(
-            name="api-compose",
+            identifier="api-compose",
             report_path="reports/compose.json",
             public_env_vars={"PORT": "PORT"},
         ),
         SettingsCollector(
-            name="api-mise",
+            identifier="api-mise",
             report_path="reports/mise.json",
             public_env_vars={"HTTP_PORT": "PORT"},
         ),
@@ -287,25 +302,25 @@ remains visible, including differences between layers.
 ### Multiple JUnit reports on a Health card
 
 Define one JUnit collector per report in `index.scry`. The block's **Health**
-card charts the reports together. Each collector's `label` identifies its
-report in the chart and defaults to the collector name. Use your project's test
+card charts the reports together. Each collector's `title` is displayed in the
+chart and defaults to its `identifier`. Use your project's test
 runner to write JUnit XML to each declared path, relative to `index.scry`.
 
 ```python
 from scryr import JUnitCollector, Manifest
 
 store = Manifest(
-    name="Storefront",
-    manifest_id="storefront",
+    title="Storefront",
+    identifier="storefront",
     collectors=[
         JUnitCollector(
-            name="store-unit",
-            label="Unit Tests",
+            identifier="store-unit",
+            title="Unit Tests",
             report_path="reports/unit.xml",
         ),
         JUnitCollector(
-            name="store-browser",
-            label="Playwright",
+            identifier="store-browser",
+            title="Playwright",
             report_path="reports/browser.xml",
         ),
     ],
@@ -324,7 +339,7 @@ scryr collect store-browser --git-commit-sha "$revision"
 
 The card shows results for the diagram's commit. Enlarge it to inspect
 individual tests and durations. To adapt this example, change
-the manifest ID, collector names, labels, and report paths. Existing manifests
+the manifest identifier, collector identifiers, titles, and report paths. Existing manifests
 with a single `verification=JUnitVerification(...)` and one JUnit collector
 continue to work. When adding a second suite, move the original report path
 into its collector and remove the top-level `verification` declaration.
@@ -346,8 +361,8 @@ info = Info(
     deployments=[DeploymentTarget.ec2, DeploymentTarget.terraform],
     metric_tools=[MetricTool.prometheus, MetricTool.jaeger, MetricTool.loki],
     owners="Platform engineering",
-    docs=[Link(site_name="API guide", http_url="https://docs.example.com/api")],
-    website=[Link(site_name="Customer portal", http_url="https://example.com")],
+    docs=[Link(title="API guide", http_url="https://docs.example.com/api")],
+    website=[Link(title="Customer portal", http_url="https://example.com")],
 )
 ```
 
@@ -367,12 +382,12 @@ Declare a named local collector on the same manifest as its delivery source:
 from scryr import GitHubDeliveryCollector, Manifest
 
 payments = Manifest(
-    name="Payments API",
-    manifest_id="payments-api",
+    title="Payments API",
+    identifier="payments-api",
     delivery=payments_delivery,  # GitHubDelivery with your workflow and environments
     collectors=[
         GitHubDeliveryCollector(
-            name="payments-builds", every_seconds=900, token_env="PAYMENTS_GH_TOKEN"
+            identifier="payments-builds", every_seconds=900, token_env="PAYMENTS_GH_TOKEN"
         ),
     ],
 )
@@ -383,7 +398,7 @@ Run
 for local interval collection. Omit `token_env` to use normal GitHub CLI
 authentication. Omit `every_seconds` to collect only on demand.
 
-Add `delivery=GitHubDelivery(...)` and a stable `manifest_id` to a Manifest to
+Add `delivery=GitHubDelivery(...)` and a stable `identifier` to a Manifest to
 enable the Builds & releases card. Import the typed configuration models from
 `scryr.delivery`. See `../tests/samples/github_delivery/index.scry` for a complete
 example, including typed delivery tasks and a pinned GitHub CLI tool. Replace its example
@@ -453,11 +468,11 @@ server. The job label must match the ingested series.
 from scryr import Manifest, MetricsCollector, PrometheusSource
 
 checkout = Manifest(
-    name="Checkout API",
-    manifest_id="checkout-api",
+    title="Checkout API",
+    identifier="checkout-api",
     collectors=[
         MetricsCollector.http(
-            name="checkout-live",
+            identifier="checkout-live",
             source=PrometheusSource(endpoint="http://127.0.0.1:9090"),
             environment="staging",
             job="checkout",
@@ -484,15 +499,15 @@ collector to infer the Metrics card automatically.
 from scryr import CardType, K6Collector, K6Performance, Manifest
 
 checkout = Manifest(
-    name="Checkout API",
-    manifest_id="checkout-api",
+    title="Checkout API",
+    identifier="checkout-api",
     card_types=[CardType.INFO, CardType.METRICS],
     performance=K6Performance(
         report_path="results/checkout-performance.json",
         scenario="Checkout",
         environment="staging",
     ),
-    collectors=[K6Collector(name="checkout-performance")],
+    collectors=[K6Collector(identifier="checkout-performance")],
 )
 ```
 

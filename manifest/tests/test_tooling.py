@@ -44,7 +44,7 @@ def test_format_does_not_execute_user_code(tmp_path) -> None:
 def test_hyphenated_declarations_round_trip(tmp_path) -> None:
     """Exercise tooling against actual files and installed checkers."""
     entry = tmp_path / "index.scry"
-    entry.write_text("from scryr import Manifest\nmy-service = Manifest(name='API')\n")
+    entry.write_text("from scryr import Manifest\nmy-service = Manifest(title='API')\n")
     assert run(entry, "--format") == 0
     assert "my-service = Manifest" in entry.read_text()
     assert "scryr_scry" not in entry.read_text()
@@ -55,12 +55,12 @@ def test_multiline_hyphenated_declaration_format_is_idempotent(tmp_path) -> None
     """Formatting must converge when a Scryr declaration opens on its own line."""
     entry = tmp_path / "index.scry"
     entry.write_text(
-        'from scryr import Manifest\n\nnorthwind-postgres = Manifest(\nname="Database",\n)\n'
+        'from scryr import Manifest\n\nnorthwind-postgres = Manifest(\ntitle="Database",\n)\n'
     )
 
     assert run(entry, "--format") == 0
     formatted = entry.read_text()
-    assert "Manifest(\n    name=" in formatted
+    assert "Manifest(\n    title=" in formatted
     assert run(entry, "--format-check") == 0
     assert entry.read_text() == formatted
 
@@ -85,7 +85,7 @@ def test_types_respect_pydantic_constructor_coercion_and_strict_fields(tmp_path,
     valid_source = (
         "from scryr import GitHubDeliveryCollector, ForgeEnvDirective\n"
         '\ndirective = ForgeEnvDirective(redact="true")\n'
-        'collector = GitHubDeliveryCollector(name="delivery", every_seconds=5)\n'
+        'collector = GitHubDeliveryCollector(identifier="delivery", every_seconds=5)\n'
     )
     service.write_text(valid_source)
     assert run(entry, "--typecheck") == 0
@@ -115,10 +115,10 @@ def test_format_preserves_strings_that_resemble_internal_aliases(tmp_path) -> No
     """Restoring declaration names must not change user string values."""
     entry = tmp_path / "index.scry"
     entry.write_text(
-        'from scryr import Manifest\nmy-service = Manifest(name="scryr_scry_2_my_service")\n'
+        'from scryr import Manifest\nmy-service = Manifest(title="scryr_scry_2_my_service")\n'
     )
     assert run(entry, "--format") == 0
-    assert 'name="scryr_scry_2_my_service"' in entry.read_text()
+    assert 'title="scryr_scry_2_my_service"' in entry.read_text()
 
 
 def test_named_collectors_typecheck_provider_specific_options(tmp_path, capsys) -> None:
@@ -126,14 +126,14 @@ def test_named_collectors_typecheck_provider_specific_options(tmp_path, capsys) 
     entry = tmp_path / "index.scry"
     entry.write_text(
         "from scryr import HealthCollector, JUnitCollector\n"
-        'suite = JUnitCollector(name="unit", label="Unit tests")\n'
-        'checks = HealthCollector(name="checks", report_path="reports/checks.json")\n'
+        'suite = JUnitCollector(identifier="unit", title="Unit tests")\n'
+        'checks = HealthCollector(identifier="checks", report_path="reports/checks.json")\n'
     )
     assert run(entry, "--typecheck") == 0
     entry.write_text(
         "from scryr import HealthCollector, JUnitCollector\n"
-        'suite = JUnitCollector(name="unit", github_path="src")\n'
-        'checks = HealthCollector(name="checks")\n'
+        'suite = JUnitCollector(identifier="unit", github_path="src")\n'
+        'checks = HealthCollector(identifier="checks")\n'
     )
     assert run(entry, "--typecheck") == 1
     diagnostics = capsys.readouterr().out
