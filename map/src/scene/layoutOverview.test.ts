@@ -6,6 +6,7 @@ import * as appearances from "@/theme/appearance";
 import {
 	calculateRegionCorners,
 	getBlockHeight,
+	getRegionSurfaces,
 	LAYOUT_SCALE,
 	type LayoutResult,
 	layoutBlocks,
@@ -218,4 +219,38 @@ it("layers regions that overlap only through their floor padding", () => {
 	const large = calculateRegionCorners(groups[1], groups);
 	expect(small.p3[2]).toBeGreaterThan(large.p1[2]);
 	expect(small.p1[1]).toBeGreaterThan(large.p1[1]);
+});
+
+it("renders one compact region with all single-block labels above a shared region", async () => {
+	const layout = await layoutBlocksForView(
+		[block("a", ["b"], ["shared", "one", "two", "one"]), block("b", [], ["shared", "three"])],
+		view,
+	);
+	const regions = getRegionSurfaces(layout);
+	const [shared, first, second] = regions;
+	expect(regions.map(({ singleBlock, labels }) => ({ singleBlock, labels }))).toEqual([
+		{ singleBlock: false, labels: ["shared"] },
+		{ singleBlock: true, labels: ["one", "two"] },
+		{ singleBlock: true, labels: ["three"] },
+	]);
+	for (const [index, surface] of [first, second].entries()) {
+		const { p1, p3 } = surface.corners;
+		const node = layout.nodes[index];
+		expect(p1[0]).toBeCloseTo(node.x * LAYOUT_SCALE - 0.125);
+		expect(p1[2]).toBeCloseTo(node.y * LAYOUT_SCALE - 0.125);
+		expect(p3[0]).toBeCloseTo((node.x + node.width) * LAYOUT_SCALE + 0.125);
+		expect(p3[2]).toBeCloseTo((node.y + node.height) * LAYOUT_SCALE + 0.125);
+		expect(p1[1]).toBeGreaterThan(shared.corners.p1[1]);
+	}
+	expect(first.corners.p3[2]).toBeLessThan(second.corners.p1[2]);
+});
+
+it("includes an isolated single-block region in overview framing", async () => {
+	const layout = await layoutBlocks([block("a", [], ["single"])]);
+	const { camera } = getLayoutOverview(layout, { ...view, aspect: 0.2 });
+	for (const corner of Object.values(getRegionSurfaces(layout)[0].corners)) {
+		const projected = new Vector3(...corner).project(camera);
+		expect(Math.abs(projected.x)).toBeLessThan(0.87);
+		expect(Math.abs(projected.y)).toBeLessThan(0.87);
+	}
 });
