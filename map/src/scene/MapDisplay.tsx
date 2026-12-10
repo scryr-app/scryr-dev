@@ -25,7 +25,6 @@ import { currentTheme } from "@/theme/theme";
 import {
 	calculateRegionCorners,
 	getBlockHeight,
-	getEdgeHeight,
 	getEdgeWorldPath,
 	type LayoutEdge,
 	type LayoutResult,
@@ -118,25 +117,8 @@ function MapConnections({
 	const routes = useMemo(
 		() =>
 			layout.edges.flatMap((edge) => {
-				const path = getEdgeWorldPath(edge);
-				if (!path || path.length < 2) return [];
-
-				const sourceHeight = getEdgeHeight(edge.source, layout);
-				const targetHeight = getEdgeHeight(edge.target, layout);
-				const distances = [0];
-				for (let index = 1; index < path.length; index++) {
-					const [x, , z] = path[index];
-					const [previousX, , previousZ] = path[index - 1];
-					distances.push(distances[index - 1] + Math.hypot(x - previousX, z - previousZ));
-				}
-				const length = distances.at(-1) ?? 0;
-				if (length === 0) return [];
-				const points = path.map(([x, y, z], index): [number, number, number] => [
-					x,
-					y + sourceHeight + (targetHeight - sourceHeight) * (distances[index] / length),
-					z,
-				]);
-				return [{ edge, points }];
+				const points = getEdgeWorldPath(edge, layout);
+				return points ? [{ edge, points }] : [];
 			}),
 		[layout],
 	);
