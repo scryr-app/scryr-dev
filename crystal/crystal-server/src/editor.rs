@@ -1,6 +1,6 @@
 //! Manifest editor operations and explicitly registered local workspaces.
 use crystal_core::{
-    generated_manifest_envelope::ManifestSourceFile,
+    generated_manifest_envelope::{Environment, ManifestSourceFile},
     manifest::ManifestRequestContext,
     persistence::{
         DatabasePool,
@@ -22,6 +22,7 @@ pub type ValidateLocal =
 pub struct LocalWorkspace {
     file: PathBuf,
     folder: String,
+    environment: Option<Environment>,
     /// Serializes the watch pipeline with browser saves.
     pub gate: Arc<Mutex<()>>,
     validate: ValidateLocal,
@@ -31,7 +32,12 @@ impl LocalWorkspace {
     ///
     /// # Errors
     /// Returns an error if the entrypoint is unavailable or outside the project.
-    pub fn new(root: &Path, file: &Path, validate: ValidateLocal) -> Result<Self, String> {
+    pub fn new(
+        root: &Path,
+        file: &Path,
+        environment: Option<Environment>,
+        validate: ValidateLocal,
+    ) -> Result<Self, String> {
         let root = root.canonicalize().map_err(|e| e.to_string())?;
         let file = file.canonicalize().map_err(|e| e.to_string())?;
         let relative = file.strip_prefix(&root).map_err(|e| e.to_string())?;
@@ -40,9 +46,14 @@ impl LocalWorkspace {
             .unwrap_or_else(|| Path::new(""))
             .to_string_lossy()
             .replace('\\', "/");
+        let folder = environment.map_or_else(
+            || folder.clone(),
+            |environment| environment.scope_folder(&folder),
+        );
         Ok(Self {
             file,
             folder,
+            environment,
             gate: Arc::new(Mutex::new(())),
             validate,
         })
@@ -50,6 +61,7 @@ impl LocalWorkspace {
     fn matches(&self, doc: &ManifestDocument) -> bool {
         doc.folder_path == self.folder
             && self.file.file_name().and_then(|s| s.to_str()) == Some(doc.entrypoint.as_str())
+            && Environment::from_diagram_identifier(&doc.identifier) == self.environment
     }
     fn read_files(&self) -> Result<Vec<ManifestSourceFile>, String> {
         let root = self.file.parent().ok_or("Missing source root")?;

@@ -11,8 +11,8 @@ def test_performance_collection_round_trips() -> None:
     performance = K6Performance(
         report_path="results/k6.json", scenario=" Checkout ", environment="staging"
     )
-    collector = K6Collector(name="checkout-performance", every_seconds=60)
-    manifest = Manifest(manifest_id="checkout-api", performance=performance, collectors=[collector])
+    collector = K6Collector(identifier="checkout-performance", every_seconds=60)
+    manifest = Manifest(identifier="checkout-api", performance=performance, collectors=[collector])
 
     wire = manifest.model_dump(mode="json")
     assert wire["performance"] == {
@@ -22,23 +22,23 @@ def test_performance_collection_round_trips() -> None:
     }
     assert wire["collectors"][0]["everySeconds"] == 60
     assert Manifest.model_validate(wire).performance == performance
-    assert "performance" not in Manifest(name="Existing block").model_dump()
+    assert "performance" not in Manifest(title="Existing block").model_dump()
 
 
 def test_performance_requires_a_stable_manifest_and_exactly_one_collector() -> None:
     """Reject configs that cannot identify one performance report source."""
     performance = K6Performance(report_path="k6.json", scenario="Checkout", environment="staging")
-    collector = K6Collector(name="checkout-performance")
+    collector = K6Collector(identifier="checkout-performance")
     with pytest.raises(ValidationError, match="requires a performance configuration"):
-        Manifest(manifest_id="checkout-api", collectors=[collector])
-    with pytest.raises(ValidationError, match="stable manifest_id"):
+        Manifest(identifier="checkout-api", collectors=[collector])
+    with pytest.raises(ValidationError, match="stable manifest identifier"):
         Manifest(performance=performance, collectors=[collector])
     with pytest.raises(ValidationError, match="exactly one k6 collector"):
-        Manifest(manifest_id="checkout-api", performance=performance)
-    second = K6Collector(name="other-performance")
+        Manifest(identifier="checkout-api", performance=performance)
+    second = K6Collector(identifier="other-performance")
     with pytest.raises(ValidationError, match="exactly one k6 collector"):
         Manifest(
-            manifest_id="checkout-api",
+            identifier="checkout-api",
             performance=performance,
             collectors=[collector, second],
         )

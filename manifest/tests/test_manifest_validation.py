@@ -35,13 +35,13 @@ def test_forge_rejects_unknown_top_level_fields() -> None:
 
 def test_manifest_default_list_fields_are_isolated_per_instance() -> None:
     """List defaults are isolated; mutating one instance does not affect another."""
-    first = Manifest(name="First")
-    second = Manifest(name="Second")
+    first = Manifest(title="First")
+    second = Manifest(title="Second")
 
-    first.connections.append(Manifest(name="OtherService"))
+    first.connections.append(Manifest(title="OtherService"))
     first.tags.append("tagged")
-    first.info.docs.append(Link(site_name="Docs", http_url="https://docs.example.com"))
-    first.forges.append(ForgeRef(name="node"))
+    first.info.docs.append(Link(title="Docs", http_url="https://docs.example.com"))
+    first.forges.append(ForgeRef(identifier="node"))
 
     assert second.connections == []
     assert second.tags == []
@@ -51,16 +51,16 @@ def test_manifest_default_list_fields_are_isolated_per_instance() -> None:
 
 def test_manifest_serializes_typed_connections_as_name_references() -> None:
     """Typed connections retain their metadata without embedding the target manifest."""
-    queue = Manifest(name="Orders queue", description="Queue details")
+    queue = Manifest(title="Orders queue", description="Queue details")
     worker = Manifest(
-        name="Worker",
+        title="Worker",
         connections=[
             Connection(
                 target=queue,
                 kind=ConnectionType.pulls_from,
                 description=Markdown("Read **orders**."),
             ),
-            Connection(target=ManifestRef(name="API")),
+            Connection(target=ManifestRef(identifier="API")),
             queue,
         ],
     )
@@ -73,9 +73,9 @@ def test_manifest_serializes_typed_connections_as_name_references() -> None:
     assert connections[2]["name"] == "Orders queue"
     assert Manifest.model_validate_json(worker.model_dump_json()).to_dict() == worker.to_dict()
 
-    with pytest.raises(ValidationError, match="Connection target must have a block name"):
-        Connection(target=Manifest(name=" "))
-    assert Connection(target=ManifestRef(name="API")).kind is None
+    with pytest.raises(ValidationError, match="Connection target must have a block title"):
+        Connection(target=Manifest(title=" "))
+    assert Connection(target=ManifestRef(identifier="API")).kind is None
     for kind in ("other", "connects_to", "typo"):
         with pytest.raises(ValidationError, match="kind"):
             Connection.model_validate({"target": "API", "kind": kind})
@@ -86,20 +86,20 @@ def test_manifest_serializes_child_diagram_connections() -> None:
     connection = Connection(
         target=DiagramRef(identifier="orders-detail"), kind=ConnectionType.contains_diagram
     )
-    parent = Manifest(name="Orders", connections=[connection])
+    parent = Manifest(title="Orders", connections=[connection])
     assert parent.to_dict()["connections"] == [
         {"target": "orders-detail", "kind": "contains_diagram", "description": None},
     ]
     assert Manifest.model_validate_json(parent.model_dump_json()).connections == [connection]
     with pytest.raises(ValidationError, match="must be a Diagram or DiagramRef"):
-        Connection(target=Manifest(name="Orders"), kind=ConnectionType.contains_diagram)
+        Connection(target=Manifest(title="Orders"), kind=ConnectionType.contains_diagram)
 
 
 def test_manifest_accepts_typed_documentation_and_website_links() -> None:
     """The Manifest constructor can set both link lists on Info."""
-    docs = [Link(site_name="Architecture RFC", http_url="https://docs.example.com/rfc")]
-    website = [Link(site_name="Public API", http_url="https://api.example.com")]
-    manifest = Manifest(name="DocsTypes", docs=docs, website=website)
+    docs = [Link(title="Architecture RFC", http_url="https://docs.example.com/rfc")]
+    website = [Link(title="Public API", http_url="https://api.example.com")]
+    manifest = Manifest(title="DocsTypes", docs=docs, website=website)
 
     assert manifest.info.docs == docs
     assert manifest.info.website == website
@@ -118,5 +118,5 @@ def test_info_rejects_removed_replica_fields(field: str) -> None:
 def test_info_schema_and_serialization_omit_replica_fields() -> None:
     """Default manifests and published schemas no longer advertise replicas."""
     removed = {"min_replicas", "max_replicas", "minReplicas", "maxReplicas"}
-    assert removed.isdisjoint(Manifest(name="Service").to_dict()["info"])
+    assert removed.isdisjoint(Manifest(title="Service").to_dict()["info"])
     assert removed.isdisjoint(Info.model_json_schema()["properties"])

@@ -21,7 +21,7 @@ def test_description_is_markdown_and_round_trips_as_text(description: Markdown |
     assert isinstance(info.description, Markdown)
     assert info.description == description
 
-    manifest = Manifest(name="API", info=info)
+    manifest = Manifest(title="API", info=info)
     payload = manifest.to_dict()
     assert payload["info"]["description"] == description
     restored = Manifest.model_validate_json(manifest.model_dump_json())
@@ -33,7 +33,7 @@ def test_description_default_and_shorthand_are_markdown() -> None:
     """Empty defaults and constructor shorthand normalize to the semantic type."""
     assert isinstance(Info().description, Markdown)
     assert Info().description == ""
-    shorthand = Manifest(name="API", description="**Healthy**")
+    shorthand = Manifest(title="API", description="**Healthy**")
     assert isinstance(shorthand.info.description, Markdown)
     assert shorthand.info.description == "**Healthy**"
 

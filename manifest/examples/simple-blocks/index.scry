@@ -1,0 +1,25 @@
+"""A storefront, an API, and a database on one map."""
+
+from scryr import Classification, Connection, ConnectionType, Diagram, Manifest
+
+database = Manifest(
+    title="Orders Database",
+    identifier="simple-orders/database",
+    classification=Classification.database,
+)
+
+api = Manifest(
+    title="Orders API",
+    identifier="simple-orders/api",
+    classification=Classification.public_api,
+    connections=[Connection(target=database, kind=ConnectionType.depends_on)],
+)
+
+storefront = Manifest(
+    title="Storefront",
+    identifier="simple-orders/storefront",
+    classification=Classification.public_ui,
+    connections=[Connection(target=api, kind=ConnectionType.calls)],
+)
+
+simple_orders = Diagram(title="Simple Orders", manifests=[storefront, api, database])

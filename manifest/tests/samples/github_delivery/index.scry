@@ -37,14 +37,14 @@ from scryr.security import TrivySecurity
 from scryr.types import Markdown
 
 delivery_forge = Forge(
-    name="GitHub delivery",
+    identifier="GitHub delivery",
     description="Pinned tools for GitHub delivery collection.",
     tools={"github-cli": ForgeTool(version="2.83.1")},
 )
 
 payments = Manifest(
-    manifest_id="payments-api",
-    name="Payments API",
+    identifier="payments-api",
+    title="Payments API",
     icon="📦",
     forges=[delivery_forge],
     card_types=[
@@ -55,13 +55,13 @@ payments = Manifest(
         CardType.ARTIFACTS,
         CardType.DEPLOYMENTS,
     ],
-    secrets=[SecretRequirement(name="PAYMENTS_API_KEY", environment="production")],
+    secrets=[SecretRequirement(identifier="PAYMENTS_API_KEY", environment="production")],
     security=TrivySecurity(report_path=".cache/payments-trivy.json"),
     collectors=[
-        GitHubDeliveryCollector(name="payments-api"),
-        HealthCollector(name="payments-checks", report_path=".cache/checks.json"),
-        TrivyCollector(name="payments-scan"),
-        SecretPresenceCollector(name="payments-secrets"),
+        GitHubDeliveryCollector(identifier="payments-api"),
+        HealthCollector(identifier="payments-checks", report_path=".cache/checks.json"),
+        TrivyCollector(identifier="payments-scan"),
+        SecretPresenceCollector(identifier="payments-secrets"),
     ],
     info=Info(
         description=Markdown(
@@ -72,10 +72,10 @@ payments = Manifest(
         version=SemVer("1.0.0"),
     ),
     delivery=GitHubDelivery(
-        repository=GitHubRepository(owner="example", name="payments"),
+        repository=GitHubRepository(owner="example", identifier="payments"),
         builds=ActionsBuildSource(
             workflow=".github/workflows/build.yml",
-            artifact_names=["payments-linux-amd64"],
+            artifact_identifiers=["payments-linux-amd64"],
         ),
         tasks=DeliveryTasks(
             collect=DeliveryTask(limit=20, verify_attestations=False),
@@ -84,17 +84,17 @@ payments = Manifest(
         releases=GitHubReleaseSource(include_drafts=False, include_prereleases=False),
         environments=[
             DeliveryEnvironment(
-                name="production",
+                identifier="production",
                 deployments=GitHubDeploymentSource(environment="production", task="deploy"),
                 runtime=ActionsReportSource(
                     workflow=".github/workflows/verify-runtime.yml",
-                    artifact_name="scryr-runtime",
+                    artifact_identifier="scryr-runtime",
                     report_schema=DeliveryReportSchema.runtime,
                     max_age_seconds=900,
                 ),
                 compatibility=ActionsReportSource(
                     workflow=".github/workflows/rollback-check.yml",
-                    artifact_name="scryr-compatibility",
+                    artifact_identifier="scryr-compatibility",
                     report_schema=DeliveryReportSchema.compatibility,
                     max_age_seconds=3600,
                 ),
@@ -108,4 +108,4 @@ payments = Manifest(
     ),
 )
 
-delivery_diagram = Diagram(name="GitHub delivery", manifests=[payments])
+delivery_diagram = Diagram(title="GitHub delivery", manifests=[payments])

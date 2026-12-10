@@ -1,6 +1,7 @@
 //! Start the local UI and load validated manifest artifacts.
 use super::workflow::{Project, publish};
 use crate::args::ServerArgs;
+use crystal_core::generated_manifest_envelope::Environment;
 use std::time::Duration;
 
 /// Run the server, optionally formatting, validating, and watching local sources.
@@ -24,9 +25,14 @@ pub(super) async fn run(args: &ServerArgs) -> Result<(), String> {
     let file = crate::manifest_paths::resolve_manifest_file(&root, &args.common.manifest_file)?;
     let common = args.common.clone();
     let format = !args.no_format;
+    let environment = std::env::var("SCRYR_DEPLOYMENT")
+        .ok()
+        .as_deref()
+        .and_then(Environment::from_name);
     let workspace = crystal_server::editor::LocalWorkspace::new(
         &root,
         &file,
+        environment,
         std::sync::Arc::new(move |files, entrypoint| {
             let staged = tempfile::tempdir().map_err(|e| e.to_string())?;
             // Keep the original runtime and working directory (including opted-in

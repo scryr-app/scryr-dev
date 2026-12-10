@@ -72,7 +72,7 @@ fn pretty_uv_stderr(stderr: &str) -> String {
         return format!(
             "Manifest serialization failed{location}: a circular reference was found.\n\n\
 			Check `connections` for cycles or nested full Manifest objects. Use\n\
-			name-only references such as `Manifest(name=\"API\")` in connections,\n\
+			title-only references such as `Manifest(title=\"API\")` in connections,\n\
 			and avoid self-references.\n\nDetails: Circular reference detected while serializing the manifest."
         );
     }
@@ -195,7 +195,7 @@ mod tests {
             "Traceback...\n  File \"index.scry\", line 42, in <module>\nPydanticSerializationError: Error serializing to JSON: ValueError: Circular reference detected (id repeated)",
         );
         assert!(error.contains("Manifest serialization failed at index.scry:42"));
-        assert!(error.contains("name-only references"));
+        assert!(error.contains("title-only references"));
         assert!(!error.contains("Traceback"));
     }
 

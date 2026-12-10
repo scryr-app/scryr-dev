@@ -11,15 +11,15 @@ from scryr import (
 )
 
 database = Manifest(
-    name="PostgreSQL",
-    manifest_id="storefront/database",
+    title="PostgreSQL",
+    identifier="storefront/database",
     classification=Classification.database,
     info=Info(description=Markdown("Stores products, customers, and orders.")),
 )
 
 api = Manifest(
-    name="Storefront API",
-    manifest_id="storefront/api",
+    title="Storefront API",
+    identifier="storefront/api",
     classification=Classification.rest,
     connections=[database],
     info=Info(
@@ -30,8 +30,8 @@ api = Manifest(
 )
 
 web = Manifest(
-    name="Storefront Web",
-    manifest_id="storefront/web",
+    title="Storefront Web",
+    identifier="storefront/web",
     classification=Classification.public_ui,
     connections=[api],
     info=Info(
@@ -40,4 +40,4 @@ web = Manifest(
     ),
 )
 
-storefront = Diagram(name="Storefront", manifests=[web, api, database])
+storefront = Diagram(title="Storefront", manifests=[web, api, database])

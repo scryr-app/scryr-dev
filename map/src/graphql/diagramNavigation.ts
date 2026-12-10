@@ -1,4 +1,5 @@
 import { createBrowserHistory, type RouterHistory } from "@tanstack/react-router";
+import { diagramEnvironment, environmentLabels } from "./diagramEnvironment";
 import type { GetScryrMapsQuery } from "./generated";
 import { mapSelectionStore, type SelectedMap } from "./sampleStore";
 
@@ -12,7 +13,9 @@ export function diagramHistory() {
 }
 
 export function diagramDisplayName(map: DiagramOption): string {
-	return map.name.trim() || map.scryIdentifier || map.key;
+	const name = map.name.trim() || map.scryIdentifier || map.key;
+	const environment = diagramEnvironment(map.scryIdentifier);
+	return environment ? `${name} · ${environmentLabels[environment]}` : name;
 }
 
 export function selectedMapFromScryrMap(map: DiagramOption): SelectedMap {

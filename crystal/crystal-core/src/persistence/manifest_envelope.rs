@@ -82,12 +82,12 @@ mod tests {
     #[test]
     fn flatten_manifest_artifact_rows_combines_arrays() -> Result<(), String> {
         let first = json!({
-            "files": [{"path": "index.scry", "content": "api = Manifest(name='API')"}],
+            "files": [{"path": "index.scry", "content": "api = Manifest(title='API')"}],
             "manifests": [{"name": "API", "line_number": 1}]
         })
         .to_string();
         let second = json!({
-            "files": [{"path": "worker.scry", "content": "worker = Manifest(name='Worker')"}],
+            "files": [{"path": "worker.scry", "content": "worker = Manifest(title='Worker')"}],
             "manifests": [{"name": "Worker", "line_number": 1}]
         })
         .to_string();
@@ -105,7 +105,7 @@ mod tests {
         let value = parse_manifest_blocks_value(
             "mern",
             r#"{
-                "files": [{"path": "index.scry", "content": "api = Manifest(name='API')"}],
+                "files": [{"path": "index.scry", "content": "api = Manifest(title='API')"}],
                 "manifests": [{"name": "API", "line_number": 1}]
             }"#,
         )?;

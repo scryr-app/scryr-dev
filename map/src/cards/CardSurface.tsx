@@ -3,7 +3,7 @@ import { Html } from "@react-three/drei/web/Html";
 import { useFrame, useThree } from "@react-three/fiber";
 import { type CSSProperties, type ReactNode, useRef } from "react";
 import { FrontSide, type Group, NoBlending } from "three";
-import { useCardFocus } from "./CardFocusContext";
+import { useCardFocus, useVisiblePaneCards } from "./CardFocusContext";
 import { CARD_HTML_Z_RANGE, useCardForeground } from "./CardFocusScene";
 import { getCardSurfaceLayout } from "./cardSurfaceLayout";
 import {
@@ -38,9 +38,9 @@ export function CardSurface({
 }) {
 	// Html uses a separate DOM root; keep card data hooks on the app query cache.
 	const queryClient = useQueryClient();
-	const { focusedIds, expandedId, isSelecting, cards, focusCard, removeCard } = useCardFocus();
+	const { focusedIds, isSelecting, cards, focusCard, removeCard } = useCardFocus();
 	const closeCard = () => removeCard(focusId);
-	const visibleIds = expandedId ? [expandedId] : focusedIds;
+	const visibleIds = useVisiblePaneCards();
 	const focused = visibleIds.includes(focusId);
 	const interactive = !isSelecting && (focused || (!focusedIds.length && hovered));
 	const canScroll = (focused && interactive) || (scrollWhenDocked && titleInteractive);
@@ -60,7 +60,7 @@ export function CardSurface({
 		"--card-background":
 			currentTheme.appearance.content.surfaceOpacity === undefined
 				? color
-				: `color-mix(in srgb, ${color} ${currentTheme.appearance.content.surfaceOpacity * 100}%, transparent)`,
+				: `color-mix(in srgb, ${color} ${currentTheme.appearance.content.surfaceOpacity * 100}%, var(--card-surface-underlay, transparent))`,
 		backgroundColor: "var(--card-background)",
 		zoom: layout.paintScale,
 		width: layout.pixelWidth,

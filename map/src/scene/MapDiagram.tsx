@@ -9,7 +9,6 @@ import type {
 	PerspectiveCamera as PerspectiveCameraType,
 } from "three";
 import type { OrbitControls as OrbitControlsType } from "three-stdlib";
-import { cameraStore } from "@/camera";
 import { CardFocusScene } from "@/cards/CardFocusScene";
 import { useCardFocus } from "@/cards/CardFocusContext";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -18,6 +17,7 @@ import { mapSelectionStore, useSelectedMap, type SelectedMap } from "@/graphql/s
 import { currentTheme } from "@/theme/theme";
 import styles from "./MapDiagram.module.css";
 import { MapDisplay } from "./MapDisplay";
+import { useMapPane } from "./mapPane";
 
 function MovingThemeLight() {
 	const light = useRef<DirectionalLightType>(null);
@@ -45,24 +45,27 @@ function MovingThemeLight() {
 }
 
 export function MapDiagram() {
+	const { navigation, camera } = useMapPane();
+	const store = navigation?.store ?? mapSelectionStore;
 	const { focusedIds } = useCardFocus();
 	const isFocused = focusedIds.length > 0;
 	const [isLoading, setIsLoading] = useState(true);
 	const [loadingChild, setLoadingChild] = useState<string | null>(null);
 	useEffect(() => {
+		const events = navigation?.events ?? window;
 		const onLoading = (event: Event) =>
 			setLoadingChild((event as CustomEvent<string | null>).detail);
-		window.addEventListener("scryr-child-loading", onLoading);
-		const unsubscribe = mapSelectionStore.subscribe(() => {
-			const selected = mapSelectionStore.get().id;
+		events.addEventListener("scryr-child-loading", onLoading);
+		const unsubscribe = store.subscribe(() => {
+			const selected = store.get().id;
 			setLoadingChild((target) => (selected === target ? target : null));
 		});
 		return () => {
 			unsubscribe();
-			window.removeEventListener("scryr-child-loading", onLoading);
+			events.removeEventListener("scryr-child-loading", onLoading);
 		};
-	}, []);
-	const selected = useSelectedMap();
+	}, [navigation, store]);
+	const selected = useSelectedMap(store);
 	const [readyMap, setReadyMap] = useState<SelectedMap>();
 	const onDiagramReady = useCallback((map: SelectedMap) => {
 		setReadyMap(map);
@@ -72,9 +75,12 @@ export function MapDiagram() {
 	const { lighting, view } = currentTheme.appearance;
 	const cameraRef = useRef<PerspectiveCameraType>(null);
 
-	const handleControlsMount = useCallback((controls: OrbitControlsType | null) => {
-		cameraStore.controls = controls;
-	}, []);
+	const handleControlsMount = useCallback(
+		(controls: OrbitControlsType | null) => {
+			camera.setControls(controls);
+		},
+		[camera],
+	);
 
 	return (
 		<ErrorBoundary name="Diagram" fallback={<div className={styles.error}>Map render failed.</div>}>
@@ -142,7 +148,11 @@ export function MapDiagram() {
 				/>
 				<MovingThemeLight />
 				<CardFocusScene>
-					<MapDisplay onLoadingChange={setIsLoading} onDiagramReady={onDiagramReady} />
+					<MapDisplay
+						selected={selected}
+						onLoadingChange={setIsLoading}
+						onDiagramReady={onDiagramReady}
+					/>
 				</CardFocusScene>
 				<OrbitControls
 					enabled={!isFocused}

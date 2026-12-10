@@ -2,14 +2,19 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, model_validator
 
 
 class CredentialRef(BaseModel):
-    """Name of an organization-scoped server connection; never a secret."""
+    """Identifier of an organization-scoped server connection."""
 
-    model_config = ConfigDict(extra="forbid")
-    name: str = Field(min_length=1, max_length=128)
+    model_config = ConfigDict(extra="forbid", serialize_by_alias=True)
+    identifier: str = Field(
+        min_length=1,
+        max_length=128,
+        validation_alias=AliasChoices("identifier", "name"),
+        serialization_alias="name",
+    )
 
 
 class _QuerySource(BaseModel):
@@ -30,7 +35,7 @@ class _QuerySource(BaseModel):
 
     @model_validator(mode="after")
     def validate_bounds(self) -> _QuerySource:
-        """Bound sample volume and require readable query names and expressions."""
+        """Bound sample volume and require readable query labels and expressions."""
         if self.window // self.step > 1440:
             msg = "Metric windows may contain at most 1440 intervals"
             raise ValueError(msg)
@@ -38,7 +43,7 @@ class _QuerySource(BaseModel):
             not key or len(key) > 64 or not expr.strip() or len(expr) > 4096
             for key, expr in self.queries.items()
         ):
-            msg = "Queries require names up to 64 characters and expressions up to 4096"
+            msg = "Queries require labels up to 64 characters and expressions up to 4096"
             raise ValueError(msg)
         if not self.units.keys() <= self.queries.keys():
             msg = "Units must refer to configured queries"
@@ -56,15 +61,19 @@ class PostHogSource(_QuerySource):
     kind: Literal["posthog"] = "posthog"
     project_id: int | None = Field(default=None, alias="projectId", gt=0)
     window: int = Field(default=86400, ge=60, le=86400)
-    labels: dict[str, str] = Field(default_factory=dict)
+    titles: dict[str, str] = Field(
+        default_factory=dict,
+        validation_alias=AliasChoices("titles", "labels"),
+        serialization_alias="labels",
+    )
 
     @model_validator(mode="after")
     def validate_analytics(self) -> PostHogSource:
-        """Keep query labels bounded and every aggregate scoped to its window."""
-        if not self.labels.keys() <= self.queries.keys() or any(
-            not value.strip() or len(value) > 80 for value in self.labels.values()
+        """Keep query titles bounded and every aggregate scoped to its window."""
+        if not self.titles.keys() <= self.queries.keys() or any(
+            not value.strip() or len(value) > 80 for value in self.titles.values()
         ):
-            msg = "Labels must name configured queries and contain 1..80 characters"
+            msg = "Titles must refer to configured queries and contain 1..80 characters"
             raise ValueError(msg)
         if any(
             not all(token in query for token in ("{start}", "{end}", "{environment}"))

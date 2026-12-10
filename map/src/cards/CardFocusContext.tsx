@@ -1,15 +1,18 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { useSelectedMap } from "@/graphql/sampleStore";
+import { useMapPane } from "@/scene/mapPane";
 
 export interface FocusCard {
 	id: string;
 	blockId: string;
 	label: string;
 	color: string;
+	pane?: string;
+	environment?: string;
 }
 
-export function getFocusCardId(blockId: string, cardKey: string) {
-	return JSON.stringify([blockId, cardKey]);
+export function getFocusCardId(blockId: string, cardKey: string, pane?: string) {
+	return JSON.stringify(pane ? [pane, blockId, cardKey] : [blockId, cardKey]);
 }
 
 interface FocusState {
@@ -21,7 +24,7 @@ interface FocusState {
 const emptyState: FocusState = { cards: [], focusedIds: [], expandedId: null, isSelecting: false };
 interface CardFocusContextValue extends FocusState {
 	toggleSelection: () => void;
-	registerCards: (cards: FocusCard[]) => void;
+	registerCards: (cards: FocusCard[], pane?: string) => void;
 	focusCard: (id: string) => void;
 	addCard: (id: string) => void;
 	removeCard: (id: string) => void;
@@ -38,10 +41,11 @@ export function CardFocusProvider({ children }: { children: ReactNode }) {
 	// Reset only focus state; editor drafts and diagram selection stay mounted.
 	if (scope !== previousScope) {
 		setPreviousScope(scope);
-		setState(emptyState);
+		setState({ ...emptyState, cards: state.cards.filter((card) => card.pane) });
 	}
-	const registerCards = useCallback((cards: FocusCard[]) => {
+	const registerCards = useCallback((paneCards: FocusCard[], pane?: string) => {
 		setState((current) => {
+			const cards = [...current.cards.filter((card) => card.pane !== pane), ...paneCards];
 			const available = new Set(cards.map((card) => card.id));
 			return {
 				...current,
@@ -122,4 +126,12 @@ export function useCardFocus() {
 	const context = useContext(CardFocusContext);
 	if (!context) throw new Error("useCardFocus must be used within CardFocusProvider");
 	return context;
+}
+
+export function useVisiblePaneCards() {
+	const { id: pane } = useMapPane();
+	const { cards, expandedId, focusedIds } = useCardFocus();
+	return (expandedId ? [expandedId] : focusedIds).filter((id) =>
+		cards.some((card) => card.id === id && card.pane === pane),
+	);
 }

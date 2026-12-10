@@ -14,12 +14,12 @@ from scryr.types import (
 )
 
 linux_host_block = Manifest(
-    name="Linux Host",
+    title="Linux Host",
     classification=Classification.network_gateway,
     connections=[
-        Connection(target=ManifestRef(name="Apache Web Server")),
-        Connection(target=ManifestRef(name="PHP Application")),
-        Connection(target=ManifestRef(name="MySQL Database")),
+        Connection(target=ManifestRef(identifier="lamp/apache-web")),
+        Connection(target=ManifestRef(identifier="lamp/php-app")),
+        Connection(target=ManifestRef(identifier="lamp/mysql-database")),
     ],
     info=Info(
         description=Markdown(
@@ -79,14 +79,14 @@ linux_host_block = Manifest(
             MetricTool.grafana,
             MetricTool.elastic_apm,
         ],
-        docs=[Link(site_name="Ubuntu Server", http_url="https://ubuntu.com/server/docs")],
+        docs=[Link(title="Ubuntu Server", http_url="https://ubuntu.com/server/docs")],
     ),
 )
 
 apache_web_block = Manifest(
-    name="Apache Web Server",
+    title="Apache Web Server",
     classification=Classification.public_ui,
-    connections=[Connection(target=ManifestRef(name="PHP Application"))],
+    connections=[Connection(target=ManifestRef(identifier="lamp/php-app"))],
     info=Info(
         description=Markdown(
             "Apache HTTP Server terminates browser traffic, serves static assets, and forwards dynamic page requests to the PHP application runtime.\n"
@@ -147,15 +147,15 @@ apache_web_block = Manifest(
             MetricTool.grafana,
             MetricTool.elastic_apm,
         ],
-        docs=[Link(site_name="Apache HTTP Server", http_url="https://httpd.apache.org/docs/2.4/")],
-        website=[Link(site_name="Example Site", http_url=Url("https://lamp.example.com"))],
+        docs=[Link(title="Apache HTTP Server", http_url="https://httpd.apache.org/docs/2.4/")],
+        website=[Link(title="Example Site", http_url=Url("https://lamp.example.com"))],
     ),
 )
 
 php_app_block = Manifest(
-    name="PHP Application",
+    title="PHP Application",
     classification=Classification.internal_api,
-    connections=[Connection(target=ManifestRef(name="MySQL Database"))],
+    connections=[Connection(target=ManifestRef(identifier="lamp/mysql-database"))],
     info=Info(
         description=Markdown(
             "PHP application layer rendering server-side pages, handling form submissions, and coordinating reads and writes against MySQL.\n"
@@ -219,14 +219,14 @@ php_app_block = Manifest(
             MetricTool.elastic_apm,
         ],
         docs=[
-            Link(site_name="PHP manual", http_url="https://www.php.net/manual/en/"),
-            Link(site_name="Laravel", http_url="https://laravel.com/docs"),
+            Link(title="PHP manual", http_url="https://www.php.net/manual/en/"),
+            Link(title="Laravel", http_url="https://laravel.com/docs"),
         ],
     ),
 )
 
 mysql_database_block = Manifest(
-    name="MySQL Database",
+    title="MySQL Database",
     classification=Classification.database,
     info=Info(
         description=Markdown(
@@ -290,25 +290,25 @@ mysql_database_block = Manifest(
             MetricTool.grafana,
             MetricTool.elastic_apm,
         ],
-        docs=[Link(site_name="MySQL", http_url="https://dev.mysql.com/doc/")],
+        docs=[Link(title="MySQL", http_url="https://dev.mysql.com/doc/")],
     ),
 )
 
 _delivery = GitHubDelivery(
-    repository=GitHubRepository(owner="example", name="lamp-stack"),
+    repository=GitHubRepository(owner="example", identifier="lamp-stack"),
     builds=ActionsBuildSource(workflow=".github/workflows/build.yml"),
 )
-for _manifest_id, _manifest in {
+for _identifier, _manifest in {
     "linux-host": linux_host_block,
     "apache-web": apache_web_block,
     "php-app": php_app_block,
     "mysql-database": mysql_database_block,
 }.items():
-    _manifest.manifest_id = f"lamp/{_manifest_id}"
+    _manifest.identifier = f"lamp/{_identifier}"
     _manifest.delivery = _delivery
 
 lamp_diagram = Diagram(
-    name="LAMP",
+    title="LAMP",
     manifests=[
         linux_host_block,
         apache_web_block,

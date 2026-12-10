@@ -173,7 +173,7 @@ test("standalone serve edits disk, refreshes fresh blocks, survives restart, and
 	await openEditor(page);
 	const changed = initial
 		.replace("from scryr import (", "from scryr import (\n    CardType,")
-		.replace('name="React it all yo",', 'name="Console Web",\n    card_types=[CardType.HEALTH],');
+		.replace('title="React it all yo",', 'title="Console Web",\n    card_types=[CardType.HEALTH],');
 	await run(page, changed, "disk");
 	expect(await readFile(resolve(directory, "index.scry"), "utf8")).toContain("Console Web");
 	const blocks = await gql(request, "{ blocks { name cards { ... on HealthCard { type } } } }");
@@ -211,7 +211,7 @@ test("standalone serve edits disk, refreshes fresh blocks, survives restart, and
 	await launch(request);
 	await page.goto(base);
 	await openEditor(page);
-	// CodeMirror renders only visible lines; scroll to the manifest name.
+	// CodeMirror renders only visible lines; scroll to the manifest title.
 	await page.locator(".cm-content").press("PageDown");
 	await expect(page.locator(".cm-content")).toContainText("External Web");
 	await expect(page.locator("canvas").first()).toBeVisible();

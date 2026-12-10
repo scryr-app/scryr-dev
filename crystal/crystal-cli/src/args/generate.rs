@@ -40,7 +40,7 @@ impl GenerateCommonArgs {
 pub(crate) struct GenerateForgeArgs {
     #[command(flatten)]
     pub(crate) common: GenerateCommonArgs,
-    /// Forge name or variable to use.
+    /// Forge identifier or variable to use.
     #[arg(long)]
     pub(crate) forge: Option<String>,
 }

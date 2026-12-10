@@ -10,12 +10,16 @@ import importlib.util
 import inspect
 import io
 import json
+import os
 import re
 import sys
+from contextvars import ContextVar
 from pathlib import Path
+from threading import RLock
 from types import CodeType, UnionType
 from typing import TYPE_CHECKING, Any, Union, cast, get_args, get_origin
 
+from scryr.environment import Environment
 from scryr.manifest import Connection, Diagram, Forge, Manifest
 from scryr.references import DiagramRef, DocumentReferences, ForgeRef, ManifestRef
 
@@ -36,6 +40,7 @@ ManifestSchema = dict[str, object]
 ManifestPayload = ManifestSchema | list[ScryrValueRecord] | list[ManifestTypeRecord]
 SCRY_SUFFIX = ".scry"
 SCRYR_VARIABLE_ALIASES_NAME = "__scryr_variable_aliases__"
+SCRYR_ENVIRONMENT_NAME = "__scryr_environment__"
 SCRY_TOP_LEVEL_CONSTRUCTORS = ("Diagram", "Forge", "Manifest")
 SCRY_HYPHENATED_ASSIGNMENT = re.compile(
     rf"^(?P<name>[A-Za-z0-9_][A-Za-z0-9_-]*-[A-Za-z0-9_-]*)"
@@ -43,6 +48,30 @@ SCRY_HYPHENATED_ASSIGNMENT = re.compile(
     rf"(?P<constructor>{'|'.join(SCRY_TOP_LEVEL_CONSTRUCTORS)})"
     rf"(?P<rest>\s*\(.*)$",
 )
+_ACTIVE_ENVIRONMENT: ContextVar[Environment | None] = ContextVar(
+    "_ACTIVE_ENVIRONMENT", default=None
+)
+_MANIFEST_LOAD_LOCK = RLock()
+
+
+def _selected_environment() -> Environment | None:
+    """Return the explicit deployment in effect for the current execution."""
+    active = _ACTIVE_ENVIRONMENT.get()
+    if active is not None:
+        return active
+    configured = os.getenv("SCRYR_DEPLOYMENT")
+    if configured is None:
+        return None
+    try:
+        return Environment(configured)
+    except ValueError as exc:
+        msg = "SCRYR_DEPLOYMENT must be dev, staging, qa, or prod"
+        raise ValueError(msg) from exc
+
+
+def current_environment() -> Environment:
+    """Return the deployment selected for this manifest, defaulting to development."""
+    return _selected_environment() or Environment.DEV
 
 
 class ScrySourceLoader(importlib.machinery.SourceFileLoader):
@@ -154,12 +183,45 @@ class ScryPathFinder(importlib.abc.MetaPathFinder):
         return tuple(dict.fromkeys(paths))
 
 
+def _manifest_local_modules(
+    source_roots: Sequence[Path], *, entry_module: str
+) -> dict[str, ModuleType]:
+    """Find cached source modules importable directly from a manifest's roots."""
+    local_modules = {}
+    for name, module in sys.modules.copy().items():
+        if module is None or name == entry_module:
+            continue
+        origin = vars(module).get("__file__")
+        if not isinstance(origin, str):
+            continue
+        source = Path(origin)
+        if source.suffix not in {".py", SCRY_SUFFIX}:
+            continue
+        relative = Path(*name.split("."))
+        module_paths = (relative.with_suffix(source.suffix), relative / f"__init__{source.suffix}")
+        if any(source == root / path for root in source_roots for path in module_paths):
+            local_modules[name] = module
+    return local_modules
+
+
 @contextlib.contextmanager
-def manifest_import_context(entry_file: Path) -> Generator[None]:
+def _isolated_manifest_imports(source_roots: Sequence[Path], entry_module: str) -> Generator[None]:
+    """Re-evaluate project helpers per deployment and retain the existing dependency cache."""
+    cached = _manifest_local_modules(source_roots, entry_module=entry_module)
+    for name in cached:
+        sys.modules.pop(name, None)
+    try:
+        yield
+    finally:
+        for name in _manifest_local_modules(source_roots, entry_module=entry_module):
+            sys.modules.pop(name, None)
+        sys.modules.update(cached)
+
+
+@contextlib.contextmanager
+def manifest_import_context(entry_file: Path, *, isolate_for: str | None = None) -> Generator[None]:
     """Temporarily enable manifest-local Python and `.scry` imports."""
-    source_roots = tuple(
-        dict.fromkeys(root.resolve() for root in (entry_file.parent, Path.cwd()) if root.exists())
-    )
+    source_roots = tuple(dict.fromkeys(root.resolve() for root in (entry_file.parent, Path.cwd())))
     finder = ScryPathFinder(source_roots)
     sys.meta_path.insert(0, finder)
     inserted_paths: list[str] = []
@@ -171,8 +233,14 @@ def manifest_import_context(entry_file: Path) -> Generator[None]:
         sys.path.insert(0, root_text)
         inserted_paths.append(root_text)
 
+    isolated = (
+        _isolated_manifest_imports(source_roots, isolate_for)
+        if isolate_for is not None
+        else contextlib.nullcontext()
+    )
     try:
-        yield
+        with isolated:
+            yield
     finally:
         with contextlib.suppress(ValueError):
             sys.meta_path.remove(finder)
@@ -313,12 +381,13 @@ def load_module_from_path(
     *,
     module_name: str | None = None,
     suppress_stdout: bool = True,
+    environment: Environment | None = None,
 ) -> ModuleType:
     """Import a Python file as a module.
 
     Manifest files often print examples or diagnostics when run directly. Keep
     ``suppress_stdout`` enabled for library and CLI consumers that need clean
-    JSON payloads.
+    JSON payloads. An explicit ``environment`` overrides ``SCRYR_DEPLOYMENT``.
     """
     manifest_file = Path(py_file).resolve()
     spec = _spec_from_manifest_path(manifest_file, module_name)
@@ -327,19 +396,26 @@ def load_module_from_path(
         raise ImportError(msg)
 
     module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    with manifest_import_context(manifest_file):
-        if suppress_stdout:
-            with contextlib.redirect_stdout(io.StringIO()):
-                spec.loader.exec_module(module)
-        else:
-            spec.loader.exec_module(module)
+    selected_environment = environment or _selected_environment()
+    with (
+        _MANIFEST_LOAD_LOCK,
+        _ACTIVE_ENVIRONMENT.set(selected_environment),
+        manifest_import_context(
+            manifest_file, isolate_for=spec.name if selected_environment is not None else None
+        ),
+        contextlib.redirect_stdout(io.StringIO()) if suppress_stdout else contextlib.nullcontext(),
+    ):
+        sys.modules[spec.name] = module
+        spec.loader.exec_module(module)
+    setattr(module, SCRYR_ENVIRONMENT_NAME, selected_environment)
     return module
 
 
-def load_manifest_module(py_file: str | Path) -> ModuleType:
+def load_manifest_module(
+    py_file: str | Path, *, environment: Environment | None = None
+) -> ModuleType:
     """Import a manifest Python or `.scry` file and suppress stdout during execution."""
-    return load_module_from_path(py_file, suppress_stdout=True)
+    return load_module_from_path(py_file, suppress_stdout=True, environment=environment)
 
 
 def iter_manifest_objects(module: ModuleType) -> Iterator[tuple[str, Manifest]]:
@@ -390,36 +466,78 @@ def document_references(module: ModuleType) -> DocumentReferences:
         exported_blocks[id(block)] = block
         blocks.extend(edge for edge in block.connections if isinstance(edge, Manifest))
 
-    manifest_names = {block.name for block in exported_blocks.values()}
-    forges = {id(forge): forge.name for _, forge in iter_forge_objects(module)}
-    forge_names = set(forges.values())
+    targets = [
+        connection.target
+        for block in exported_blocks.values()
+        for connection in block.connections
+        if isinstance(connection, Connection) and isinstance(connection.target, Manifest)
+    ]
+    indexed_blocks = [*exported_blocks.values(), *targets]
+    manifest_identifiers: dict[str, set[str]] = {}
+    for block in indexed_blocks:
+        if block.identifier is not None:
+            manifest_identifiers.setdefault(block.identifier, set()).add(block.title)
+    forges = {id(forge): forge.identifier for _, forge in iter_forge_objects(module)}
+    forge_identifiers = set(forges.values())
     resolved = {identity: names[0] for identity, names in diagrams.items() if len(names) == 1}
+    environment = getattr(module, SCRYR_ENVIRONMENT_NAME, None)
+    references = DocumentReferences(
+        diagram_identifiers=resolved,
+        environment=environment if isinstance(environment, Environment) else None,
+        manifest_identifiers=manifest_identifiers,
+        manifest_titles={block.title for block in indexed_blocks},
+    )
     for block in exported_blocks.values():
         for forge in block.forges:
             if (isinstance(forge, Forge) and id(forge) not in forges) or (
-                isinstance(forge, ForgeRef) and forge.name not in forge_names
+                isinstance(forge, ForgeRef) and forge.identifier not in forge_identifiers
             ):
-                msg = f"Block {block.name!r} references unknown forge {forge.name!r}"
+                msg = f"Block {block.title!r} references unknown forge {forge.identifier!r}"
                 raise ValueError(msg)
-        for connection in block.connections:
-            if not isinstance(connection, Connection):
-                continue
-            target = connection.target
-            if isinstance(target, Diagram):
-                if id(target) not in resolved:
-                    names = diagrams.get(id(target), [])
-                    msg = (
-                        f"Block {block.name!r} needs one public binding for diagram "
-                        f"{target.name!r}. Found {names}. Use DiagramRef to select a named binding."
-                    )
-                    raise ValueError(msg)
-            elif isinstance(target, DiagramRef) and target.identifier not in diagram_names:
-                msg = f"Block {block.name!r} references unknown diagram {target.identifier!r}"
+        _validate_block_connections(block, references, diagrams, diagram_names)
+    return references
+
+
+def _validate_block_connections(
+    block: Manifest,
+    references: DocumentReferences,
+    diagrams: dict[int, list[str]],
+    diagram_names: set[str],
+) -> None:
+    """Validate resolved edges and the verification edge within a document."""
+    outgoing_titles = set()
+    for connection in block.connections:
+        if isinstance(connection, Manifest):
+            outgoing_titles.add(connection.title)
+            continue
+        target = connection.target
+        if isinstance(target, Diagram):
+            if id(target) not in references.diagram_identifiers:
+                names = diagrams.get(id(target), [])
+                msg = (
+                    f"Block {block.title!r} needs one public binding for diagram "
+                    f"{target.title!r}. Found {names}. "
+                    "Use DiagramRef to select a specific binding."
+                )
                 raise ValueError(msg)
-            elif isinstance(target, ManifestRef) and target.name not in manifest_names:
-                msg = f"Block {block.name!r} references unknown manifest {target.name!r}"
-                raise ValueError(msg)
-    return DocumentReferences(diagram_identifiers=resolved)
+        elif isinstance(target, DiagramRef) and target.identifier not in diagram_names:
+            msg = f"Block {block.title!r} references unknown diagram {target.identifier!r}"
+            raise ValueError(msg)
+        elif isinstance(target, ManifestRef):
+            try:
+                outgoing_titles.add(references.manifest_title(target))
+            except ValueError as exc:
+                msg = f"Block {block.title!r} references {exc}"
+                raise ValueError(msg) from exc
+        elif isinstance(target, Manifest):
+            outgoing_titles.add(target.title)
+    if (
+        block.verification is not None
+        and (dependency := block.verification.connection) is not None
+        and references.manifest_title(dependency) not in outgoing_titles
+    ):
+        msg = f"Verification on {block.title!r} must refer to an outgoing manifest connection"
+        raise ValueError(msg)
 
 
 def emit_manifest_values(
@@ -459,13 +577,15 @@ def emit_diagram_values(
     if references is None:
         references = document_references(module)
     manifest_pool = [obj for _, obj in iter_manifest_objects(module)]
+    metadata = {"environment": references.environment.value} if references.environment else {}
     return [
         {
             "kind": "diagram",
             "variable_name": scryr_variable_name(module, variable),
-            "diagram": cast(
-                "DiagramJsonObject", obj.to_dict(manifest_pool=manifest_pool, context=references)
-            ),
+            "diagram": {
+                **obj.to_dict(manifest_pool=manifest_pool, context=references),
+                **metadata,
+            },
         }
         for variable, obj in iter_diagram_objects(module)
     ]
@@ -502,7 +622,7 @@ def emit_manifest_types(module: ModuleType) -> list[ManifestTypeRecord]:
             {
                 "kind": kind,
                 "variable": scryr_variable_name(module, variable),
-                "manifest_name": obj.name,
+                "manifest_name": obj.title,
                 "field_types": field_types,
             }
         )
@@ -523,7 +643,7 @@ def emit_manifest_types(module: ModuleType) -> list[ManifestTypeRecord]:
             {
                 "kind": kind,
                 "variable": scryr_variable_name(module, variable),
-                "forge_name": obj.name,
+                "forge_name": obj.identifier,
                 "field_types": field_types,
             }
         )
@@ -544,7 +664,7 @@ def emit_manifest_types(module: ModuleType) -> list[ManifestTypeRecord]:
             {
                 "kind": kind,
                 "variable": scryr_variable_name(module, variable),
-                "diagram_name": obj.name,
+                "diagram_name": obj.title,
                 "field_types": field_types,
             }
         )
@@ -572,12 +692,17 @@ def emit_manifest_schema() -> ManifestSchema:
     }
 
 
-def run_manifest_file(manifest_file: str | Path, mode: str = "--json") -> ManifestPayload:
+def run_manifest_file(
+    manifest_file: str | Path,
+    mode: str = "--json",
+    *,
+    environment: Environment | None = None,
+) -> ManifestPayload:
     """Execute one manifest file and return the requested serialized payload."""
     if mode == "--schema":
         return emit_manifest_schema()
 
-    module = load_manifest_module(Path(manifest_file).resolve())
+    module = load_manifest_module(manifest_file, environment=environment)
     if mode == "--types":
         return emit_manifest_types(module)
     return emit_scryr_values(module)

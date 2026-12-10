@@ -152,8 +152,13 @@ function normalizeBlocksData(data?: GetBlocksQuery): Block[] {
 	return data.blocks.filter(Boolean).map(normalizeBlock);
 }
 
-export function useBlocksData(variables?: GetBlocksQueryVariables, enabled = true) {
-	const runtimePreviewBlocks = useRuntimePreviewBlocks();
+export function useBlocksData(
+	variables?: GetBlocksQueryVariables,
+	enabled = true,
+	acceptRuntimePreview = true,
+) {
+	const preview = useRuntimePreviewBlocks();
+	const runtimePreviewBlocks = acceptRuntimePreview ? preview : null;
 	const query = useGetBlocksQuery(variables, {
 		enabled: runtimePreviewBlocks === null && enabled,
 		refetchInterval: 30_000,

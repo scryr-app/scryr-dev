@@ -34,7 +34,7 @@ from scryr.types import (
 def test_manifest_dict_serializes_enums_and_version_to_strings() -> None:
     """Manifest.dict converts enums and version models into JSON-friendly identifiers."""
     manifest = Manifest(
-        name="SerializeMe",
+        title="SerializeMe",
         classification=Classification.internal_api,
         info=Info(
             version=SemVer("1.2.3"),
@@ -60,11 +60,11 @@ def test_manifest_dict_serializes_enums_and_version_to_strings() -> None:
 def test_manifest_to_dict_returns_plain_json_safe_types() -> None:
     """to_dict returns JSON-safe primitives and lists, including version as a string."""
     manifest = Manifest(
-        name="JsonSafe",
+        title="JsonSafe",
         info=Info(
             version=CalendarVersion("2026.3"),
-            website=[Link(site_name="Example", http_url=Url("https://example.com"))],
-            docs=[Link(site_name="Docs", http_url=Url("https://docs.example.com"))],
+            website=[Link(title="Example", http_url=Url("https://example.com"))],
+            docs=[Link(title="Docs", http_url=Url("https://docs.example.com"))],
         ),
     )
 
@@ -80,7 +80,7 @@ def test_manifest_to_dict_returns_plain_json_safe_types() -> None:
 def test_manifest_exposes_embedded_section_constructors() -> None:
     """Manifest exposes short constructors for embedding typed sections."""
     manifest = Manifest(
-        name="EmbeddedSections",
+        title="EmbeddedSections",
         info=Manifest.Info(description="visible"),
     )
 
@@ -91,7 +91,7 @@ def test_manifest_exposes_embedded_section_constructors() -> None:
 def test_manifest_accepts_flat_section_constructor_fields() -> None:
     """Manifest accepts common section fields directly while serializing sections."""
     manifest = Manifest(
-        name="FlatSections",
+        title="FlatSections",
         description="visible",
         languages=[ProgrammingLanguage.javascript],
         frameworks=[WebFramework.nextjs],
@@ -107,7 +107,7 @@ def test_manifest_accepts_flat_section_constructor_fields() -> None:
 def test_forge_serializes_typed_mise_toml_sections() -> None:
     """Forge models keep mise.toml sections typed while serializing to JSON-safe values."""
     forge = Forge(
-        name="Node Forge",
+        identifier="Node Forge",
         tools={
             "node": ForgeTool(version="22", postinstall="corepack enable"),
             "python": "3.12",
@@ -144,9 +144,9 @@ def test_forge_serializes_typed_mise_toml_sections() -> None:
 
 def test_manifest_dict_respects_model_dump_kwargs() -> None:
     """Dict should forward model_dump kwargs rather than ignore them."""
-    manifest = Manifest(name="IncludeOnly", info=Info(description="visible"))
+    manifest = Manifest(title="IncludeOnly", info=Info(description="visible"))
 
-    data = manifest.dict(include={"name"})
+    data = manifest.dict(include={"title"})
 
     assert data == {"name": "IncludeOnly"}
 
@@ -154,7 +154,7 @@ def test_manifest_dict_respects_model_dump_kwargs() -> None:
 def test_manifest_does_not_default_icon_from_classification() -> None:
     """Manifest leaves icon empty when no icon is explicitly set."""
     manifest = Manifest(
-        name="Worker",
+        title="Worker",
         classification=Classification.worker,
     )
 
@@ -164,7 +164,7 @@ def test_manifest_does_not_default_icon_from_classification() -> None:
 def test_manifest_preserves_explicit_icon() -> None:
     """Manifest serializes explicitly supplied icons."""
     manifest = Manifest(
-        name="Worker",
+        title="Worker",
         icon="W",
         classification=Classification.worker,
     )
@@ -174,9 +174,9 @@ def test_manifest_preserves_explicit_icon() -> None:
 
 def test_diagram_serializes_included_manifests() -> None:
     """Diagram captures a high-level list of manifests to render together."""
-    web = Manifest(name="Web", languages=[ProgrammingLanguage.typescript])
-    api = Manifest(name="API", languages=[ProgrammingLanguage.python])
-    diagram = Diagram(name="Product", description="Product surface", manifests=[web, api])
+    web = Manifest(title="Web", languages=[ProgrammingLanguage.typescript])
+    api = Manifest(title="API", languages=[ProgrammingLanguage.python])
+    diagram = Diagram(title="Product", description="Product surface", manifests=[web, api])
 
     data = diagram.to_dict()
 
@@ -188,19 +188,21 @@ def test_diagram_serializes_included_manifests() -> None:
 def test_manifest_query_filters_by_shorthand_and_list_fields() -> None:
     """ManifestQuery matches common Pydantic fields with compact keyword syntax."""
     api = Manifest(
-        name="API",
+        identifier="product-api",
+        title="API",
         languages=[ProgrammingLanguage.python],
         frameworks=[WebFramework.fastapi],
         tags=["backend", "public"],
     )
     web = Manifest(
-        name="Web",
+        title="Web",
         languages=[ProgrammingLanguage.typescript],
         frameworks=[WebFramework.nextjs],
         tags=["frontend", "public"],
     )
 
     query = ManifestQuery(
+        identifier="product-api",
         languages=ProgrammingLanguage.python,
         frameworks=WebFramework.fastapi,
         tags="backend",
@@ -208,20 +210,22 @@ def test_manifest_query_filters_by_shorthand_and_list_fields() -> None:
 
     assert query.filter([api, web]) == [api]
     assert query.model_dump(mode="json", by_alias=True)["where"] == {
+        "manifest_id": "product-api",
         "info.languages": "python",
         "info.frameworks": "fastapi",
         "tags": "backend",
     }
+    assert ManifestQuery.model_validate_json(query.model_dump_json()) == query
 
 
 def test_manifest_query_filters_by_nested_field_paths() -> None:
     """ManifestQuery accepts nested mappings and Python-safe double-underscore paths."""
     api = Manifest(
-        name="API",
+        title="API",
         info=Info(owners="backend", languages=[ProgrammingLanguage.python]),
     )
     web = Manifest(
-        name="Web",
+        title="Web",
         info=Info(owners="frontend"),
     )
 
@@ -253,21 +257,21 @@ def test_query_fields_validate_provider_and_language_domains() -> None:
 
 def test_query_matches_reference_names_and_serialized_links() -> None:
     """Object and name bindings compare equally, including after JSON round-tripping."""
-    forge = Forge(name="Tools")
-    runbook = Link(site_name="Runbook", http_url=Url("https://example.org/runbook"))
-    api = Manifest(name="API", forges=[forge], info=Info(docs=[runbook], website=[runbook]))
-    worker = Manifest(name="Worker", forges=[ForgeRef(name="Tools")])
-    assert ManifestQuery(forges=ForgeRef(name="Tools")).filter([api, worker]) == [api, worker]
+    forge = Forge(identifier="Tools")
+    runbook = Link(title="Runbook", http_url=Url("https://example.org/runbook"))
+    api = Manifest(title="API", forges=[forge], info=Info(docs=[runbook], website=[runbook]))
+    worker = Manifest(title="Worker", forges=[ForgeRef(identifier="Tools")])
+    assert ManifestQuery(forges=ForgeRef(identifier="Tools")).filter([api, worker]) == [api, worker]
     query = ManifestQuery(forges=forge, docs=runbook, website=[runbook])
     assert ManifestQuery.model_validate_json(query.model_dump_json()).filter([api, worker]) == [api]
 
 
 def test_diagram_query_resolves_against_manifest_pool() -> None:
     """Diagram can use a query instead of an explicit manifest list."""
-    web = Manifest(name="Web", languages=[ProgrammingLanguage.typescript])
-    api = Manifest(name="API", languages=[ProgrammingLanguage.python])
+    web = Manifest(title="Web", languages=[ProgrammingLanguage.typescript])
+    api = Manifest(title="API", languages=[ProgrammingLanguage.python])
     diagram = Diagram(
-        name="Python Services", query=Diagram.Query(languages=ProgrammingLanguage.python)
+        title="Python Services", query=Diagram.Query(languages=ProgrammingLanguage.python)
     )
 
     data = diagram.to_dict(manifest_pool=[web, api])
@@ -277,18 +281,20 @@ def test_diagram_query_resolves_against_manifest_pool() -> None:
 
 def test_diagram_rejects_mixed_manifest_selection_modes() -> None:
     """Diagram treats query as an alternative to explicit manifests."""
-    api = Manifest(name="API", languages=[ProgrammingLanguage.python])
+    api = Manifest(title="API", languages=[ProgrammingLanguage.python])
 
     with pytest.raises(ValueError, match="either manifests or query"):
         Diagram(
-            name="Mixed", manifests=[api], query=ManifestQuery(languages=ProgrammingLanguage.python)
+            title="Mixed",
+            manifests=[api],
+            query=ManifestQuery(languages=ProgrammingLanguage.python),
         )
 
 
 @pytest.mark.parametrize("classification", list(Classification))
 def test_classification_round_trips_roles_and_interfaces(classification: Classification) -> None:
     """Every role and interface remains a scalar classification in persisted JSON."""
-    manifest = Manifest(name="Component", classification=classification)
+    manifest = Manifest(title="Component", classification=classification)
     data = manifest.to_dict()
 
     assert data["classification"] == classification.value
@@ -303,14 +309,14 @@ def test_interface_type_imports_alias_classification() -> None:
 
     assert RootInterfaceType is SaasInterfaceType is InterfaceType is Classification
     assert (
-        Manifest(name="API", classification=InterfaceType.rest).to_dict()["classification"]
+        Manifest(title="API", classification=InterfaceType.rest).to_dict()["classification"]
         == "rest"
     )
 
 
 def test_classification_preserves_defaults_and_legacy_identifiers() -> None:
     """Adding interfaces does not change stored roles or the default classification."""
-    assert Manifest(name="Default").classification is Classification.public_api
+    assert Manifest(title="Default").classification is Classification.public_api
     assert Classification("network_router") is Classification.network_gateway
     assert Classification.rest.value == "rest"
     assert Classification.graphql.value == "graphql"

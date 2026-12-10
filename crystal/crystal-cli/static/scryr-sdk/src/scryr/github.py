@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AliasChoices, AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 from pydantic.alias_generators import to_camel
 
 type ActionStatus = Literal["queued", "in_progress", "completed", "waiting", "pending", "requested"]
@@ -66,7 +66,11 @@ class GithubActionJob(_ActionModel):
     """One job from a complete workflow-attempt snapshot."""
 
     id: int = Field(gt=0)
-    name: str = Field(min_length=1)
+    title: str = Field(
+        min_length=1,
+        validation_alias=AliasChoices("title", "name"),
+        serialization_alias="name",
+    )
     status: ActionStatus
     conclusion: ActionConclusion | None = None
     started_at: AwareDatetime | None = None
@@ -92,7 +96,10 @@ class GithubActionRun(_ActionModel):
     repository_id: int = Field(gt=0)
     repository: str = Field(pattern=r"^[^/\s]+/[^/\s]+$")
     workflow_id: int = Field(gt=0)
-    workflow_name: str
+    workflow_title: str = Field(
+        validation_alias=AliasChoices("workflow_title", "workflowName", "workflow_name"),
+        serialization_alias="workflowName",
+    )
     run_id: int = Field(gt=0)
     run_attempt: int = Field(default=1, gt=0)
     head_branch: str | None = None
@@ -135,7 +142,7 @@ class GithubActionRun(_ActionModel):
             repository_id=repository["id"],
             repository=repository["full_name"],
             workflow_id=run["workflow_id"],
-            workflow_name=run.get("name") or "",
+            workflow_title=run.get("name") or "",
             run_id=run["id"],
             run_attempt=run.get("run_attempt", 1),
             head_branch=run.get("head_branch"),

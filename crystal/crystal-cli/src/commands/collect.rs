@@ -58,7 +58,7 @@ struct Collector {
     token_env: Option<String>,
     /// Manifest-relative file for a health or `JUnit` collector.
     report_path: Option<String>,
-    /// Display name for a `JUnit` Health card. The collector name remains its report scope.
+    /// Display title for a `JUnit` Health card. The collector identifier is its report scope.
     label: Option<String>,
     /// Explicit GitHub repository; otherwise use the delivery repository.
     github_repository: Option<crystal_core::delivery::GitHubRepository>,
@@ -192,7 +192,7 @@ fn discover<'a>(
             collectors.push(Collector {
                 name: manifest["manifestId"]
                     .as_str()
-                    .ok_or("Delivery requires manifest_id")?
+                    .ok_or("Delivery requires a manifest identifier")?
                     .into(),
                 provider: Provider::GithubDelivery,
                 every_seconds: None,
@@ -208,7 +208,10 @@ fn discover<'a>(
         }
         for collector in collectors {
             if !names.insert(collector.name.clone()) {
-                return Err(format!("Duplicate collector name: {}", collector.name));
+                return Err(format!(
+                    "Duplicate collector identifier: {}",
+                    collector.name
+                ));
             }
             validate_collector(manifest, &collector)?;
             if selector.is_none_or(|name| name == collector.name)

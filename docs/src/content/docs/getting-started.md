@@ -33,10 +33,10 @@ Save this small example as `index.scry`:
 from scryr import Connection, Diagram, Info, Manifest
 from scryr.types import ProgrammingLanguage, WebFramework
 
-database = Manifest(name="Postgres")
+database = Manifest(title="Postgres")
 api = Manifest(
-    manifest_id="services/api",
-    name="Public API",
+    identifier="services/api",
+    title="Public API",
     connections=[Connection(target=database)],
     info=Info(
         description="Business API",
@@ -46,7 +46,7 @@ api = Manifest(
     ),
 )
 
-architecture = Diagram(name="System architecture", manifests=[api, database])
+architecture = Diagram(title="System architecture", manifests=[api, database])
 ```
 
 ### 3. Check and open the diagram

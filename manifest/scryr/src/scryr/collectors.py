@@ -6,7 +6,7 @@ from enum import StrEnum
 from json import dumps
 from typing import TYPE_CHECKING, Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, AliasChoices, BaseModel, ConfigDict, Field, model_validator
 from pydantic.alias_generators import to_camel
 
 from .delivery import GitHubRepository  # noqa: TC001 - Pydantic resolves this field at runtime.
@@ -44,13 +44,13 @@ EnvironmentVariableName = Annotated[
 
 
 ReportPath = Annotated[str, AfterValidator(validate_report_path)]
-JUnitLabel = Annotated[str, Field(min_length=1, max_length=256, pattern=r"\S")]
+JUnitTitle = Annotated[str, Field(min_length=1, max_length=256, pattern=r"\S")]
 PublicEnvironmentMap = Annotated[
     dict[EnvironmentVariableName, EnvironmentVariableName], Field(max_length=256)
 ]
 
 
-class _NamedCollector(BaseModel):
+class _Collector(BaseModel):
     """Shared identity and optional watch schedule for local collectors."""
 
     model_config = ConfigDict(
@@ -60,11 +60,18 @@ class _NamedCollector(BaseModel):
         serialize_by_alias=True,
         validate_default=True,
     )
-    name: str = Field(min_length=1, max_length=256, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$")
+    identifier: str = Field(
+        min_length=1,
+        max_length=256,
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+        validation_alias=AliasChoices("identifier", "name"),
+        serialization_alias="name",
+        description="Stable collector identifier used by scryr collect",
+    )
     every_seconds: int | None = Field(default=None, ge=1, le=31536000, strict=True)
 
 
-class _LocalCollector(_NamedCollector):
+class _LocalCollector(_Collector):
     # The wire contract includes a null tokenEnv for providers without credentials.
     token_env: None = Field(default=None, init=False, frozen=True)
 
@@ -73,7 +80,7 @@ class _ReportCollector(_LocalCollector):
     report_path: ReportPath
 
 
-class GitHubDeliveryCollector(_NamedCollector):
+class GitHubDeliveryCollector(_Collector):
     """Collect GitHub delivery evidence using the manifest's delivery configuration."""
 
     provider: Literal[CollectorProvider.github_delivery] = Field(
@@ -89,7 +96,22 @@ class JUnitCollector(_LocalCollector):
         default=CollectorProvider.junit, init=False, frozen=True
     )
     report_path: ReportPath | None = Field(default=None, exclude_if=lambda value: value is None)
-    label: JUnitLabel | None = Field(default=None, exclude_if=lambda value: value is None)
+    title: JUnitTitle | None = Field(
+        default=None,
+        serialization_alias="label",
+        exclude_if=lambda value: value is None,
+        description="Display title for this test report",
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _read_wire_title(cls, value: object) -> object:
+        """Read the display label from a wire payload with a collector identifier."""
+        if not isinstance(value, dict) or not value.keys() >= {"name", "label"} or "title" in value:
+            return value
+        canonical = value.copy()
+        canonical["title"] = canonical.pop("label")
+        return canonical
 
 
 class TrivyCollector(_LocalCollector):
@@ -144,7 +166,7 @@ class SettingsCollector(_ReportCollector):
     )
 
 
-class GitHubVulnerabilitiesCollector(_NamedCollector):
+class GitHubVulnerabilitiesCollector(_Collector):
     """Collect repository alerts. Defaults to Dependabot in the delivery repository."""
 
     provider: Literal[CollectorProvider.github_vulnerabilities] = Field(
@@ -189,7 +211,7 @@ class MetricsCollector(_LocalCollector):
         def __init__(  # noqa: PLR0913
             self,
             *,
-            name: str,
+            identifier: str,
             source: PrometheusSource,
             environment: str,
             queries: list[MetricQuery],
@@ -219,7 +241,7 @@ class MetricsCollector(_LocalCollector):
 
     @classmethod
     def http(
-        cls, *, name: str, source: PrometheusSource, environment: str, job: str
+        cls, *, identifier: str, source: PrometheusSource, environment: str, job: str
     ) -> MetricsCollector:
         """Use the standard HTTP server histogram as translated by Prometheus."""
         labels = f"job={dumps(job, ensure_ascii=False)}"
@@ -227,21 +249,21 @@ class MetricsCollector(_LocalCollector):
         total = f"sum(rate({metric}_count{{{labels}}}[5m]))"
         errors = f'sum(rate({metric}_count{{{labels},http_response_status_code=~"5.."}}[5m]))'
         return cls(
-            name=name,
+            identifier=identifier,
             source=source,
             environment=environment,
             queries=[
                 MetricQuery(
-                    name="p95 latency",
+                    identifier="p95 latency",
                     expression=(
                         f"histogram_quantile(0.95, "
                         f"sum by (le) (rate({metric}_bucket{{{labels}}}[5m])))"
                     ),
                     unit="s",
                 ),
-                MetricQuery(name="Request rate", expression=total, unit="{request}/s"),
+                MetricQuery(identifier="Request rate", expression=total, unit="{request}/s"),
                 MetricQuery(
-                    name="Server error rate",
+                    identifier="Server error rate",
                     expression=f"100 * (({errors} or (0 * {total})) / {total})",
                     unit="%",
                 ),

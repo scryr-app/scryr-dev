@@ -22,6 +22,8 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    FieldSerializationInfo,
+    PlainSerializer,
     StringConstraints,
     TypeAdapter,
     field_serializer,
@@ -71,7 +73,7 @@ if TYPE_CHECKING:
     import builtins
     from collections.abc import Callable
 
-    from pydantic import FieldSerializationInfo, ModelWrapValidatorHandler
+    from pydantic import ModelWrapValidatorHandler
     from pydantic.main import IncEx
 
 type ForgePrimitive = str | int | float | bool
@@ -137,6 +139,15 @@ class CardType(StrEnum):
 LocalServiceId = Annotated[
     str, Field(min_length=1, max_length=128, pattern=r"^[a-z0-9][a-z0-9._-]*$")
 ]
+ManifestIdentifier = Annotated[
+    str, Field(min_length=1, max_length=256, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$")
+]
+
+
+def _serialize_manifest_identifier(value: str, info: FieldSerializationInfo) -> ManifestIdentifier:
+    if isinstance(info.context, DocumentReferences):
+        return info.context.manifest_identifier(value)
+    return value
 
 
 class LocalService(_Section):
@@ -145,8 +156,10 @@ class LocalService(_Section):
     model_config = ConfigDict(hide_input_in_errors=True)
 
     id: LocalServiceId = Field(description="Stable ID used by the Runtime card actions")
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] = Field(
-        description="Display name of the service"
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] = Field(
+        validation_alias=AliasChoices("title", "name"),
+        serialization_alias="name",
+        description="Display title of the service",
     )
     start: list[str] = Field(min_length=1, description="Executable and its arguments")
     health: Url | str = Field(description="Loopback HTTP or TCP endpoint used to check readiness")
@@ -160,6 +173,12 @@ class LocalService(_Section):
         exclude_if=lambda value: value is None,
         description="Port inside the service when it differs from the health URL port",
     )
+
+    @field_serializer("id")
+    def _serialize_service_id(self, value: str, info: FieldSerializationInfo) -> LocalServiceId:
+        if isinstance(info.context, DocumentReferences):
+            return info.context.local_service_identifier(value)
+        return value
 
     @field_validator("start")
     @classmethod
@@ -203,16 +222,23 @@ class SecretRequirement(_Section):
 
     model_config = ConfigDict(hide_input_in_errors=True)
 
-    name: EnvironmentVariableName
+    identifier: EnvironmentVariableName = Field(
+        validation_alias=AliasChoices("identifier", "name"), serialization_alias="name"
+    )
     environment: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
 class Link(BaseModel):
-    """A data model representing a site link with name and URL."""
+    """A site link with a display title and URL."""
 
-    model_config = ConfigDict(extra="forbid", validate_default=True)
+    model_config = ConfigDict(extra="forbid", validate_default=True, serialize_by_alias=True)
 
-    site_name: Label | str = Field(default=Label(""), description="Display name for the site")
+    title: Label | str = Field(
+        default=Label(""),
+        validation_alias=AliasChoices("title", "site_name"),
+        serialization_alias="site_name",
+        description="Display title for the site",
+    )
     http_url: Url | str = Field(default=Url(""), description="URL of the site")
 
 
@@ -460,9 +486,14 @@ class ForgeTask(BaseModel):
 class Forge(BaseModel):
     """A top-level Scryr construct wrapping a fully typed mise.toml file."""
 
-    model_config = ConfigDict(extra="forbid", validate_default=True)
+    model_config = ConfigDict(extra="forbid", validate_default=True, serialize_by_alias=True)
 
-    name: Label | str = Field(default=Label(""), description="Display name for this forge")
+    identifier: Label | str = Field(
+        default=Label(""),
+        validation_alias=AliasChoices("identifier", "name"),
+        serialization_alias="name",
+        description="Identifier used to select and reference this forge",
+    )
     description: Markdown | str = Field(default=Markdown(""), description="Short description")
     file_name: str = Field(default="mise.toml", description="Target mise config filename")
     tools: dict[str, ForgeToolSpec] = Field(
@@ -500,7 +531,9 @@ class Forge(BaseModel):
 
     def to_mise_dict(self) -> builtins.dict[str, Any]:
         """Return only the mise.toml content represented by this forge."""
-        data = self.model_dump(mode="json", exclude={"name", "description", "file_name", "raw"})
+        data = self.model_dump(
+            mode="json", exclude={"identifier", "description", "file_name", "raw"}
+        )
         return {**data, **self.raw}
 
     def to_dict(self) -> builtins.dict[str, Any]:
@@ -565,7 +598,7 @@ class Connection(BaseModel):
             reference = (
                 DiagramRef(identifier=target)
                 if value.get("kind") == ConnectionType.contains_diagram
-                else ManifestRef(name=target)
+                else ManifestRef.from_wire_title(target)
             )
             value = {**value, "target": reference}
         return handler(value)
@@ -575,10 +608,8 @@ class Connection(BaseModel):
     def _validate_target(
         cls, target: Manifest | Diagram | ManifestRef | DiagramRef
     ) -> Manifest | Diagram | ManifestRef | DiagramRef:
-        if isinstance(target, (Diagram, DiagramRef)):
-            return target
-        if not target.name.strip():
-            msg = "Connection target must have a block name"
+        if isinstance(target, Manifest) and not target.title.strip():
+            msg = "Connection target must have a block title"
             raise ValueError(msg)
         return target
 
@@ -601,12 +632,18 @@ class Connection(BaseModel):
     ) -> str:
         if isinstance(target, Diagram):
             if isinstance(info.context, DocumentReferences):
-                return info.context.diagram_identifiers[id(target)]
+                return info.context.diagram_identifier(info.context.diagram_identifiers[id(target)])
             msg = "Export the containing document to resolve a Diagram object to its variable name"
             raise ValueError(msg)
         if isinstance(target, DiagramRef):
+            if isinstance(info.context, DocumentReferences):
+                return info.context.diagram_identifier(target.identifier)
             return target.identifier
-        return str(target.name)
+        if isinstance(target, ManifestRef):
+            if isinstance(info.context, DocumentReferences):
+                return info.context.manifest_title(target)
+            return target.identifier
+        return str(target.title)
 
 
 class Manifest(BaseModel):
@@ -623,18 +660,22 @@ class Manifest(BaseModel):
         validate_default=True,
     )
 
-    manifest_id: str | None = Field(
+    identifier: (
+        Annotated[ManifestIdentifier, PlainSerializer(_serialize_manifest_identifier)] | None
+    ) = Field(
         default=None,
-        min_length=1,
-        max_length=256,
-        pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
         serialization_alias="manifestId",
-        validation_alias=AliasChoices("manifest_id", "manifestId"),
+        validation_alias=AliasChoices("identifier", "manifestId", "manifest_id"),
         description="Stable, organization-scoped identity for operational history",
     )
 
     # Core identity and graph topology.
-    name: Label | str = Field(default=Label(""), description="Display name for the component")
+    title: Label | str = Field(
+        default=Label(""),
+        validation_alias=AliasChoices("title", "name"),
+        serialization_alias="name",
+        description="Display title for the component",
+    )
     icon: Label | str = Field(default=Label(""), description="Emoji or small icon string")
     classification: Classification = Field(
         default=Classification.public_api,
@@ -692,8 +733,8 @@ class Manifest(BaseModel):
     def __init__(  # noqa: PLR0913
         self,
         *,
-        manifest_id: str | None = None,
-        name: Label | str = "",
+        identifier: str | None = None,
+        title: Label | str = "",
         icon: Label | str = "",
         classification: Classification = Classification.public_api,
         tags: list[Label | str] | None = None,
@@ -726,13 +767,14 @@ class Manifest(BaseModel):
             msg = "Use Forge declarations or ForgeRef objects in forges"
             raise TypeError(msg)
         data: dict[str, Any] = {
-            "name": name,
             "icon": icon,
             "classification": classification,
         }
         data.update(extra)
+        if title or "name" not in data:
+            data["title"] = title
         optional_fields = {
-            "manifest_id": manifest_id,
+            "identifier": identifier,
             "tags": tags,
             "connections": connections,
             "forges": forges,
@@ -786,7 +828,8 @@ class Manifest(BaseModel):
             value = {
                 **value,
                 "forges": [
-                    ForgeRef(name=forge) if isinstance(forge, str) else forge for forge in forges
+                    ForgeRef(identifier=forge) if isinstance(forge, str) else forge
+                    for forge in forges
                 ],
             }
         return handler(value)
@@ -803,22 +846,24 @@ class Manifest(BaseModel):
             msg = "The Runtime card requires local_services"
             raise ValueError(msg)
         has_metrics = any(isinstance(entry, MetricsCollector) for entry in self.collectors)
-        if has_metrics and self.manifest_id is None:
-            msg = "Metrics collectors require a stable manifest_id"
+        if has_metrics and self.identifier is None:
+            msg = "Metrics collectors require a stable manifest identifier"
             raise ValueError(msg)
         return self
 
     @model_validator(mode="after")
     def _validate_health_and_secrets(self) -> Manifest:
-        if self.manifest_id is None and (
+        if self.identifier is None and (
             self.secrets
             or any(
                 isinstance(entry, (HealthCollector, SettingsCollector)) for entry in self.collectors
             )
         ):
-            msg = "Health, settings, and secret requirements need a stable manifest_id"
+            msg = "Health, settings, and secret requirements need a stable manifest identifier"
             raise ValueError(msg)
-        if len({(entry.name, entry.environment) for entry in self.secrets}) != len(self.secrets):
+        if len({(entry.identifier, entry.environment) for entry in self.secrets}) != len(
+            self.secrets
+        ):
             msg = "Secret names must be unique within an environment"
             raise ValueError(msg)
         max_secrets_per_environment = 256
@@ -846,11 +891,11 @@ class Manifest(BaseModel):
         ):
             msg = "GitHub delivery collector requires a delivery configuration"
             raise ValueError(msg)
-        if len({entry.name for entry in self.collectors}) != len(self.collectors):
-            msg = "Collector names must be unique within a manifest"
+        if len({entry.identifier for entry in self.collectors}) != len(self.collectors):
+            msg = "Collector identifiers must be unique within a manifest"
             raise ValueError(msg)
-        if self.delivery is not None and self.manifest_id is None:
-            msg = "Delivery configuration requires a stable manifest_id"
+        if self.delivery is not None and self.identifier is None:
+            msg = "Delivery configuration requires a stable manifest identifier"
             raise ValueError(msg)
         security_collectors = [
             entry
@@ -866,8 +911,8 @@ class Manifest(BaseModel):
                 ),
             )
         ]
-        if (self.security is not None or security_collectors) and self.manifest_id is None:
-            msg = "Security collectors require a stable manifest_id"
+        if (self.security is not None or security_collectors) and self.identifier is None:
+            msg = "Security collectors require a stable manifest identifier"
             raise ValueError(msg)
         legacy_trivy = [
             entry
@@ -897,8 +942,8 @@ class Manifest(BaseModel):
         suites = [entry for entry in self.collectors if isinstance(entry, JUnitCollector)]
         if not suites and self.verification is None:
             return self
-        if self.manifest_id is None:
-            msg = "Verification configuration requires a stable manifest_id"
+        if self.identifier is None:
+            msg = "Verification configuration requires a stable manifest identifier"
             raise ValueError(msg)
         if self.verification is None:
             if any(suite.report_path is None for suite in suites):
@@ -919,10 +964,14 @@ class Manifest(BaseModel):
             or connection.kind is not ConnectionType.contains_diagram
         )
         if dependency is not None and not any(
-            isinstance(target, (Manifest, ManifestRef)) and target.name == dependency.name
+            (
+                isinstance(target, Manifest)
+                and dependency.identifier in (target.identifier, target.title)
+            )
+            or (isinstance(target, ManifestRef) and target.identifier == dependency.identifier)
             for target in targets
         ):
-            msg = "Verification connection must name an outgoing manifest connection"
+            msg = "Verification connection must refer to an outgoing manifest connection"
             raise ValueError(msg)
         return self
 
@@ -934,8 +983,8 @@ class Manifest(BaseModel):
                 msg = "k6 collector requires a performance configuration"
                 raise ValueError(msg)
             return self
-        if self.manifest_id is None:
-            msg = "Performance configuration requires a stable manifest_id"
+        if self.identifier is None:
+            msg = "Performance configuration requires a stable manifest identifier"
             raise ValueError(msg)
         if k6_collectors != 1:
             msg = "Performance configuration requires exactly one k6 collector"
@@ -944,13 +993,13 @@ class Manifest(BaseModel):
 
     @field_serializer("forges")
     def _serialize_forges(self, forges: list[Forge | ForgeRef]) -> list[str]:
-        return [str(forge.name) for forge in forges]
+        return [str(forge.identifier) for forge in forges]
 
     @field_serializer("classification")
     def _serialize_classification(self, value: Classification) -> str:
         return value.value
 
-    def framework_names(self) -> list[str]:
+    def framework_identifiers(self) -> list[str]:
         """Return the framework identifier strings for each selected framework."""
         return [framework.framework for framework in self.info.frameworks]
 
@@ -1001,7 +1050,7 @@ class Manifest(BaseModel):
         """Return a string representation of the manifest."""
         languages = ", ".join(item.value for item in self.info.languages)
         deployments = ", ".join(item.id for item in self.info.deployments)
-        return f"<{self.name} ({languages}) -> {deployments}>"
+        return f"<{self.title} ({languages}) -> {deployments}>"
 
 
 _MANIFEST_QUERY_SECTION_MODELS: dict[str, type[BaseModel]] = {
@@ -1035,6 +1084,9 @@ def _model_field_name(model: type[BaseModel], field_path_part: str) -> str | Non
 
     for field_name, field_info in model.model_fields.items():
         if field_info.serialization_alias == field_path_part:
+            return field_name
+        aliases = field_info.validation_alias
+        if isinstance(aliases, AliasChoices) and field_path_part in aliases.choices:
             return field_name
 
     return None
@@ -1119,7 +1171,7 @@ def _manifest_query_value(value: object, context: DocumentReferences | None = No
     if isinstance(value, Enum):
         return str(value)
     if isinstance(value, (Forge, ForgeRef)):
-        return str(value.name)
+        return str(value.identifier)
     if isinstance(value, BaseModel):
         return value.model_dump(mode="json", by_alias=True, context=context)
     if isinstance(value, Mapping):
@@ -1172,8 +1224,8 @@ type _MemberFilter[T] = T | Sequence[T]
 class _ManifestQueryFields(TypedDict, total=False, closed=True):
     """Keyword filters available to manifest authors. Lists match all requested members."""
 
-    manifest_id: str
-    name: str
+    identifier: str
+    title: str
     icon: str
     classification: Classification
     tags: _MemberFilter[str]
@@ -1231,6 +1283,15 @@ class ManifestQuery(BaseModel):
         }
         super().__init__(where=normalized)
 
+    @field_serializer("where")
+    def _serialize_where(
+        self, where: dict[str, object], info: FieldSerializationInfo
+    ) -> dict[str, object]:
+        if info.by_alias is False:
+            return where
+        wire_paths = {"title": "name", "identifier": "manifest_id"}
+        return {wire_paths.get(path, path): expected for path, expected in where.items()}
+
     def matches(self, manifest: Manifest, *, context: DocumentReferences | None = None) -> bool:
         """Return whether *manifest* satisfies every query field condition."""
         for path, expected in self.where.items():
@@ -1260,7 +1321,12 @@ class Diagram(BaseModel):
         validate_default=True,
     )
 
-    name: Label | str = Field(default=Label(""), description="Display name for the diagram")
+    title: Label | str = Field(
+        default=Label(""),
+        validation_alias=AliasChoices("title", "name"),
+        serialization_alias="name",
+        description="Display title for the diagram",
+    )
     description: Markdown | str = Field(
         default=Markdown(""),
         description="Short description of the diagram scope",

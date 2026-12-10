@@ -10,6 +10,7 @@ from pathlib import Path
 sys.path.insert(0, "/sdk")
 os.chdir("/project")
 
+from scryr import Environment  # noqa: E402
 from scryr.runtime import (  # noqa: E402
     emit_scryr_values,
     load_module_from_path,
@@ -34,8 +35,10 @@ for node in tree.body:
             lines[alias.asname or alias.name] = node.lineno
 
 output = io.StringIO()
+deployment = document.get("environment")
+environment = Environment(deployment) if deployment is not None else None
 with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
-    module = load_module_from_path(entrypoint, suppress_stdout=False)
+    module = load_module_from_path(entrypoint, suppress_stdout=False, environment=environment)
     values = emit_scryr_values(module)
 
 lines = {scryr_variable_name(module, name): line for name, line in lines.items()}

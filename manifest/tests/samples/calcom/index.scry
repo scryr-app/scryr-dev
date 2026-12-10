@@ -24,7 +24,7 @@ from scryr.types import (
 _SOURCE = Url("https://github.com/calcom/cal.com")
 _DOCS = Url("https://cal.com/docs")
 postgres_block = Manifest(
-    name="PostgreSQL",
+    title="PostgreSQL",
     icon="🐘",
     classification=Classification.database,
     tags=["database", "sql", "infra"],
@@ -98,11 +98,11 @@ postgres_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Cal.com Docs", http_url=_DOCS)],
+        website=[Link(title="Cal.com Docs", http_url=_DOCS)],
     ),
 )
 redis_block = Manifest(
-    name="Redis",
+    title="Redis",
     icon="🔴",
     classification=Classification.cache_store,
     tags=["cache", "rate-limiting", "infra"],
@@ -176,20 +176,20 @@ redis_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Cal.com Docs", http_url=_DOCS)],
+        website=[Link(title="Cal.com Docs", http_url=_DOCS)],
     ),
 )
 web_block = Manifest(
-    name="Web App",
+    title="Web App",
     icon="📅",
     classification=Classification.public_ui,
     tags=["frontend", "scheduling", "monolith"],
     connections=[
         Connection(target=postgres_block),
         Connection(target=redis_block),
-        Connection(target=ManifestRef(name="Email")),
-        Connection(target=ManifestRef(name="Daily.co")),
-        Connection(target=ManifestRef(name="Workflow Cron")),
+        Connection(target=ManifestRef(identifier="calcom/email")),
+        Connection(target=ManifestRef(identifier="calcom/daily-video")),
+        Connection(target=ManifestRef(identifier="calcom/workflow-cron")),
     ],
     info=Info(
         description=Markdown(
@@ -262,13 +262,13 @@ web_block = Manifest(
             MetricTool.jaeger,
         ],
         website=[
-            Link(site_name="Cal.com", http_url=Url("https://cal.com")),
-            Link(site_name="Source", http_url=_SOURCE),
+            Link(title="Cal.com", http_url=Url("https://cal.com")),
+            Link(title="Source", http_url=_SOURCE),
         ],
     ),
 )
 api_v2_block = Manifest(
-    name="API v2",
+    title="API v2",
     icon="🔌",
     classification=Classification.public_api,
     tags=["api", "platform", "headless"],
@@ -346,14 +346,14 @@ api_v2_block = Manifest(
         ],
         website=[
             Link(
-                site_name="API v2 Reference",
+                title="API v2 Reference",
                 http_url=Url("https://cal.com/docs/api-reference/v2/introduction"),
             )
         ],
     ),
 )
 email_block = Manifest(
-    name="Email",
+    title="Email",
     icon="✉️",
     classification=Classification.public_api,
     tags=["email", "notifications", "transactional"],
@@ -427,11 +427,11 @@ email_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Cal.com Docs", http_url=_DOCS)],
+        website=[Link(title="Cal.com Docs", http_url=_DOCS)],
     ),
 )
 workflow_cron_block = Manifest(
-    name="Workflow Cron",
+    title="Workflow Cron",
     icon="⏰",
     classification=Classification.scheduler,
     tags=["cron", "workflows", "automation"],
@@ -505,11 +505,11 @@ workflow_cron_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Cal.com Docs", http_url=_DOCS)],
+        website=[Link(title="Cal.com Docs", http_url=_DOCS)],
     ),
 )
 daily_video_block = Manifest(
-    name="Daily.co",
+    title="Daily.co",
     icon="📹",
     classification=Classification.public_api,
     tags=["video", "conferencing", "integration"],
@@ -583,11 +583,11 @@ daily_video_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="Daily Docs", http_url=Url("https://docs.daily.co/reference"))],
+        website=[Link(title="Daily Docs", http_url=Url("https://docs.daily.co/reference"))],
     ),
 )
 app_store_block = Manifest(
-    name="App Store",
+    title="App Store",
     icon="🧩",
     classification=Classification.sdk,
     tags=["integrations", "calendars", "payments"],
@@ -661,15 +661,15 @@ app_store_block = Manifest(
             MetricTool.loki,
             MetricTool.jaeger,
         ],
-        website=[Link(site_name="App Store", http_url=Url("https://app.cal.com/apps"))],
+        website=[Link(title="App Store", http_url=Url("https://app.cal.com/apps"))],
     ),
 )
 
 _delivery = GitHubDelivery(
-    repository=GitHubRepository(owner="calcom", name="cal.com"),
+    repository=GitHubRepository(owner="calcom", identifier="cal.com"),
     builds=ActionsBuildSource(workflow=".github/workflows/build.yml"),
 )
-for _manifest_id, _manifest in {
+for _identifier, _manifest in {
     "postgres": postgres_block,
     "redis": redis_block,
     "web": web_block,
@@ -679,11 +679,11 @@ for _manifest_id, _manifest in {
     "daily-video": daily_video_block,
     "app-store": app_store_block,
 }.items():
-    _manifest.manifest_id = f"calcom/{_manifest_id}"
+    _manifest.identifier = f"calcom/{_identifier}"
     _manifest.delivery = _delivery
 
 calcom_diagram = Diagram(
-    name="Cal.com",
+    title="Cal.com",
     manifests=[
         postgres_block,
         redis_block,
@@ -697,7 +697,7 @@ calcom_diagram = Diagram(
 )
 
 calcom_booking_flow_diagram = Diagram(
-    name="Cal.com Booking Flow",
+    title="Cal.com Booking Flow",
     manifests=[
         web_block,
         postgres_block,

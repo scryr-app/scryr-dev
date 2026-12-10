@@ -45,15 +45,15 @@ export function getMapLabel(key: string): string {
 	return fileName || "All Maps";
 }
 
-function createMapSelectionStore() {
-	let current: SelectedMap = { id: null, key: "" };
+export function createMapSelectionStore(initial: SelectedMap, onChange?: () => void) {
+	let current = initial;
 	const listeners = new Set<() => void>();
 
 	return {
 		get: (): SelectedMap => current,
 		set: (next: SelectedMap): void => {
 			current = next;
-			clearRuntimePreviewBlocks();
+			onChange?.();
 			for (const l of listeners) l();
 		},
 		subscribe: (l: () => void): (() => void) => {
@@ -65,7 +65,10 @@ function createMapSelectionStore() {
 	};
 }
 
-export const mapSelectionStore = createMapSelectionStore();
+export const mapSelectionStore = createMapSelectionStore(
+	{ id: null, key: "" },
+	clearRuntimePreviewBlocks,
+);
 export const sampleStore = {
 	get: (): string => mapSelectionStore.get().key,
 	set: (key: string): void => {
@@ -74,8 +77,8 @@ export const sampleStore = {
 };
 
 /** React hook — triggers re-render whenever the selected map changes. */
-export function useSelectedMap(): SelectedMap {
-	return useSyncExternalStore(mapSelectionStore.subscribe, mapSelectionStore.get);
+export function useSelectedMap(store = mapSelectionStore): SelectedMap {
+	return useSyncExternalStore(store.subscribe, store.get);
 }
 
 /** React hook — retained for code paths that still need the artifact key. */

@@ -5,7 +5,7 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 if TYPE_CHECKING:
     from scryr.visual.block_id import BlockID
@@ -27,10 +27,10 @@ class LineSegmentType(StrEnum):
 class Line(BaseModel):
     """A visual line connecting two blocks in an isometric flowchart.
 
-    Represents a connection between blocks with a label and visual style.
+    Represents a connection between blocks with a title and visual style.
     """
 
-    model_config = ConfigDict(extra="forbid", validate_default=True)
+    model_config = ConfigDict(extra="forbid", serialize_by_alias=True, validate_default=True)
 
     from_block: BlockID = Field(
         ...,
@@ -42,9 +42,11 @@ class Line(BaseModel):
         description="Identifier of the destination block",
     )
 
-    label: Renderable | None = Field(
+    title: Renderable | None = Field(
         default=None,
-        description="Label displayed on or near the line (optional)",
+        validation_alias=AliasChoices("title", "label"),
+        serialization_alias="label",
+        description="Title displayed on or near the line",
     )
 
     description: Renderable | None = Field(

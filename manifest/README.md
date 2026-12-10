@@ -9,7 +9,7 @@ The installable Python package lives in `scryr/` and exposes the public API from
 from scryr import Info, Manifest, ProgrammingLanguage, WebFramework
 
 api = Manifest(
-    name="Public API",
+    title="Public API",
     info=Info(
         languages=[ProgrammingLanguage.python],
         frameworks=[WebFramework.fastapi],
@@ -37,7 +37,7 @@ from scryr import Manifest
 from shared_blocks import database
 from labels import service_name
 
-api = Manifest(name=f"{service_name} API")
+api = Manifest(title=f"{service_name} API")
 ```
 
 When the Scryr CLI executes manifests, the Rust CLI manages its own Python

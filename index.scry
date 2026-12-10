@@ -33,13 +33,13 @@ _local_api_port = int(environ.get("SCRYR_LOCAL_API_PORT", "8000"))
 _local_map_port = int(environ.get("SCRYR_LOCAL_MAP_PORT", "3000"))
 
 scryr_forge = Forge(
-    name="Scryr delivery",
+    identifier="Scryr delivery",
     description="GitHub CLI used to collect repository delivery observations.",
     tools={"github-cli": ForgeTool(version="2.83.1")},
 )
 
 scryr_server = Manifest(
-    name="Scryr server",
+    title="Scryr server",
     classification=Classification.internal_api,
     tags=["Standalone CLI"],
     card_types=[CardType.INFO],
@@ -54,8 +54,8 @@ scryr_server = Manifest(
 )
 
 scryr_cli = Manifest(
-    manifest_id="scryr/cli",
-    name="Scryr CLI",
+    identifier="scryr/cli",
+    title="Scryr CLI",
     icon="📦",
     classification=Classification.sdk,
     tags=["Standalone CLI"],
@@ -78,13 +78,13 @@ scryr_cli = Manifest(
     local_services=[
         LocalService(
             id="scryr-api",
-            name="Scryr API",
+            title="Scryr API",
             start=["mise", "run", "internal:contribute:oss:serve"],
             health=f"http://127.0.0.1:{_local_api_port}/ready",
         ),
         LocalService(
             id="scryr-map",
-            name="Scryr Map",
+            title="Scryr Map",
             start=["mise", "run", "contribute:oss:map"],
             health=f"http://127.0.0.1:{_local_map_port}/",
         ),
@@ -100,11 +100,11 @@ scryr_cli = Manifest(
         owners="Scryr",
     ),
     delivery=GitHubDelivery(
-        repository=GitHubRepository(owner="scryr-app", name="scryr-dev"),
+        repository=GitHubRepository(owner="scryr-app", identifier="scryr-dev"),
         builds=ActionsBuildSource(workflow=".github/workflows/ci.yml"),
         environments=[
             DeliveryEnvironment(
-                name="production",
+                identifier="production",
                 deployments=GitHubDeploymentSource(environment="production"),
             )
         ],
@@ -112,18 +112,18 @@ scryr_cli = Manifest(
     verification=JUnitVerification(report_path=".cache/verification/manifest.xml"),
     security=TrivySecurity(report_path=".cache/security/trivy.json"),
     collectors=[
-        GitHubDeliveryCollector(name="github-delivery", every_seconds=900),
+        GitHubDeliveryCollector(identifier="github-delivery", every_seconds=900),
         HealthCollector(
-            name="scryr-checks",
+            identifier="scryr-checks",
             report_path=".cache/verification/health.json",
         ),
-        JUnitCollector(name="scryr-tests"),
-        TrivyCollector(name="scryr-security"),
+        JUnitCollector(identifier="scryr-tests"),
+        TrivyCollector(identifier="scryr-security"),
     ],
 )
 
 scryr_map = Manifest(
-    name="Scryr map",
+    title="Scryr map",
     classification=Classification.public_ui,
     tags=["Standalone CLI"],
     card_types=[CardType.INFO],
@@ -144,6 +144,6 @@ scryr_map = Manifest(
 )
 
 scryr_diagram = Diagram(
-    name="Scryr",
+    title="Scryr",
     manifests=[scryr_cli, scryr_server, scryr_map],
 )

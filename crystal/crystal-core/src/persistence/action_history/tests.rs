@@ -124,12 +124,18 @@ async fn history_survives_regeneration_and_is_tenant_scoped()
         1
     );
     let mut input = UpsertGeneratedManifestInput {
-        artifact_kind: ArtifactKind::Value, artifact_key: "api".into(), folder_path: None,
-        file_name: None, scry_identifier: Some("api".into()), name: Some("API".into()),
-        git_commit_sha: None, content: serde_json::json!({
-            "files": [{"path": "index.scry", "content": "api = Manifest(manifest_id='services/api')"}],
+        artifact_kind: ArtifactKind::Value,
+        artifact_key: "api".into(),
+        folder_path: None,
+        file_name: None,
+        scry_identifier: Some("api".into()),
+        name: Some("API".into()),
+        git_commit_sha: None,
+        content: serde_json::json!({
+            "files": [{"path": "index.scry", "content": "api = Manifest(identifier='services/api')"}],
             "manifests": [{"name": "API", "manifestId": "services/api", "line_number": 1}]
-        }).to_string(),
+        })
+        .to_string(),
     };
     persist_generated_manifest(&pool, &input, &context).await?;
     let first = read_generated_manifest_json_by_scry_identifier(&pool, "org", "api").await?;

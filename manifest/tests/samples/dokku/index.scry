@@ -25,15 +25,15 @@ from scryr.types import (
 _SOURCE = Url("https://github.com/dokku/dokku")
 _DOCS = Url("https://dokku.com/docs/")
 dokku_core_block = Manifest(
-    name="Dokku Core",
+    title="Dokku Core",
     icon="🚀",
     classification=Classification.cli,
     tags=["paas", "cli", "core"],
     connections=[
-        Connection(target=ManifestRef(name="SSH Gateway")),
-        Connection(target=ManifestRef(name="Git Server")),
-        Connection(target=ManifestRef(name="Docker Scheduler")),
-        Connection(target=ManifestRef(name="Nginx Proxy")),
+        Connection(target=ManifestRef(identifier="dokku/ssh-gateway")),
+        Connection(target=ManifestRef(identifier="dokku/git-server")),
+        Connection(target=ManifestRef(identifier="dokku/docker-scheduler")),
+        Connection(target=ManifestRef(identifier="dokku/nginx-proxy")),
     ],
     info=Info(
         description=Markdown(
@@ -89,17 +89,17 @@ dokku_core_block = Manifest(
         owners="Platform",
         metric_tools=[MetricTool.prometheus, MetricTool.grafana, MetricTool.loki],
         website=[
-            Link(site_name="Dokku Docs", http_url=_DOCS),
-            Link(site_name="Source", http_url=_SOURCE),
+            Link(title="Dokku Docs", http_url=_DOCS),
+            Link(title="Source", http_url=_SOURCE),
         ],
     ),
 )
 ssh_gateway_block = Manifest(
-    name="SSH Gateway",
+    title="SSH Gateway",
     icon="🔑",
     classification=Classification.network_gateway,
     tags=["ssh", "auth", "access-control"],
-    connections=[Connection(target=ManifestRef(name="Git Server"))],
+    connections=[Connection(target=ManifestRef(identifier="dokku/git-server"))],
     info=Info(
         description=Markdown(
             "SSH server layer built on `sshcommand`. Authenticates incoming connections using stored public keys (`dokku ssh-keys:add`), then translates the git push command into a dokku deploy trigger — without granting shell access to the server.\n"
@@ -153,18 +153,18 @@ ssh_gateway_block = Manifest(
         metric_tools=[MetricTool.prometheus, MetricTool.grafana, MetricTool.loki],
         website=[
             Link(
-                site_name="User Mgmt Docs",
+                title="User Mgmt Docs",
                 http_url=Url("https://dokku.com/docs/deployment/user-management/"),
             )
         ],
     ),
 )
 git_server_block = Manifest(
-    name="Git Server",
+    title="Git Server",
     icon="📦",
     classification=Classification.internal_api,
     tags=["git", "vcs", "deploy-trigger"],
-    connections=[Connection(target=ManifestRef(name="App Builder"))],
+    connections=[Connection(target=ManifestRef(identifier="dokku/app-builder"))],
     info=Info(
         description=Markdown(
             "Bare git repository manager (Go plugin). Maintains one bare repo per app under `/var/lib/dokku/`. On `git push`, the post-receive hook fires and passes the source archive to the build pipeline.\n"
@@ -219,18 +219,18 @@ git_server_block = Manifest(
         metric_tools=[MetricTool.prometheus, MetricTool.grafana, MetricTool.loki],
         website=[
             Link(
-                site_name="Git Deploy Docs",
+                title="Git Deploy Docs",
                 http_url=Url("https://dokku.com/docs/deployment/methods/git/"),
             )
         ],
     ),
 )
 app_builder_block = Manifest(
-    name="App Builder",
+    title="App Builder",
     icon="🔨",
     classification=Classification.job_processor,
     tags=["buildpack", "docker", "image-build"],
-    connections=[Connection(target=ManifestRef(name="Docker Scheduler"))],
+    connections=[Connection(target=ManifestRef(identifier="dokku/docker-scheduler"))],
     info=Info(
         description=Markdown(
             "Pluggable build subsystem. Default builder is Herokuish — auto-detects language via official Heroku Buildpacks and compiles a Docker image. Alternatives include Dockerfile, Cloud Native Buildpacks (pack), Nixpacks, and Railpack. Outputs a tagged Docker image pushed to the local daemon.\n"
@@ -285,19 +285,19 @@ app_builder_block = Manifest(
         metric_tools=[MetricTool.prometheus, MetricTool.grafana, MetricTool.loki],
         website=[
             Link(
-                site_name="Builders Docs",
+                title="Builders Docs",
                 http_url=Url("https://dokku.com/docs/deployment/builders/builder-management/"),
             ),
-            Link(site_name="Herokuish", http_url=Url("https://github.com/gliderlabs/herokuish")),
+            Link(title="Herokuish", http_url=Url("https://github.com/gliderlabs/herokuish")),
         ],
     ),
 )
 docker_scheduler_block = Manifest(
-    name="Docker Scheduler",
+    title="Docker Scheduler",
     icon="🐳",
     classification=Classification.scheduler,
     tags=["scheduler", "containers", "runtime"],
-    connections=[Connection(target=ManifestRef(name="Nginx Proxy"))],
+    connections=[Connection(target=ManifestRef(identifier="dokku/nginx-proxy"))],
     info=Info(
         description=Markdown(
             "Default container scheduler (`scheduler-docker-local`). Runs app processes defined in `Procfile` as Docker containers on the local daemon, enforces resource limits, performs zero-downtime deploy checks, and manages persistent storage mounts.\n"
@@ -352,14 +352,14 @@ docker_scheduler_block = Manifest(
         metric_tools=[MetricTool.prometheus, MetricTool.grafana, MetricTool.loki],
         website=[
             Link(
-                site_name="Scheduler Docs",
+                title="Scheduler Docs",
                 http_url=Url("https://dokku.com/docs/deployment/schedulers/docker-local/"),
             )
         ],
     ),
 )
 cron_scheduler_block = Manifest(
-    name="Cron Scheduler",
+    title="Cron Scheduler",
     icon="⏰",
     classification=Classification.scheduler,
     tags=["cron", "tasks", "scheduler"],
@@ -418,14 +418,14 @@ cron_scheduler_block = Manifest(
         metric_tools=[MetricTool.prometheus, MetricTool.grafana, MetricTool.loki],
         website=[
             Link(
-                site_name="Cron Docs",
+                title="Cron Docs",
                 http_url=Url("https://dokku.com/docs/processes/scheduled-cron-tasks/"),
             )
         ],
     ),
 )
 nginx_proxy_block = Manifest(
-    name="Nginx Proxy",
+    title="Nginx Proxy",
     icon="⚙️",
     classification=Classification.network_gateway,
     tags=["proxy", "routing", "tls"],
@@ -484,14 +484,14 @@ nginx_proxy_block = Manifest(
         metric_tools=[MetricTool.prometheus, MetricTool.grafana, MetricTool.loki],
         website=[
             Link(
-                site_name="Proxy Docs",
+                title="Proxy Docs",
                 http_url=Url("https://dokku.com/docs/networking/proxies/nginx/"),
             )
         ],
     ),
 )
 certs_plugin_block = Manifest(
-    name="Certs Plugin",
+    title="Certs Plugin",
     icon="🔒",
     classification=Classification.worker,
     tags=["tls", "certs", "security"],
@@ -548,13 +548,11 @@ certs_plugin_block = Manifest(
         deployments=[DeploymentTarget.bare_metal],
         owners="Platform",
         metric_tools=[MetricTool.prometheus, MetricTool.grafana, MetricTool.loki],
-        website=[
-            Link(site_name="SSL Docs", http_url=Url("https://dokku.com/docs/configuration/ssl/"))
-        ],
+        website=[Link(title="SSL Docs", http_url=Url("https://dokku.com/docs/configuration/ssl/"))],
     ),
 )
 plugin_system_block = Manifest(
-    name="Plugin System",
+    title="Plugin System",
     icon="🧩",
     classification=Classification.sdk,
     tags=["plugins", "extensibility", "hooks"],
@@ -613,11 +611,11 @@ plugin_system_block = Manifest(
         metric_tools=[MetricTool.prometheus, MetricTool.grafana, MetricTool.loki],
         website=[
             Link(
-                site_name="Plugin Docs",
+                title="Plugin Docs",
                 http_url=Url("https://dokku.com/docs/advanced-usage/plugin-management/"),
             ),
             Link(
-                site_name="Plugin Triggers",
+                title="Plugin Triggers",
                 http_url=Url("https://dokku.com/docs/development/plugin-triggers/"),
             ),
         ],
@@ -625,10 +623,10 @@ plugin_system_block = Manifest(
 )
 
 _delivery = GitHubDelivery(
-    repository=GitHubRepository(owner="dokku", name="dokku"),
+    repository=GitHubRepository(owner="dokku", identifier="dokku"),
     builds=ActionsBuildSource(workflow=".github/workflows/ci.yml"),
 )
-for _manifest_id, _manifest in {
+for _identifier, _manifest in {
     "core": dokku_core_block,
     "ssh-gateway": ssh_gateway_block,
     "git-server": git_server_block,
@@ -639,11 +637,11 @@ for _manifest_id, _manifest in {
     "certs-plugin": certs_plugin_block,
     "plugin-system": plugin_system_block,
 }.items():
-    _manifest.manifest_id = f"dokku/{_manifest_id}"
+    _manifest.identifier = f"dokku/{_identifier}"
     _manifest.delivery = _delivery
 
 dokku_diagram = Diagram(
-    name="Dokku",
+    title="Dokku",
     manifests=[
         dokku_core_block,
         ssh_gateway_block,

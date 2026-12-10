@@ -58,7 +58,7 @@ class GithubActionsClient:
     def _repository_path(repository: str) -> str:
         parts = repository.split("/")
         if len(parts) != 2 or not all(parts):
-            msg = "repository must be owner/name"
+            msg = "repository must be owner/repository"
             raise ValueError(msg)
         return "/".join(quote(part, safe="") for part in parts)
 
@@ -143,7 +143,7 @@ class ScryrClient:
 
     def record_action_run(
         self,
-        manifest_id: str,
+        manifest_identifier: str,
         run: GithubActionRun,
         *,
         event_id: str | None = None,
@@ -158,7 +158,7 @@ class ScryrClient:
         return self._execute(
             query,
             {
-                "manifestId": manifest_id,
+                "manifestId": manifest_identifier,
                 "run": run.model_dump(mode="json", exclude={"events"}),
                 "eventId": event_id,
                 "source": source,
@@ -167,7 +167,7 @@ class ScryrClient:
 
     def action_history(
         self,
-        manifest_id: str,
+        manifest_identifier: str,
         *,
         limit: int = 100,
         offset: int = 0,
@@ -179,24 +179,24 @@ class ScryrClient:
         }
         """
         payload = self._execute(
-            query, {"manifestId": manifest_id, "limit": limit, "offset": offset}
+            query, {"manifestId": manifest_identifier, "limit": limit, "offset": offset}
         )
         return GithubActionsLog.model_validate(payload["actionHistory"])
 
-    def record_report(self, manifest_id: str, report: dict[str, Any]) -> bool:
+    def record_report(self, manifest_identifier: str, report: dict[str, Any]) -> bool:
         """Append a versioned operational report; Crystal validates the payload."""
         return self._execute(
             "mutation Report($manifestId: String!, $report: JSON!) { "
             "recordReport(manifestId: $manifestId, report: $report) }",
-            {"manifestId": manifest_id, "report": report},
+            {"manifestId": manifest_identifier, "report": report},
         )["recordReport"]
 
     def report_history(
-        self, manifest_id: str, *, limit: int = 100, offset: int = 0
+        self, manifest_identifier: str, *, limit: int = 100, offset: int = 0
     ) -> list[dict[str, Any]]:
         """Read a page of operational observations, newest first."""
         return self._execute(
             "query Reports($manifestId: String!, $limit: Int!, $offset: Int!) { "
             "reportHistory(manifestId: $manifestId, limit: $limit, offset: $offset) }",
-            {"manifestId": manifest_id, "limit": limit, "offset": offset},
+            {"manifestId": manifest_identifier, "limit": limit, "offset": offset},
         )["reportHistory"]

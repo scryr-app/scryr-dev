@@ -152,7 +152,7 @@ running the sync step before rebuilding the CLI.
 Forge exports also accept:
 
 ```bash
---forge <name-or-variable>
+--forge <identifier-or-variable>
 ```
 
 Use `--forge` when a manifest file defines multiple public `Forge` instances.
@@ -258,7 +258,7 @@ Tool versions become Docker image tags. For example:
 
 ```python
 Forge(
-    name="MERN Forge",
+    identifier="MERN Forge",
     tools={
         "mongodb": "8",
         "redis": "7",
@@ -342,16 +342,16 @@ cargo run -p crystal-cli -- push --path ../manifest/tests/samples/mern/index.scr
 
 ## Report existing results
 
-Declare a stable `manifest_id`:
+Declare a stable manifest `identifier`:
 
 ```python
 from scryr import Diagram, Manifest
 
 api = Manifest(
-    manifest_id="services/api",
-    name="API",
+    identifier="services/api",
+    title="API",
 )
-diagram = Diagram(name="System", manifests=[api])
+diagram = Diagram(title="System", manifests=[api])
 ```
 
 ```bash
@@ -362,7 +362,7 @@ scryr report actions --manifest api --event-file workflow-run.json
 Supply input settings with flags such as `--file`, `--format`, `--suite`,
 `--workflow-id`, `--branch`, and `--jobs-file`. The former Tests and CICD section
 declarations have been removed from the SDK. Multiple manifests require `--manifest` (public variable,
-name, or stable ID). Reporting executes the manifest to resolve its declarations;
+title, or identifier). Reporting executes the manifest to resolve its declarations;
 it does not run tests, regenerate diagrams, or automatically push diagrams.
 
 Explicit `--manifest-id` without `--path` or `--manifest` retains the existing
@@ -381,21 +381,20 @@ commands remain supported. All reporters support `--dry-run` and `--json`.
 
 ### Test evidence on Health cards
 
-Each named JUnit collector supplies a report to the block's Health card.
-Its `name` selects the collector in the CLI and identifies the stored report.
-Its `label` appears inside the card and its `report_path` is relative to
-`index.scry`. For example:
+Each JUnit collector supplies a report to the block's Health card.
+Its `identifier` selects the collector in the CLI and identifies the stored report.
+Its `title` appears inside the card. The `report_path` is relative to `index.scry`.
 
 ```python
 from scryr import JUnitCollector, Manifest
 
 storefront = Manifest(
-    name="Storefront",
-    manifest_id="commerce/storefront",
+    title="Storefront",
+    identifier="commerce/storefront",
     collectors=[
-        JUnitCollector(name="store-unit", label="Unit Tests",
+        JUnitCollector(identifier="store-unit", title="Unit Tests",
                    report_path="reports/unit.xml"),
-        JUnitCollector(name="store-browser", label="Playwright",
+        JUnitCollector(identifier="store-browser", title="Playwright",
                    report_path="reports/browser.xml"),
     ],
 )
@@ -419,13 +418,13 @@ Use `--dry-run` to preview a collector's output or set `every_seconds` to schedu
 with `scryr collect --watch`.
 
 Existing manifests can still declare one `JUnitVerification(report_path=...)`
-and reference it from one `JUnitCollector(name=...)`. That form
+and reference it from one `JUnitCollector(identifier=...)`. That form
 also supports a `connection` naming the outgoing dependency the suite verifies.
 
 ### Health check summaries
 
 Add a stable manifest ID and declare
-`HealthCollector(name="api-health", report_path="reports/health.json")`.
+`HealthCollector(identifier="api-health", report_path="reports/health.json")`.
 Have the CI job run its checks and write a JSON summary after they complete.
 Write the file even when a check fails. The file contains the observed status
 for each executed or skipped check:
@@ -448,7 +447,7 @@ provide test totals and the connection to highlight when a test fails.
 
 ### Vulnerabilities
 
-Give the block a stable `manifest_id` and declare one or more collectors.
+Give the block a stable `identifier` and declare one or more collectors.
 Each source appears in the same Vulnerabilities card. Report paths are relative
 to the manifest entrypoint.
 
@@ -464,15 +463,15 @@ from scryr import (
 )
 
 api = Manifest(
-    manifest_id="api",
+    identifier="api",
     collectors=[
-        TrivyCollector(name="api-trivy", report_path="reports/trivy.json"),
-        SARIFCollector(name="api-sarif", report_path="reports/scan.sarif"),
-        CycloneDXCollector(name="api-cdx", report_path="reports/scan.cdx.json"),
-        SPDXCollector(name="api-spdx", report_path="reports/scan.spdx.json"),
+        TrivyCollector(identifier="api-trivy", report_path="reports/trivy.json"),
+        SARIFCollector(identifier="api-sarif", report_path="reports/scan.sarif"),
+        CycloneDXCollector(identifier="api-cdx", report_path="reports/scan.cdx.json"),
+        SPDXCollector(identifier="api-spdx", report_path="reports/scan.spdx.json"),
         GitHubVulnerabilitiesCollector(
-            name="api-dependabot",
-            github_repository=GitHubRepository(owner="acme", name="service"),
+            identifier="api-dependabot",
+            github_repository=GitHubRepository(owner="acme", identifier="service"),
             github_path="api",
         ),
     ],
@@ -509,15 +508,15 @@ path. Reports collected before export support require recollection for a downloa
 ### Setting evidence
 
 Declare a `settings` collector for each configuration layer and use
-`scryr collect <collector-name>` to import its projected CLI output. The
+`scryr collect <collector-identifier>` to import its projected CLI output. The
 [SDK's Setting card guide](../../manifest/scryr/README.md#setting-card) shows
 the report format and a Docker Compose and mise example.
 
 ### Secret availability
 
 Declare each required environment variable by name and environment, for example
-`secrets=[SecretRequirement(name="DATABASE_URL", environment="staging")]`, and
-add `SecretPresenceCollector(name="api-secrets")` to the same
+`secrets=[SecretRequirement(identifier="DATABASE_URL", environment="staging")]`, and
+add `SecretPresenceCollector(identifier="api-secrets")` to the same
 manifest. Run this collector in the trusted job that receives those variables:
 
 ```sh
@@ -533,7 +532,7 @@ Setting card lists secret names.
 ### Live metrics
 
 Declare a named [metrics collector](../../manifest/scryr/README.md#metrics-card)
-in `index.scry` and run `scryr collect <collector-name>` from a runner with
+in `index.scry` and run `scryr collect <collector-identifier>` from a runner with
 access to the configured Prometheus-compatible query server. Point the source
 at the server's base URL. Scryr appends `/api/v1/query_range`. If the backend
 requires a bearer token, set the environment variable named by `token_env`
@@ -543,7 +542,7 @@ Send OpenTelemetry data to the backend separately. Scryr reads the configured
 range queries and uploads the bounded results. A failed query is recorded as
 failed even when other queries in the same collection succeed. To refresh live
 observations automatically, set the collector's `every_seconds` and run
-`scryr collect <collector-name> --watch`.
+`scryr collect <collector-identifier> --watch`.
 
 ### Performance evidence (k6)
 
@@ -554,14 +553,14 @@ that owns the customer workflow:
 from scryr import K6Collector, K6Performance, Manifest
 
 checkout = Manifest(
-    name="Checkout API",
-    manifest_id="checkout-api",
+    title="Checkout API",
+    identifier="checkout-api",
     performance=K6Performance(
         report_path="results/checkout-k6.json",
         scenario="Checkout",
         environment="staging",
     ),
-    collectors=[K6Collector(name="checkout-performance")],
+    collectors=[K6Collector(identifier="checkout-performance")],
 )
 ```
 
@@ -639,11 +638,11 @@ and environments. Its `collectors` list names the local jobs that pull that data
 from scryr import GitHubDeliveryCollector, Manifest
 
 api = Manifest(
-    name="Payments API",
-    manifest_id="payments-api",
+    title="Payments API",
+    identifier="payments-api",
     delivery=payments_delivery,  # The GitHubDelivery defined in this file.
     collectors=[
-        GitHubDeliveryCollector(name="github-delivery", every_seconds=900, token_env="SCRYR_GITHUB_TOKEN"),
+        GitHubDeliveryCollector(identifier="github-delivery", every_seconds=900, token_env="SCRYR_GITHUB_TOKEN"),
     ],
 )
 ```
@@ -665,7 +664,7 @@ Omit `every_seconds` for
 manual collection. Pass `--environment` whenever the selection includes a
 secret-presence collector. Serve or push the diagram to the same Scryr endpoint to view
 the collected evidence. Existing delivery manifests also work with one-shot
-collector using their stable manifest ID as the collector name.
+collector using their manifest identifier as the collector identifier.
 
 Configure `Manifest.delivery` in `index.scry`, then collect its selected GitHub
 workflows, release assets, and deployment environments:

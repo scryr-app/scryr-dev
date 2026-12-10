@@ -1,5 +1,4 @@
 import { type ReactNode, useEffect } from "react";
-import { cameraStore } from "@/camera";
 import {
 	HealthCard,
 	InfoCard,
@@ -14,6 +13,7 @@ import { useMapTray } from "@/cards/MapTrayContext";
 import type { TestOutcomeScale } from "@/cards/TestResults";
 import type { GetBlocksQuery } from "@/graphql/generated";
 import { CardType } from "@/graphql/schema.generated";
+import { paneBlockId, useMapPane } from "@/scene/mapPane";
 import { sceneLabelColor } from "@/theme/sceneColors";
 import { currentTheme } from "@/theme/theme";
 import { CardSlots } from "./CardSlots";
@@ -97,13 +97,15 @@ export function Block({
 	const hh = height / 2;
 	const hd = depth / 2;
 	const blockFocusId = blockData?.name ?? name;
+	const { id: pane, camera } = useMapPane();
+	const trayBlockId = paneBlockId(blockFocusId, pane);
 
 	/** Individual card choices override the shared toolbar selection. */
 	const { getActiveCardKey, selectCardForBlock, selectBlock } = useMapTray();
 	const identified = blockData ? identifyCards(blockData.cards, blockData.connectionDetails) : [];
 	const hasChildDiagrams = identified.some(({ key }) => key === CHILD_DIAGRAMS);
 	const activeCardKey = getActiveCardKey(
-		blockFocusId,
+		trayBlockId,
 		hasChildDiagrams ? CHILD_DIAGRAMS : CardType.Info,
 	);
 	const handleBlockSelect = () => {
@@ -111,7 +113,7 @@ export function Block({
 			return;
 		}
 
-		selectBlock(blockData.name, blockData.lineNumber ?? null);
+		if (!pane) selectBlock(blockData.name, blockData.lineNumber ?? null);
 		onBlockSelect?.();
 	};
 
@@ -185,14 +187,14 @@ export function Block({
 			return;
 		}
 
-		return cameraStore.registerBlock({
+		return camera.registerBlock({
 			id: blockFocusId,
 			position,
 			width,
 			height,
 			depth,
 		});
-	}, [blockFocusId, position, width, height, depth]);
+	}, [camera, blockFocusId, position, width, height, depth]);
 
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: THREE.Group is not an HTML element; onClick is a valid R3F pointer event
@@ -218,7 +220,7 @@ export function Block({
 				blockHalfDepth={hd}
 				activeCardKey={activeCardKey}
 				onCardSelect={(type, key) => {
-					selectCardForBlock(blockFocusId, type, key);
+					selectCardForBlock(trayBlockId, type, key);
 					handleBlockSelect();
 				}}
 			/>

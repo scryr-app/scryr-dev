@@ -86,11 +86,11 @@ def test_manifest_serializes_version_as_string() -> None:
 def test_manifest_keeps_version_typed_models() -> None:
     """Manifest stores version as typed version models internally."""
     semver_manifest = Manifest(
-        name="SemVerSvc",
+        title="SemVerSvc",
         info=Info(version=SemVer.parse("1.2.3")),
     )
     calendar_manifest = Manifest(
-        name="CalendarSvc",
+        title="CalendarSvc",
         info=Info(version=parse_version("2026.12")),
     )
 

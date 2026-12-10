@@ -109,7 +109,7 @@ def test_scryr_types_module_reexports_manifest_types(manifest_dir: Path) -> None
     )
 
     output = json.loads(result.stdout)
-    assert output["name_type"] == "Label"
+    assert output["title_type"] == "Label"
     assert output["description_type"] == "Markdown"
     assert output["version_type"] == "SemVer"
 
@@ -121,21 +121,22 @@ import sys
 import json
 sys.path.insert(0, '{manifest_dir}')
 
-from scryr.runtime import load_module_from_path
+from scryr.runtime import document_references, load_module_from_path
 
 sample = load_module_from_path('{manifest_dir / "tests" / "samples" / "open_saas" / "index.scry"}')
-
+references = document_references(sample)
 blocks = [
-    json.loads(sample.postgres_block.model_dump_json()),
-    json.loads(sample.server_block.model_dump_json()),
-    json.loads(sample.client_block.model_dump_json()),
-    json.loads(sample.blog_block.model_dump_json()),
-    json.loads(sample.stripe_block.model_dump_json()),
-    json.loads(sample.email_block.model_dump_json()),
-    json.loads(sample.s3_block.model_dump_json()),
-    json.loads(sample.analytics_block.model_dump_json()),
+    sample.postgres_block,
+    sample.server_block,
+    sample.client_block,
+    sample.blog_block,
+    sample.stripe_block,
+    sample.email_block,
+    sample.s3_block,
+    sample.analytics_block,
 ]
-print(json.dumps(blocks, indent=2))
+payload = [json.loads(block.model_dump_json(context=references)) for block in blocks]
+print(json.dumps(payload, indent=2))
 """
 
 
@@ -167,10 +168,10 @@ from scryr.types import Label, Markdown, SemVer
 sample = load_module_from_path('{manifest_dir / "tests" / "samples" / "mern" / "index.scry"}')
 
 output = {{
-    "name_type": type(sample.react_block.name).__name__,
+    "title_type": type(sample.react_block.title).__name__,
     "description_type": type(sample.react_block.info.description).__name__,
     "version_type": type(sample.react_block.info.version).__name__,
-    "label_isinstance": isinstance(sample.react_block.name, (Label, str)),
+    "label_isinstance": isinstance(sample.react_block.title, (Label, str)),
     "markdown_isinstance": isinstance(sample.react_block.info.description, (Markdown, str)),
     "semver_isinstance": isinstance(sample.react_block.info.version, SemVer),
 }}

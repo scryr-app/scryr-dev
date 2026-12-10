@@ -84,9 +84,9 @@ def test_run_manifest_cli_json_serializes_forge_values(tmp_path: Path) -> None:
     manifest_file = tmp_path / "main.scry"
     manifest_file.write_text(
         "from scryr import Diagram, Forge, Manifest\n"
-        'node = Forge(name="Node", tools={"node": "22"})\n'
-        'web = Manifest(name="Web", forges=[node])\n'
-        'main_diagram = Diagram(name="Main", manifests=[web])\n',
+        'node = Forge(identifier="Node", tools={"node": "22"})\n'
+        'web = Manifest(title="Web", forges=[node])\n'
+        'main_diagram = Diagram(title="Main", manifests=[web])\n',
     )
 
     payload = run_manifest_cli(manifest_file, "--json")
@@ -101,7 +101,7 @@ def test_emit_forge_values_serializes_public_forges(tmp_path: Path) -> None:
     """The adapter exposes a focused helper for public forge instances."""
     manifest_file = tmp_path / "main.scry"
     manifest_file.write_text(
-        'from scryr import Forge\nnode = Forge(name="Node", tools={"node": "22"})\n',
+        'from scryr import Forge\nnode = Forge(identifier="Node", tools={"node": "22"})\n',
     )
     module = load_manifest_module(manifest_file)
 
@@ -116,8 +116,8 @@ def test_emit_diagram_values_serializes_public_diagrams(tmp_path: Path) -> None:
     manifest_file = tmp_path / "main.scry"
     manifest_file.write_text(
         "from scryr import Diagram, Manifest\n"
-        'web = Manifest(name="Web")\n'
-        'main = Diagram(name="Main", manifests=[web])\n',
+        'web = Manifest(title="Web")\n'
+        'main = Diagram(title="Main", manifests=[web])\n',
     )
     module = load_manifest_module(manifest_file)
 
@@ -132,10 +132,10 @@ def test_emit_diagram_values_resolves_query_backed_diagrams(tmp_path: Path) -> N
     manifest_file = tmp_path / "main.scry"
     manifest_file.write_text(
         "from scryr import Diagram, Manifest, ProgrammingLanguage\n"
-        'api = Manifest(name="API", languages=[ProgrammingLanguage.python], tags=["backend"])\n'
-        'web = Manifest(name="Web", languages=[ProgrammingLanguage.typescript], '
+        'api = Manifest(title="API", languages=[ProgrammingLanguage.python], tags=["backend"])\n'
+        'web = Manifest(title="Web", languages=[ProgrammingLanguage.typescript], '
         'tags=["frontend"])\n'
-        'main = Diagram(name="Backend", '
+        'main = Diagram(title="Backend", '
         'query=Diagram.Query(languages=ProgrammingLanguage.python, tags="backend"))\n',
     )
     module = load_manifest_module(manifest_file)
@@ -152,8 +152,8 @@ def test_scry_loader_supports_hyphenated_diagram_variable_names(tmp_path: Path) 
     manifest_file = tmp_path / "main.scry"
     manifest_file.write_text(
         "from scryr import Diagram, Manifest\n"
-        'web = Manifest(name="Web")\n'
-        'ex-northwind-commerce-diagram = Diagram(name="Northwind", manifests=[web])\n',
+        'web = Manifest(title="Web")\n'
+        'ex-northwind-commerce-diagram = Diagram(title="Northwind", manifests=[web])\n',
     )
 
     payload = run_manifest_cli(manifest_file, "--json")
@@ -168,8 +168,8 @@ def test_scry_types_preserve_hyphenated_diagram_variable_names(tmp_path: Path) -
     manifest_file = tmp_path / "main.scry"
     manifest_file.write_text(
         "from scryr import Diagram, Manifest\n"
-        'web = Manifest(name="Web")\n'
-        'ex-northwind-commerce-diagram = Diagram(name="Northwind", manifests=[web])\n',
+        'web = Manifest(title="Web")\n'
+        'ex-northwind-commerce-diagram = Diagram(title="Northwind", manifests=[web])\n',
     )
 
     payload = run_manifest_cli(manifest_file, "--types")
@@ -185,8 +185,8 @@ def test_scry_normalization_keeps_existing_line_numbers() -> None:
     """Slugged Scryr declarations are rewritten without shifting source lines."""
     source = (
         "from scryr import Diagram, Manifest\n"
-        'web = Manifest(name="Web")\n'
-        'ex-northwind-commerce-diagram = Diagram(name="Northwind", manifests=[web])\n'
+        'web = Manifest(title="Web")\n'
+        'ex-northwind-commerce-diagram = Diagram(title="Northwind", manifests=[web])\n'
     )
 
     normalized = normalize_scry_source(source)
@@ -200,13 +200,13 @@ def test_scry_normalization_preserves_multiline_declaration_newline() -> None:
     source = (
         "from scryr import Manifest\n"
         "northwind-postgres = Manifest(\n"
-        '    name="northwind-postgres",\n'
+        '    title="northwind-postgres",\n'
         ")\n"
     )
 
     normalized = normalize_scry_source(source)
 
-    assert "Manifest(\n    name=" in normalized
+    assert "Manifest(\n    title=" in normalized
     compile(normalized, "index.scry", "exec")
 
 
@@ -214,14 +214,14 @@ def test_scry_manifest_imports_python_and_scry_modules(tmp_path: Path) -> None:
     """A `.scry` entrypoint can import sibling Python modules and `.scry` modules."""
     (tmp_path / "names.py").write_text('PYTHON_NAME = "Python helper"\n')
     (tmp_path / "shared.scry").write_text(
-        'from scryr import Manifest\nshared_manifest = Manifest(name="Shared Scry")\n',
+        'from scryr import Manifest\nshared_manifest = Manifest(title="Shared Scry")\n',
     )
     manifest_file = tmp_path / "main.scry"
     manifest_file.write_text(
         "from scryr import Manifest\n"
         "from names import PYTHON_NAME\n"
         "from shared import shared_manifest\n"
-        'api = Manifest(name=f"{PYTHON_NAME} + {shared_manifest.name}")\n',
+        'api = Manifest(title=f"{PYTHON_NAME} + {shared_manifest.title}")\n',
     )
 
     payload = run_manifest_cli(manifest_file, "--json")

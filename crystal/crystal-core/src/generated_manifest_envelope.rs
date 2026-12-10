@@ -3,6 +3,63 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+/// Deployment selected when a manifest was executed.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Environment {
+    /// Development.
+    Dev,
+    /// Staging.
+    Staging,
+    /// Quality assurance.
+    Qa,
+    /// Production.
+    Prod,
+}
+
+impl Environment {
+    /// Read the deployment from its lowercase name.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "dev" => Some(Self::Dev),
+            "staging" => Some(Self::Staging),
+            "qa" => Some(Self::Qa),
+            "prod" => Some(Self::Prod),
+            _ => None,
+        }
+    }
+
+    /// Read the deployment suffix of a published diagram identifier.
+    #[must_use]
+    pub fn from_diagram_identifier(identifier: &str) -> Option<Self> {
+        identifier
+            .rsplit_once('@')
+            .and_then(|(_, name)| Self::from_name(name))
+    }
+
+    /// Return the lowercase SDK and wire name.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Dev => "dev",
+            Self::Staging => "staging",
+            Self::Qa => "qa",
+            Self::Prod => "prod",
+        }
+    }
+
+    /// Give each deployment its own source document at the same relative location.
+    #[must_use]
+    pub fn scope_folder(self, folder: &str) -> String {
+        if folder.is_empty() {
+            format!("@{}", self.name())
+        } else {
+            format!("{folder}/@{}", self.name())
+        }
+    }
+}
+
 /// A single manifest source file stored alongside generated manifests.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct ManifestSourceFile {
@@ -129,6 +186,9 @@ pub struct GeneratedDiagramRecord {
     pub name: Option<String>,
     /// Python variable name used as stable map id.
     pub variable_name: Option<String>,
+    /// Identifies the separately published deployment, when selected.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment: Option<Environment>,
     /// Manifest references contained in this Diagram.
     pub manifests: Option<Vec<DiagramManifestReference>>,
     /// Remaining diagram payload fields.

@@ -23,7 +23,7 @@ def test_card_types_distinguish_omitted_empty_and_explicit_lists() -> None:
     assert Manifest(card_types=[]).to_dict()["cardTypes"] == []
     selected = list(CardType)
     service = LocalService(
-        id="sample-api", name="Sample API", start=["mise", "run", "api"], health="http://127.0.0.1"
+        id="sample-api", title="Sample API", start=["mise", "run", "api"], health="http://127.0.0.1"
     )
     payload = Manifest(card_types=selected, local_services=[service]).to_dict()
     assert payload["cardTypes"] == [
@@ -48,14 +48,14 @@ def test_local_runtime_card_round_trips_service_configuration() -> None:
     """Runtime cards declare ordered services and reject invalid local commands."""
     api = LocalService(
         id="example-api",
-        name="Example API",
+        title="Example API",
         start=["mise", "run", "api"],
         health="http://127.0.0.1:8080/ready",
         service_port=8000,
     )
     web = LocalService(
         id="example-web",
-        name="Example Web",
+        title="Example Web",
         start=["mise", "run", "web"],
         health="http://127.0.0.1:3000/",
     )
@@ -91,11 +91,11 @@ def test_local_runtime_card_round_trips_service_configuration() -> None:
 
 def test_health_and_secrets_configuration_round_trips() -> None:
     """The typed card selectors leave provider and requirement configuration available."""
-    health = HealthCollector(name="verify", report_path="reports/checks.json")
-    presence = SecretPresenceCollector(name="required-secrets")
-    secret = SecretRequirement(name="SERVICE_KEY", environment="production")
+    health = HealthCollector(identifier="verify", report_path="reports/checks.json")
+    presence = SecretPresenceCollector(identifier="required-secrets")
+    secret = SecretRequirement(identifier="SERVICE_KEY", environment="production")
     manifest = Manifest(
-        manifest_id="api",
+        identifier="api",
         card_types=[],
         collectors=[health, presence],
         secrets=[secret],
@@ -115,32 +115,32 @@ def test_health_collection_rejects_invalid_report_configuration() -> None:
     with pytest.raises(ValidationError, match="Field required"):
         HealthCollector.model_validate({"name": "verify"})
     with pytest.raises(ValidationError, match="relative file path"):
-        HealthCollector(name="verify", report_path="../checks.json")
+        HealthCollector(identifier="verify", report_path="../checks.json")
     with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
         GitHubDeliveryCollector.model_validate({"name": "build", "report_path": "checks.json"})
-    health = HealthCollector(name="verify", report_path="checks.json")
-    with pytest.raises(ValidationError, match="stable manifest_id"):
+    health = HealthCollector(identifier="verify", report_path="checks.json")
+    with pytest.raises(ValidationError, match="stable manifest identifier"):
         Manifest(collectors=[health])
 
 
 def test_secret_requirements_are_names_only_and_environment_scoped() -> None:
     """A collector can only observe declared names, with one requirement per environment."""
-    secret = SecretRequirement(name="SERVICE_KEY", environment="production")
-    presence = SecretPresenceCollector(name="required-secrets")
+    secret = SecretRequirement(identifier="SERVICE_KEY", environment="production")
+    presence = SecretPresenceCollector(identifier="required-secrets")
     env_name = "SERVICE_KEY"
 
     with pytest.raises(ValidationError, match="requires secret declarations"):
-        Manifest(manifest_id="api", collectors=[presence])
-    with pytest.raises(ValidationError, match="stable manifest_id"):
+        Manifest(identifier="api", collectors=[presence])
+    with pytest.raises(ValidationError, match="stable manifest identifier"):
         Manifest(secrets=[secret])
     with pytest.raises(ValidationError, match="at most one secret-presence collector"):
         Manifest(
-            manifest_id="api",
+            identifier="api",
             secrets=[secret],
-            collectors=[presence, SecretPresenceCollector(name="other-secrets")],
+            collectors=[presence, SecretPresenceCollector(identifier="other-secrets")],
         )
     with pytest.raises(ValidationError, match="unique within an environment"):
-        Manifest(manifest_id="api", secrets=[secret, secret])
+        Manifest(identifier="api", secrets=[secret, secret])
     with pytest.raises(ValidationError, match="Input should be None"):
         SecretPresenceCollector.model_validate({"name": "required-secrets", "token_env": env_name})
     with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
@@ -148,15 +148,18 @@ def test_secret_requirements_are_names_only_and_environment_scoped() -> None:
             {"name": "SERVICE_KEY", "environment": "production", "value": "unexpected"}
         )
     with pytest.raises(ValidationError, match="string_pattern_mismatch"):
-        SecretRequirement(name="invalid key", environment="production")
+        SecretRequirement(identifier="invalid key", environment="production")
     with pytest.raises(ValidationError, match="string_pattern_mismatch"):
-        SecretRequirement(name="SERVICE_KEY", environment="there and back")
+        SecretRequirement(identifier="SERVICE_KEY", environment="there and back")
 
     assert (
         len(
             Manifest(
-                manifest_id="api",
-                secrets=[secret, SecretRequirement(name=secret.name, environment="staging")],
+                identifier="api",
+                secrets=[
+                    secret,
+                    SecretRequirement(identifier=secret.identifier, environment="staging"),
+                ],
             ).secrets
         )
         == 2
@@ -181,17 +184,17 @@ def test_nested_secret_validation_errors_hide_rejected_values() -> None:
 def test_setting_collector_round_trips_public_names() -> None:
     """A Setting collector can map a source name to a canonical variable."""
     collector = SettingsCollector(
-        name="api-helm",
+        identifier="api-helm",
         report_path="reports/helm.json",
         public_env_vars={"HTTP_PORT": "PORT"},
     )
-    manifest = Manifest(manifest_id="api", collectors=[collector], card_types=[CardType.SETTING])
+    manifest = Manifest(identifier="api", collectors=[collector], card_types=[CardType.SETTING])
     payload = manifest.to_dict()
     assert payload["cardTypes"] == ["secrets"]
     assert payload["collectors"][0]["publicEnvVars"] == {"HTTP_PORT": "PORT"}
     assert Manifest.model_validate(payload).collectors == [collector]
 
-    with pytest.raises(ValidationError, match="stable manifest_id"):
+    with pytest.raises(ValidationError, match="stable manifest identifier"):
         Manifest(collectors=[collector])
     with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
         JUnitCollector.model_validate({"name": "api-tests", "public_env_vars": {"PORT": "PORT"}})

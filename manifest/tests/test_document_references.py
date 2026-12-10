@@ -27,21 +27,21 @@ def test_typed_references_emit_existing_wire_identifiers(tmp_path: Path) -> None
         """from scryr import (
     Connection, ConnectionType, Diagram, DiagramRef, Forge, ForgeRef, Manifest, ManifestRef
 )
-tools = Forge(name="Tools")
-child = Diagram(name="Child Display Name")
+tools = Forge(identifier="Tools")
+child = Diagram(title="Child Display Name")
 api = Manifest(
-    name="API", forges=[tools, ForgeRef(name="Later Forge")], connections=[
+    title="API", forges=[tools, ForgeRef(identifier="Later Forge")], connections=[
         Connection(target=child, kind=ConnectionType.contains_diagram),
         Connection(
             target=DiagramRef(identifier="later-child"), kind=ConnectionType.contains_diagram
         ),
-        Connection(target=ManifestRef(name="Later Block")),
+        Connection(target=ManifestRef(identifier="later-block")),
     ],
 )
-later = Manifest(name="Later Block")
-later_forge = Forge(name="Later Forge")
-later-child = Diagram(name="Later Display Name")
-by_query = Diagram(query=Diagram.Query(name="API"))
+later = Manifest(identifier="later-block", title="Later Block")
+later_forge = Forge(identifier="Later Forge")
+later-child = Diagram(title="Later Display Name")
+by_query = Diagram(query=Diagram.Query(title="API"))
 explicit = Diagram(manifests=[api])
 """
     )
@@ -60,10 +60,13 @@ explicit = Diagram(manifests=[api])
 @pytest.mark.parametrize(
     ("declaration", "message"),
     [
-        ('forges=[ForgeRef(name="Missing")]', "Block 'API' references unknown forge 'Missing'"),
-        ('forges=[Forge(name="Private")]', "Block 'API' references unknown forge 'Private'"),
         (
-            'connections=[Connection(target=ManifestRef(name="Missing"))]',
+            'forges=[ForgeRef(identifier="Missing")]',
+            "Block 'API' references unknown forge 'Missing'",
+        ),
+        ('forges=[Forge(identifier="Private")]', "Block 'API' references unknown forge 'Private'"),
+        (
+            'connections=[Connection(target=ManifestRef(identifier="Missing"))]',
             "Block 'API' references unknown manifest 'Missing'",
         ),
         (
@@ -71,7 +74,7 @@ explicit = Diagram(manifests=[api])
             "Block 'API' references unknown diagram 'missing'",
         ),
         (
-            'connections=[Connection(target=Diagram(name="Hidden"), kind=kind)]',
+            'connections=[Connection(target=Diagram(title="Hidden"), kind=kind)]',
             "Block 'API' needs one public binding for diagram 'Hidden'",
         ),
         (
@@ -89,8 +92,8 @@ def test_unresolved_reference_names_inline_declaring_block(
         "from scryr import (Connection, ConnectionType, Diagram, DiagramRef, Forge, ForgeRef, "
         "Manifest, ManifestRef)\n"
         "kind = ConnectionType.contains_diagram\n"
-        'alias = other = Diagram(name="Ambiguous")\n'
-        f'main = Diagram(manifests=[Manifest(name="API", {declaration})])\n'
+        'alias = other = Diagram(title="Ambiguous")\n'
+        f'main = Diagram(manifests=[Manifest(title="API", {declaration})])\n'
     )
     with pytest.raises(ValueError, match=message):
         run_manifest_file(path)
@@ -101,7 +104,7 @@ def test_diagram_reference_requires_diagram_connection_kind() -> None:
     with pytest.raises(ValidationError, match=r"requires ConnectionType\.contains_diagram"):
         Connection(target=DiagramRef(identifier="child"))
     with pytest.raises(ValidationError, match=r"requires ConnectionType\.contains_diagram"):
-        Connection(target=Diagram(name="Child"))
+        Connection(target=Diagram(title="Child"))
 
 
 @pytest.mark.parametrize(
@@ -137,9 +140,13 @@ def test_wire_names_hydrate_typed_references() -> None:
         ],
     }
     for block in (Manifest.model_validate(wire), Manifest.model_validate_json(json.dumps(wire))):
-        assert block.forges == [ForgeRef(name="Tools")]
-        assert [edge.target for edge in block.connections if isinstance(edge, Connection)] == [
-            ManifestRef(name="API"),
-            DiagramRef(identifier="detail"),
+        assert block.forges == [ForgeRef(identifier="Tools")]
+        manifest, diagram = [
+            edge.target for edge in block.connections if isinstance(edge, Connection)
         ]
-        assert block.to_dict()["forges"] == ["Tools"]
+        assert isinstance(manifest, ManifestRef)
+        assert manifest.identifier == "API"
+        assert isinstance(diagram, DiagramRef)
+        assert diagram.identifier == "detail"
+        assert block.to_dict()["forges"] == wire["forges"]
+        assert [edge["target"] for edge in block.to_dict()["connections"]] == ["API", "detail"]

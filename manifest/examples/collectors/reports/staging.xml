@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="orders" tests="2" failures="1" errors="0" skipped="0" time="0.06">
+  <testcase classname="orders" name="creates_order" time="0.02"/>
+  <testcase classname="orders" name="rejects_empty_order" time="0.04">
+    <failure message="Expected HTTP 400, got HTTP 500">Empty order validation failed.</failure>
+  </testcase>
+</testsuite>

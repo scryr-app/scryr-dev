@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { definitionAt, definitionNavigation } from "./definitionNavigation";
 
 const source = [
-	'web = Manifest(name="Web", connections=[Connection(target=ManifestRef(name="API"))])',
-	'api = Manifest(name="API")',
+	'web = Manifest(title="Web", connections=[Connection(target=ManifestRef(identifier="orders-api"))])',
+	'api = Manifest(identifier="orders-api", title="Orders API")',
 	"diagram = Diagram(manifests=[web, api])",
 ].join("\n");
 
@@ -20,35 +20,72 @@ describe("same-file definitions", () => {
 		const state = editorState();
 		const target = source.indexOf("api =");
 		expect(definitionAt(state, source.lastIndexOf("api") + 1)).toBe(target);
-		expect(definitionAt(state, source.indexOf('"API"') + 2)).toBe(target);
+		expect(definitionAt(state, source.indexOf('"orders-api"') + 2)).toBe(target);
 	});
 
 	it("resolves a connection against the current unsaved document", () => {
 		const original = editorState();
 		const insert = "# Unsaved change\n\n";
 		const state = original.update({ changes: { from: 0, insert } }).state;
-		expect(definitionAt(state, insert.length + source.indexOf('"API"') + 2)).toBe(
+		expect(definitionAt(state, insert.length + source.indexOf('"orders-api"') + 2)).toBe(
 			insert.length + source.indexOf("api ="),
 		);
 	});
 
-	it("leaves duplicate and missing connection names unresolved", () => {
-		const position = source.indexOf('"API"') + 2;
+	it("leaves duplicate and missing connection identifiers unresolved", () => {
+		const position = source.indexOf('"orders-api"') + 2;
 		expect(
-			definitionAt(editorState(source + '\nother = Manifest(name="API")'), position),
+			definitionAt(editorState(source + '\nother = Manifest(identifier="orders-api")'), position),
 		).toBeNull();
 		expect(
 			definitionAt(
-				editorState(source.replace('api = Manifest(name="API")', 'api = Manifest(name="Other")')),
+				editorState(
+					source.replace(
+						'api = Manifest(identifier="orders-api"',
+						'api = Manifest(identifier="other"',
+					),
+				),
 				position,
 			),
 		).toBeNull();
 	});
 
+	it("prefers a stable identifier over a matching title", () => {
+		const prefix = 'other = Manifest(title="orders-api")\n';
+		const doc = prefix + source;
+		const position = prefix.length + source.indexOf('"orders-api"') + 2;
+		expect(definitionAt(editorState(doc), position)).toBe(doc.indexOf("api ="));
+	});
+
+	it("resolves identifiers from the old label keyword in saved source", () => {
+		const legacy = source.replaceAll("identifier=", "label=");
+		expect(definitionAt(editorState(legacy), legacy.indexOf('"orders-api"') + 2)).toBe(
+			legacy.indexOf("api ="),
+		);
+	});
+
+	it("falls back to a title and preserves title-based navigation in old sources", () => {
+		const position = source.indexOf('"orders-api"') + 2;
+		const fallback = source.replace(
+			'identifier="orders-api", title="Orders API"',
+			'title="orders-api"',
+		);
+		expect(definitionAt(editorState(fallback), position)).toBe(fallback.indexOf("api ="));
+
+		const legacy = [
+			'web = Manifest(name="Web", connections=[Connection(target=ManifestRef(name="API"))])',
+			'other = Manifest(identifier="API", title="Other")',
+			'api = Manifest(name="API")',
+		].join("\n");
+		expect(definitionAt(editorState(legacy), legacy.indexOf('"API"') + 2)).toBe(
+			legacy.indexOf("api ="),
+		);
+	});
+
 	it("ignores ordinary strings and keyword argument names", () => {
-		const doc = source + '\nname = "API"\nManifest(name="api")';
+		const doc = source + '\nlabel = "API"\nManifest(title="api")';
 		expect(definitionAt(editorState(doc), doc.lastIndexOf('"api"') + 2)).toBeNull();
-		expect(definitionAt(editorState(doc), doc.lastIndexOf("name=") + 1)).toBeNull();
+		expect(definitionAt(editorState(doc), doc.lastIndexOf("title=") + 1)).toBeNull();
 	});
 });
 
@@ -72,7 +109,7 @@ describe("definition navigation gestures", () => {
 	it("jumps from the modified mouse location even when the cursor is elsewhere", () => {
 		view = new EditorView({ state: editorState(), parent: document.body });
 		// jsdom has no screen layout. Only substitute the pointer-to-document hit test.
-		vi.spyOn(view, "posAtCoords").mockReturnValue(source.indexOf('"API"') + 2);
+		vi.spyOn(view, "posAtCoords").mockReturnValue(source.indexOf('"orders-api"') + 2);
 		const mac = /Mac/.test(navigator.platform);
 		const event = new MouseEvent("mousedown", {
 			metaKey: mac,

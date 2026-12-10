@@ -11,13 +11,14 @@ import {
 	selectedMapEquals,
 	selectedMapFromScryrMap,
 } from "@/graphql/diagramNavigation";
+import { diagramEnvironment, environmentLabels } from "@/graphql/diagramEnvironment";
 import {
 	ConnectionType,
 	type GetBlocksQuery,
 	useGetActiveCollectorManifestIdsQuery,
 	useGetScryrMapsQuery,
 } from "@/graphql/generated";
-import { useSelectedMap } from "@/graphql/sampleStore";
+import type { SelectedMap } from "@/graphql/sampleStore";
 import { useBlocksData } from "@/graphql/useBlocksData";
 import { EditorScope } from "@/graphql/useManifestEditor";
 import { currentTheme } from "@/theme/theme";
@@ -33,6 +34,7 @@ import {
 import { MapConnection, useReducedConnectionMotion } from "./MapConnection";
 import { MapFloor } from "./MapFloor";
 import { MapOverview } from "./MapOverview";
+import { useMapPane } from "./mapPane";
 import { getRegionColor } from "./mapColors";
 import { Region, Sign } from "./Region";
 import { useConnectionHover } from "./useConnectionHover";
@@ -214,6 +216,8 @@ function MapBlocks({
 	);
 
 	const { registerCards } = useCardFocus();
+	const { id: pane, navigation, camera } = useMapPane();
+	const environment = diagramEnvironment(currentDiagram?.scryIdentifier ?? null);
 	const focusCards = useMemo(
 		() =>
 			blocks.flatMap((block, index) => {
@@ -221,15 +225,18 @@ function MapBlocks({
 				if (!nodeById.has(blockId)) return [];
 				const color = currentTheme.getBlockColorByIndex(index);
 				return identifyCards(block.cards, block.connectionDetails).map(({ key, label }) => ({
-					id: getFocusCardId(blockId, key),
+					id: getFocusCardId(blockId, key, pane),
 					blockId,
 					label,
 					color,
+					pane,
+					environment: environment && environmentLabels[environment],
 				}));
 			}),
-		[blocks, nodeById],
+		[blocks, nodeById, pane, environment],
 	);
-	useEffect(() => registerCards(focusCards), [focusCards, registerCards]);
+	useEffect(() => registerCards(focusCards, pane), [focusCards, registerCards, pane]);
+	useEffect(() => () => registerCards([], pane), [registerCards, pane]);
 
 	return (
 		<>
@@ -276,7 +283,9 @@ function MapBlocks({
 							onShowVerificationConnection({ source: blockName, target })
 						}
 						diagramCatalog={
-							currentDiagram && diagrams ? { parent: currentDiagram, diagrams, view } : undefined
+							currentDiagram && diagrams
+								? { parent: currentDiagram, diagrams, view, navigation, camera }
+								: undefined
 						}
 					/>
 				);
@@ -286,13 +295,15 @@ function MapBlocks({
 }
 
 export function MapDisplay({
+	selected: requestedMap,
 	onLoadingChange,
 	onDiagramReady,
 }: {
+	selected: SelectedMap;
 	onLoadingChange: (loading: boolean) => void;
-	onDiagramReady: (map: ReturnType<typeof useSelectedMap>) => void;
+	onDiagramReady: (map: SelectedMap) => void;
 }) {
-	const requestedMap = useSelectedMap();
+	const { id: pane, navigation } = useMapPane();
 	const [selection, setSelection] = useState<{
 		map: typeof requestedMap;
 		connection: Connection;
@@ -313,6 +324,7 @@ export function MapDisplay({
 			requestedMap.key ||
 			(diagrams && !diagrams.some((map) => map.isChildDiagram)),
 		),
+		!pane,
 	);
 	const requestedDiagram = diagrams?.find((map) =>
 		selectedMapEquals(selectedMapFromScryrMap(map), requestedMap),
@@ -355,12 +367,13 @@ export function MapDisplay({
 	const layoutView = ready?.view;
 	const { registerCards, closeFocus } = useCardFocus();
 	useEffect(() => {
-		window.addEventListener("scryr-enter-child", closeFocus);
-		return () => window.removeEventListener("scryr-enter-child", closeFocus);
-	}, [closeFocus]);
+		const events = navigation?.events ?? window;
+		events.addEventListener("scryr-enter-child", closeFocus);
+		return () => events.removeEventListener("scryr-enter-child", closeFocus);
+	}, [navigation, closeFocus]);
 	useEffect(() => {
-		if (error || layoutError || (!isLoading && blocks.length === 0)) registerCards([]);
-	}, [error, layoutError, isLoading, blocks.length, registerCards]);
+		if (error || layoutError || (!isLoading && blocks.length === 0)) registerCards([], pane);
+	}, [error, layoutError, isLoading, blocks.length, registerCards, pane]);
 
 	const loading =
 		!error &&

@@ -26,17 +26,17 @@ from scryr.delivery import (
 def delivery() -> GitHubDelivery:
     """A source definition contains selectors, never live data or credentials."""
     return GitHubDelivery(
-        repository=GitHubRepository(owner="example", name="payments"),
+        repository=GitHubRepository(owner="example", identifier="payments"),
         builds=ActionsBuildSource(
-            workflow=".github/workflows/build.yml", artifact_names=["payments"]
+            workflow=".github/workflows/build.yml", artifact_identifiers=["payments"]
         ),
         environments=[
             DeliveryEnvironment(
-                name="production",
+                identifier="production",
                 deployments=GitHubDeploymentSource(environment="production"),
                 runtime=ActionsReportSource(
                     workflow=".github/workflows/runtime.yml",
-                    artifact_name="runtime",
+                    artifact_identifier="runtime",
                     report_schema=DeliveryReportSchema.runtime,
                 ),
             ),
@@ -46,19 +46,19 @@ def delivery() -> GitHubDelivery:
 
 def test_delivery_roundtrip_and_legacy_default() -> None:
     """Wire aliases survive Python JSON reconstruction without executing tools."""
-    manifest = Manifest(name="Payments", manifest_id="payments", delivery=delivery())
+    manifest = Manifest(title="Payments", identifier="payments", delivery=delivery())
     encoded = manifest.model_dump_json()
     wire = json.loads(encoded)
     assert wire["delivery"]["builds"]["artifactNames"] == ["payments"]
     assert wire["delivery"]["environments"][0]["runtime"]["schema"] == "scryr.runtime.v1"
     assert Manifest.model_validate_json(encoded).delivery == manifest.delivery
-    assert Manifest(name="Legacy").delivery is None
+    assert Manifest(title="Legacy").delivery is None
 
 
 def test_collection_roundtrip() -> None:
     """Only declared collectors and their credential references are serialized."""
-    entry = GitHubDeliveryCollector(name="ci", every_seconds=900, token_env="SCRYR_GH_TOKEN")  # noqa: S106 - env name
-    service = Manifest(manifest_id="ci", delivery=delivery(), collectors=[entry])
+    entry = GitHubDeliveryCollector(identifier="ci", every_seconds=900, token_env="SCRYR_GH_TOKEN")  # noqa: S106 - env name
+    service = Manifest(identifier="ci", delivery=delivery(), collectors=[entry])
     wire = service.model_dump(mode="json")
     assert wire["collectors"] == [
         {
@@ -71,9 +71,9 @@ def test_collection_roundtrip() -> None:
     assert Manifest.model_validate(wire).collectors == [entry]
     assert "collectors" not in Manifest().model_dump()
     with pytest.raises(ValidationError, match="unique"):
-        Manifest(manifest_id="ci", delivery=delivery(), collectors=[entry, entry])
+        Manifest(identifier="ci", delivery=delivery(), collectors=[entry, entry])
     with pytest.raises(ValidationError, match="delivery configuration"):
-        Manifest(manifest_id="ci", collectors=[entry])
+        Manifest(identifier="ci", collectors=[entry])
 
 
 def test_invalid_collection_settings() -> None:
@@ -85,8 +85,8 @@ def test_invalid_collection_settings() -> None:
 
 def test_delivery_requires_stable_identity() -> None:
     """Operational evidence must not be attached by mutable block display name."""
-    with pytest.raises(ValidationError, match="stable manifest_id"):
-        Manifest(name="Payments", delivery=delivery())
+    with pytest.raises(ValidationError, match="stable manifest identifier"):
+        Manifest(title="Payments", delivery=delivery())
 
 
 def test_delivery_owns_typed_tasks_and_legacy_defaults() -> None:
@@ -128,7 +128,7 @@ def test_report_schema_enum_preserves_wire_values() -> None:
 def test_invalid_repository_selectors(owner: str) -> None:
     """Repository selectors cannot introduce CLI options or URL path segments."""
     with pytest.raises(ValidationError):
-        GitHubRepository(owner=owner, name="payments")
+        GitHubRepository(owner=owner, identifier="payments")
 
 
 def test_invalid_evidence_bindings() -> None:
@@ -142,15 +142,15 @@ def test_invalid_evidence_bindings() -> None:
         )
     with pytest.raises(ValidationError, match="must match"):
         DeliveryEnvironment(
-            name="production", deployments=GitHubDeploymentSource(environment="staging")
+            identifier="production", deployments=GitHubDeploymentSource(environment="staging")
         )
     with pytest.raises(ValidationError, match=r"scryr\.runtime\.v1"):
         DeliveryEnvironment(
-            name="production",
+            identifier="production",
             deployments=GitHubDeploymentSource(environment="production"),
             runtime=ActionsReportSource(
                 workflow=".github/workflows/runtime.yml",
-                artifact_name="runtime",
+                artifact_identifier="runtime",
                 report_schema=DeliveryReportSchema.compatibility,
             ),
         )
@@ -167,10 +167,10 @@ def test_unknown_fields_and_credentials_are_rejected() -> None:
 def test_runtime_report_is_typed_and_versioned() -> None:
     """Workflows can emit validated camelCase reports without hand-writing dictionaries."""
     workload = DeliveryRuntimeWorkload(
-        name="api", artifact_digest="sha256:" + "a" * 64, replicas=3, ready_replicas=2
+        identifier="api", artifact_digest="sha256:" + "a" * 64, replicas=3, ready_replicas=2
     )
     report = DeliveryRuntimeEvidence(
-        manifest_id="payments",
+        manifest_identifier="payments",
         environment="production",
         deployment_id="123",
         configuration_revision="config-1",
@@ -184,7 +184,7 @@ def test_runtime_report_is_typed_and_versioned() -> None:
     assert DeliveryRuntimeEvidence.model_validate_json(report.model_dump_json()) == report
     with pytest.raises(ValidationError, match="cannot exceed"):
         DeliveryRuntimeWorkload(
-            name="api", artifact_digest="sha256:" + "a" * 64, replicas=1, ready_replicas=2
+            identifier="api", artifact_digest="sha256:" + "a" * 64, replicas=1, ready_replicas=2
         )
     wire["observedAt"] = "2026-11-04T12:00:00"
     with pytest.raises(ValidationError, match="timezone"):

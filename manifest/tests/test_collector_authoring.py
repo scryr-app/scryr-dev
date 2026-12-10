@@ -26,37 +26,41 @@ from scryr import (
 @pytest.mark.parametrize(
     ("declaration", "provider", "options"),
     [
-        (GitHubDeliveryCollector(name="demo"), "github-delivery", {}),
+        (GitHubDeliveryCollector(identifier="demo"), "github-delivery", {}),
         (
-            HealthCollector(name="demo", report_path="health.json"),
+            HealthCollector(identifier="demo", report_path="health.json"),
             "health",
             {"reportPath": "health.json"},
         ),
-        (JUnitCollector(name="demo"), "junit", {}),
-        (K6Collector(name="demo"), "k6", {}),
-        (SecretPresenceCollector(name="demo"), "secret-presence", {}),
+        (JUnitCollector(identifier="demo"), "junit", {}),
+        (K6Collector(identifier="demo"), "k6", {}),
+        (SecretPresenceCollector(identifier="demo"), "secret-presence", {}),
         (
             SettingsCollector(
-                name="demo", report_path="settings.json", public_env_vars={"HOST": "HOST"}
+                identifier="demo", report_path="settings.json", public_env_vars={"HOST": "HOST"}
             ),
             "settings",
             {"reportPath": "settings.json", "publicEnvVars": {"HOST": "HOST"}},
         ),
-        (TrivyCollector(name="demo"), "trivy", {}),
+        (TrivyCollector(identifier="demo"), "trivy", {}),
         (
-            SARIFCollector(name="demo", report_path="report.sarif"),
+            SARIFCollector(identifier="demo", report_path="report.sarif"),
             "sarif",
             {"reportPath": "report.sarif"},
         ),
         (
-            CycloneDXCollector(name="demo", report_path="bom.json"),
+            CycloneDXCollector(identifier="demo", report_path="bom.json"),
             "cyclonedx",
             {"reportPath": "bom.json"},
         ),
-        (SPDXCollector(name="demo", report_path="bom.json"), "spdx", {"reportPath": "bom.json"}),
+        (
+            SPDXCollector(identifier="demo", report_path="bom.json"),
+            "spdx",
+            {"reportPath": "bom.json"},
+        ),
         (
             GitHubVulnerabilitiesCollector(
-                name="demo", github_alerts=GitHubAlertStream.code_scanning
+                identifier="demo", github_alerts=GitHubAlertStream.code_scanning
             ),
             "github-vulnerabilities",
             {"githubAlerts": "code-scanning"},
@@ -82,10 +86,10 @@ def test_collector_options_in_manifest_round_trip() -> None:
     """A prebuilt list of JUnit declarations preserves scheduling and labels after export."""
     suites: list[CollectorDeclaration] = [
         JUnitCollector(
-            name="demo", report_path="test/report.xml", label="Unit tests", every_seconds=300
+            identifier="demo", report_path="test/report.xml", title="Unit tests", every_seconds=300
         )
     ]
-    manifest = Manifest(name="Service", manifest_id="demo", collectors=suites)
+    manifest = Manifest(title="Service", identifier="demo", collectors=suites)
     wire = manifest.model_dump(mode="json")
     assert wire["collectors"] == [
         {
@@ -99,6 +103,10 @@ def test_collector_options_in_manifest_round_trip() -> None:
     ]
     restored = Manifest.model_validate(wire)
     assert isinstance(restored.collectors[0], JUnitCollector)
+    assert restored.title == "Service"
+    assert restored.identifier == "demo"
+    assert restored.collectors[0].identifier == "demo"
+    assert restored.collectors[0].title == "Unit tests"
     assert restored.model_dump(mode="json") == wire
 
 
@@ -107,7 +115,7 @@ def test_metrics_declaration_accepts_its_serialized_form() -> None:
     from scryr import MetricsCollector, PrometheusSource
 
     declaration = MetricsCollector.http(
-        name="http",
+        identifier="http",
         source=PrometheusSource(endpoint="http://localhost:9090"),
         environment="test",
         job="api",

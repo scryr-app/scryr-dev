@@ -1,7 +1,11 @@
 import { ArrowLeft, Maximize2, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useCardFocus } from "./CardFocusContext";
+import { type FocusCard, useCardFocus } from "./CardFocusContext";
 import styles from "./CardFocusView.module.css";
+
+function focusBlockLabel(card: FocusCard) {
+	return card.environment ? `${card.blockId} (${card.environment})` : card.blockId;
+}
 
 export function CardFocusView() {
 	const { focusedIds } = useCardFocus();
@@ -26,7 +30,7 @@ function OpenCardFocusView() {
 	const available = cards.filter(
 		(card) =>
 			!focusedIds.includes(card.id) &&
-			`${card.label} ${card.blockId}`.toLowerCase().includes(query.toLowerCase()),
+			`${card.label} ${focusBlockLabel(card)}`.toLowerCase().includes(query.toLowerCase()),
 	);
 
 	useEffect(() => {
@@ -145,7 +149,7 @@ function OpenCardFocusView() {
 								>
 									<Plus size={16} />
 									<span>
-										{card.blockId} — {card.label}
+										{focusBlockLabel(card)} — {card.label}
 									</span>
 								</button>
 							</li>
@@ -160,14 +164,14 @@ function OpenCardFocusView() {
 				{selected.map((card) => (
 					<li key={card.id} className={styles.chip} data-expanded={expandedId === card.id}>
 						<span className={styles.swatch} style={{ backgroundColor: card.color }} />
-						<span className={styles.cardLabel} title={`${card.blockId} — ${card.label}`}>
-							{card.blockId} — {card.label}
+						<span className={styles.cardLabel} title={`${focusBlockLabel(card)} — ${card.label}`}>
+							{focusBlockLabel(card)} — {card.label}
 						</span>
 						{focusedIds.length > 1 && !expandedId && (
 							<button
 								type="button"
 								data-expand-card={card.id}
-								aria-label={`Expand ${card.blockId} — ${card.label}`}
+								aria-label={`Expand ${focusBlockLabel(card)} — ${card.label}`}
 								onClick={() => expandCard(card.id)}
 							>
 								<Maximize2 size={16} />
@@ -175,7 +179,7 @@ function OpenCardFocusView() {
 						)}
 						<button
 							type="button"
-							aria-label={`Remove ${card.blockId} — ${card.label} from focus`}
+							aria-label={`Remove ${focusBlockLabel(card)} — ${card.label} from focus`}
 							onClick={() => {
 								removeCard(card.id);
 								addButton.current?.focus();

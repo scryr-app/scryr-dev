@@ -7,12 +7,12 @@ function spelling(state: EditorState, node: SyntaxNode | null | undefined) {
 	return node ? state.sliceDoc(node.from, node.to) : "";
 }
 
-function keywordValue(state: EditorState, node: SyntaxNode, keyword: string) {
+function keywordValue(state: EditorState, node: SyntaxNode, ...keywords: string[]) {
 	const operator = node.prevSibling;
 	return (
 		node.parent?.name === "ArgList" &&
 		operator?.name === "AssignOp" &&
-		spelling(state, operator.prevSibling) === keyword
+		keywords.includes(spelling(state, operator.prevSibling))
 	);
 }
 
@@ -20,27 +20,47 @@ function callName(state: EditorState, node: SyntaxNode | null | undefined) {
 	return node?.name === "CallExpression" ? spelling(state, node.firstChild) : undefined;
 }
 
-function literalName(state: EditorState, node: SyntaxNode) {
-	// Only plain literals have an unambiguous name without evaluating Python.
+function literalValue(state: EditorState, node: SyntaxNode) {
+	// Only plain literals have an unambiguous value without evaluating Python.
 	const match = /^(?:"([^"\\\r\n]*)"|'([^'\\\r\n]*)')$/.exec(spelling(state, node));
 	return match?.[1] ?? match?.[2];
 }
 
-function connectionName(state: EditorState, node: SyntaxNode) {
+function connectionReference(state: EditorState, node: SyntaxNode) {
+	const value = literalValue(state, node);
+	if (value === undefined) return undefined;
 	const call = node.parent?.parent;
-	if (keywordValue(state, node, "name") && callName(state, call) === "ManifestRef") {
-		return literalName(state, node);
+	if (callName(state, call) === "ManifestRef") {
+		if (keywordValue(state, node, "identifier", "label")) return { value, preferIdentifier: true };
+		if (keywordValue(state, node, "name")) return { value, preferIdentifier: false };
 	}
 	const list = call?.parent;
 	if (
-		keywordValue(state, node, "name") &&
+		keywordValue(state, node, "title", "name") &&
 		callName(state, call) === "Manifest" &&
 		list?.name === "ArrayExpression" &&
 		keywordValue(state, list, "connections") &&
 		callName(state, list.parent?.parent) === "Manifest"
 	) {
-		return literalName(state, node);
+		return { value, preferIdentifier: false };
 	}
+}
+
+function referenceMatch(
+	state: EditorState,
+	manifest: SyntaxNode | null,
+	reference: { value: string; preferIdentifier: boolean },
+) {
+	if (callName(state, manifest) !== "Manifest") return 0;
+	const matching = manifest?.lastChild
+		?.getChildren("String")
+		.filter((arg) => literalValue(state, arg) === reference.value);
+	if (
+		reference.preferIdentifier &&
+		matching?.some((arg) => keywordValue(state, arg, "identifier", "label", "manifest_id"))
+	)
+		return 2;
+	return matching?.some((arg) => keywordValue(state, arg, "title", "name")) ? 1 : 0;
 }
 
 export function definitionAt(state: EditorState, pos: number): number | null {
@@ -48,8 +68,8 @@ export function definitionAt(state: EditorState, pos: number): number | null {
 	if (!tree) return null;
 	const right = tree.resolveInner(pos, 1);
 	const node = ["VariableName", "String"].includes(right.name) ? right : tree.resolveInner(pos, -1);
-	const block = node.name === "String" ? connectionName(state, node) : undefined;
-	if (block === undefined && node.name !== "VariableName") return null;
+	const reference = node.name === "String" ? connectionReference(state, node) : undefined;
+	if (reference === undefined && node.name !== "VariableName") return null;
 	if (node.nextSibling?.name === "AssignOp") return null;
 
 	// Top-level bindings only. A nested scope can shadow the same spelling.
@@ -63,6 +83,7 @@ export function definitionAt(state: EditorState, pos: number): number | null {
 
 	const name = spelling(state, node);
 	let target: number | null = null;
+	let priority = 0;
 	for (const statement of tree.topNode.getChildren("AssignStatement")) {
 		const binding = statement.firstChild;
 		const operator = statement.getChild("AssignOp");
@@ -72,20 +93,12 @@ export function definitionAt(state: EditorState, pos: number): number | null {
 			(operator.prevSibling?.from !== binding.from && operator.prevSibling?.name !== "TypeDef")
 		)
 			continue;
-		if (block === undefined) {
-			if (binding.from >= node.from || spelling(state, binding) !== name) continue;
-		} else {
-			const value = operator.nextSibling;
-			if (
-				callName(state, value) !== "Manifest" ||
-				!value?.lastChild
-					?.getChildren("String")
-					.some((arg) => keywordValue(state, arg, "name") && literalName(state, arg) === block)
-			)
-				continue;
-		}
-		if (target !== null) return null;
-		target = binding.from;
+		const match = reference
+			? referenceMatch(state, operator.nextSibling, reference)
+			: Number(binding.from < node.from && spelling(state, binding) === name);
+		if (!match || match < priority) continue;
+		target = match === priority ? null : binding.from;
+		priority = match;
 	}
 	return target;
 }

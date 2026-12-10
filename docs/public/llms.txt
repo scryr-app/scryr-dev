@@ -21,10 +21,10 @@ Try it without a repository by saving this file as `index.scry` in an empty fold
 ```python
 from scryr import Connection, Diagram, Manifest
 
-database = Manifest(name="Database")
-api = Manifest(name="API", connections=[Connection(target=database)])
+database = Manifest(title="Database")
+api = Manifest(title="API", connections=[Connection(target=database)])
 
-architecture = Diagram(name="Quick start", manifests=[api, database])
+architecture = Diagram(title="Quick start", manifests=[api, database])
 ```
 
 Then run:
@@ -39,8 +39,8 @@ Manifest rules:
 - The default entrypoint is `index.scry`.
 - `.scry` is Python syntax and may import `.scry` or `.py` modules.
 - Declare public `Manifest` objects and at least one public `Diagram`.
-- Pass the declared object to Connection(target=...). Use ManifestRef(name=...) for a forward reference.
-- Use stable `manifest_id` values for components that receive operational history.
+- Pass the declared object to Connection(target=...). Use ManifestRef(identifier=...) for a forward reference.
+- Use a `title` for display and a stable `identifier` for components that receive operational history.
 - A `Diagram` uses either explicit manifests or a `ManifestQuery`, never both.
 - Only run trusted manifests because they execute Python code.
 

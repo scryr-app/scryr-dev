@@ -118,6 +118,117 @@ test.afterAll(async () => {
 	);
 });
 
+test("compares deployment scenes with a shared dock and keeps the original canvas", async ({
+	page,
+}) => {
+	await page.addInitScript(() => localStorage.setItem("selectedTheme", "SunkenSanctuary"));
+	const maps = ["staging", "prod"].map((environment) => ({
+		id: `orders@${environment}`,
+		key: `orders@${environment}`,
+		scryIdentifier: `orders@${environment}`,
+		name: "Orders",
+		clerkOrgId: "fixture",
+		orgSlug: null,
+		folderPath: `@${environment}`,
+		fileName: "index.scry",
+		gitCommitSha: null,
+		updatedAt: "",
+		isChildDiagram: false,
+	}));
+	await page.route("**/graphql", async (route) => {
+		const { query, variables } = route.request().postDataJSON();
+		const data = query.includes("GetScryrMaps")
+			? { scryrMaps: maps }
+			: query.includes("GetBlocks")
+				? {
+						blocks: [
+							{
+								...blocks[0],
+								description: `Evidence for ${variables.scryIdentifier}`,
+								connections: [],
+								cards: [
+									infoCard,
+									{
+										__typename: "HealthCard",
+										type: "HEALTH",
+										missingCollectors: [],
+										checks: [],
+										verification: null,
+										performance: null,
+									},
+								],
+							},
+						],
+					}
+				: query.includes("EditorSource")
+					? {
+							manifestDocument: {
+								identifier: variables.identifier,
+								key: variables.identifier,
+								folderPath: "@staging",
+								entrypoint: "index.scry",
+								files: [{ path: "index.scry", content: "# Comparison fixture" }],
+								revision: "fixture",
+								writable: false,
+								local: false,
+							},
+						}
+					: { health: { status: "ok", databaseOk: true } };
+		await route.fulfill({ json: { data } });
+	});
+	await page.goto(`${base}/?diagram=orders%40staging`);
+	await page.getByRole("button", { name: "Hide terminal file" }).click();
+	const compare = page.getByRole("button", { name: "Compare environments" });
+	const originalCanvas = page.locator("canvas").first();
+	await expect(surface(page, "Orders API")).toContainText("Evidence for orders@staging", {
+		timeout: 30_000,
+	});
+	await originalCanvas.evaluate((element) => element.setAttribute("data-original-canvas", ""));
+	await compare.click();
+	await page.getByRole("button", { name: "Prod", exact: true }).click();
+
+	const top = page.getByRole("region", { name: "Prod environment" });
+	const bottom = page.getByRole("region", { name: "Staging environment" });
+	await expect(top.getByRole("region", { name: "Info", exact: true })).toContainText(
+		"Evidence for orders@prod",
+		{
+			timeout: 30_000,
+		},
+	);
+	await expect(bottom.getByRole("region", { name: "Info", exact: true })).toContainText(
+		"Evidence for orders@staging",
+	);
+	await expect(bottom.locator("canvas[data-original-canvas]")).toHaveCount(1);
+	const viewport = page.viewportSize()!;
+	const topBounds = (await top.boundingBox())!;
+	const bottomBounds = (await bottom.boundingBox())!;
+	expect(topBounds.height).toBeCloseTo(viewport.height / 2, 0);
+	expect(bottomBounds.y).toBeCloseTo(topBounds.y + topBounds.height, 0);
+	expect(bottomBounds.height).toBeCloseTo(viewport.height / 2, 0);
+	for (const pane of [top, bottom]) {
+		const canvas = pane.locator("canvas");
+		expect((await canvas.boundingBox())?.height).toBe(viewport.height / 2);
+		const card = pane.getByRole("region", { name: "Info", exact: true });
+		const alpha = await card.evaluate((element) => {
+			const context = document.createElement("canvas").getContext("2d")!;
+			context.fillStyle = getComputedStyle(element).backgroundColor;
+			context.fillRect(0, 0, 1, 1);
+			return context.getImageData(0, 0, 1, 1).data[3];
+		});
+		expect(alpha).toBe(255);
+	}
+
+	await page.getByRole("button", { name: "Tests", exact: true }).click();
+	for (const pane of [top, bottom]) {
+		await expect(pane.getByRole("region", { name: "Tests", exact: true })).toBeVisible();
+	}
+	await compare.click();
+	await page.getByRole("button", { name: "Remove comparison" }).click();
+	await expect(top).toHaveCount(0);
+	await expect(page.locator("canvas[data-original-canvas]")).toHaveCount(1);
+	await expect(page).toHaveURL(/diagram=orders%40staging/);
+});
+
 test("all cards use DOM, reflow in focus, compare, scroll, and return without remounting", async ({
 	page,
 }, testInfo) => {
