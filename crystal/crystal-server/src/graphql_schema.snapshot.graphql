@@ -1725,6 +1725,10 @@ type ScryrMap {
 	"""
 	name: String!
 	"""
+	Appearance preset declared in the diagram source.
+	"""
+	theme: String
+	"""
 	Clerk organization id that owns the uploaded manifest.
 	"""
 	clerkOrgId: String!

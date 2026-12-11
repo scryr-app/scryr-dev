@@ -11,6 +11,7 @@ function diagram(
 		id: scryIdentifier,
 		key: scryIdentifier,
 		name: "Catalog",
+		theme: null,
 		scryIdentifier,
 		clerkOrgId,
 		isChildDiagram,

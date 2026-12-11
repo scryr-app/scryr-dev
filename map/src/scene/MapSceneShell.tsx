@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { useCardFocus } from "@/cards/CardFocusContext";
 import { CardFocusView } from "@/cards/CardFocusView";
 import { MapTray } from "@/cards/MapTray";
@@ -15,7 +15,8 @@ import {
 } from "@/graphql/diagramEnvironment";
 import { useGetScryrMapsQuery } from "@/graphql/generated";
 import { useSelectedMap } from "@/graphql/sampleStore";
-import { useTheme } from "@/theme/theme";
+import { useManifestEditor } from "@/graphql/useManifestEditor";
+import { applyThemePreset, diagramThemeId, type ThemeId, useTheme } from "@/theme/theme";
 import { ComparisonDiagram } from "./ComparisonDiagram";
 import { MapDiagram } from "./MapDiagram";
 import styles from "./MapSceneShell.module.css";
@@ -40,7 +41,24 @@ function MapSceneContent({ header }: MapSceneShellProps) {
 	const selected = useSelectedMap();
 	const { data } = useGetScryrMapsQuery(undefined, { enabled: false });
 	const maps = data?.scryrMaps ?? [];
-	const active = maps.find((map) => (map.scryIdentifier || map.id) === selected.id);
+	const active = maps.find((map) =>
+		selected.id ? (map.scryIdentifier || map.id) === selected.id : map.key === selected.key,
+	);
+	const diagram = selected.id || selected.key;
+	const declaredTheme = active?.theme;
+	const [preview, setPreview] = useState<{
+		diagram: string;
+		theme: ThemeId;
+		member: string;
+		saved?: string | null;
+	}>();
+	const activePreview =
+		preview?.diagram === diagram && preview.saved === declaredTheme ? preview : undefined;
+	if (preview && !activePreview) {
+		setPreview(undefined);
+	}
+	const displayedTheme = activePreview?.theme ?? diagramThemeId(declaredTheme);
+	useLayoutEffect(() => applyThemePreset(displayedTheme), [displayedTheme]);
 	const available = environmentComparison(active, maps);
 	const document =
 		active &&
@@ -61,6 +79,7 @@ function MapSceneContent({ header }: MapSceneShellProps) {
 	);
 	const environment = available?.environment;
 	const [isPyodideOpen, setIsPyodideOpen] = useState(true);
+	const editor = useManifestEditor(isPyodideOpen, activePreview);
 	const [pyodidePanelWidth, setPyodidePanelWidth] = useState(() => {
 		if (typeof window === "undefined") {
 			return 480;
@@ -84,6 +103,7 @@ function MapSceneContent({ header }: MapSceneShellProps) {
 				<div style={chromeStyle}>
 					<ErrorBoundary name="PyodideConsole" fallback={null}>
 						<PyodideConsole
+							editor={editor}
 							isOpen={isPyodideOpen}
 							panelWidth={pyodidePanelWidth}
 							onOpenChange={setIsPyodideOpen}
@@ -122,6 +142,23 @@ function MapSceneContent({ header }: MapSceneShellProps) {
 					<div style={chromeStyle}>
 						<ErrorBoundary name="MapTray" fallback={null}>
 							<MapTray
+								themeOptions={{
+									diagram,
+									onSelect: (theme, member) =>
+										setPreview({ diagram, theme, member, saved: declaredTheme }),
+									source: editor.doc?.writable
+										? {
+												entrypoint: editor.doc.entrypoint,
+												theme: declaredTheme,
+												previewChanged: editor.themePreviewChanged,
+												disabled: editor.running || editor.conflict,
+												update: async (id, member) => {
+													if (editor.dirty) setIsPyodideOpen(true);
+													return editor.updateTheme(id, member);
+												},
+											}
+										: undefined,
+								}}
 								isPyodideOpen={isPyodideOpen}
 								onTogglePyodide={togglePyodide}
 								comparisonCamera={comparison ? comparisonCamera : undefined}

@@ -17,7 +17,7 @@ export type HealthCheckQuery = { health: { status: string, databaseOk: boolean, 
 export type GetScryrMapsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GetScryrMapsQuery = { scryrMaps: Array<{ id: string, key: string, scryIdentifier: string, isChildDiagram: boolean, name: string, clerkOrgId: string, orgSlug: string | null, folderPath: string, fileName: string, gitCommitSha: string | null, updatedAt: string }> };
+export type GetScryrMapsQuery = { scryrMaps: Array<{ id: string, key: string, scryIdentifier: string, isChildDiagram: boolean, name: string, theme: string | null, clerkOrgId: string, orgSlug: string | null, folderPath: string, fileName: string, gitCommitSha: string | null, updatedAt: string }> };
 
 export type GetChildDiagramBlocksQueryVariables = Exact<{
   scryIdentifier: string;
@@ -113,6 +113,7 @@ export const GetScryrMapsDocument = new TypedDocumentString(`
     scryIdentifier
     isChildDiagram
     name
+    theme
     clerkOrgId
     orgSlug
     folderPath

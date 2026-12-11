@@ -83,6 +83,7 @@ CardType = _manifest.CardType
 Connection = _manifest.Connection
 ConnectionType = _manifest.ConnectionType
 Diagram = _manifest.Diagram
+DiagramTheme = _manifest.DiagramTheme
 Forge = _manifest.Forge
 ForgeEnvDirective = _manifest.ForgeEnvDirective
 ForgeTask = _manifest.ForgeTask
@@ -121,6 +122,7 @@ __all__ = [
     "DeploymentTarget",
     "Diagram",
     "DiagramRef",
+    "DiagramTheme",
     "Environment",
     "Forge",
     "ForgeEnvDirective",

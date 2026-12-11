@@ -26,7 +26,8 @@ const LIST_MAPS_SQL: &str = r"
         git_commit_sha,
         updated_at,
         COALESCE(NULLIF(scry_identifier, ''), NULLIF(manifeset_file_name, ''), id)
-            IN (SELECT target FROM children WHERE target IS NOT NULL)
+            IN (SELECT target FROM children WHERE target IS NOT NULL),
+        content ->> '$.diagrams[0].theme'
     FROM maps
     ORDER BY folder_path ASC, file_name ASC, name ASC, updated_at DESC
 ";
@@ -284,6 +285,8 @@ fn turso_manifest_map_row(row: &libsql::Row) -> Result<GeneratedManifestMapRow, 
         row.get::<i64>(10)
             .map_err(|error| format!("Failed to read Turso child diagram flag: {error}"))?
             != 0,
+        row.get::<Option<String>>(11)
+            .map_err(|error| format!("Failed to read Turso diagram theme: {error}"))?,
     ))
 }
 

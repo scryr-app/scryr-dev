@@ -53,6 +53,7 @@ const maps: GetScryrMapsQuery["scryrMaps"] = [
 	...map,
 	clerkOrgId: "org",
 	orgSlug: null,
+	theme: null,
 	gitCommitSha: null,
 	fileName: map.fileName ?? "index.scry",
 	updatedAt: "",

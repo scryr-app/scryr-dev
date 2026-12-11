@@ -1,11 +1,12 @@
 import { LoaderCircle, Play, RefreshCw, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useManifestEditor } from "@/graphql/useManifestEditor";
+import type { useManifestEditor } from "@/graphql/useManifestEditor";
 import { useTheme } from "@/theme/theme";
 import styles from "./PyodideConsole.module.css";
 import { PythonCodeEditor } from "./PythonCodeEditor";
 
 interface PyodideConsoleProps {
+	editor: ReturnType<typeof useManifestEditor>;
 	isOpen: boolean;
 	panelWidth: number;
 	onOpenChange: (isOpen: boolean) => void;
@@ -34,12 +35,12 @@ function constrainPosition(position: PanelPosition, panel: HTMLElement) {
 }
 
 export function PyodideConsole({
+	editor,
 	isOpen,
 	panelWidth,
 	onOpenChange,
 	onPanelWidthChange,
 }: PyodideConsoleProps) {
-	const editor = useManifestEditor(isOpen);
 	const theme = useTheme();
 	const [position, setPosition] = useState<PanelPosition | null>(null);
 	const panelRef = useRef<HTMLElement | null>(null);
@@ -145,7 +146,7 @@ export function PyodideConsole({
 						{editor.doc
 							? [editor.doc.folderPath, editor.doc.entrypoint].filter(Boolean).join("/")
 							: "index.scry"}
-						{editor.dirty ? " *" : ""}
+						{editor.dirty || editor.themePreviewChanged ? " *" : ""}
 					</span>
 				</header>
 				{editor.conflict && (

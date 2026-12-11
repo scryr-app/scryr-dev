@@ -2,7 +2,7 @@ import { autocompletion } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { python } from "@codemirror/lang-python";
 import { indentOnInput } from "@codemirror/language";
-import { Compartment, EditorState } from "@codemirror/state";
+import { Annotation, Compartment, EditorState, Transaction } from "@codemirror/state";
 import {
 	drawSelection,
 	dropCursor,
@@ -17,6 +17,8 @@ import type { Theme } from "@/theme/theme";
 import { definitionNavigation } from "./definitionNavigation";
 import styles from "./PythonCodeEditor.module.css";
 import { createThemeExtensions } from "./pythonEditorTheme";
+
+const syncSource = Annotation.define<boolean>();
 
 interface PythonCodeEditorProps {
 	value: string;
@@ -64,7 +66,10 @@ export const PythonCodeEditor = forwardRef<PythonCodeEditorHandle, PythonCodeEdi
 						override: [pythonEnumCompletionSource],
 					}),
 					EditorView.updateListener.of((update) => {
-						if (update.docChanged) {
+						if (
+							update.docChanged &&
+							!update.transactions.some((transaction) => transaction.annotation(syncSource))
+						) {
 							onChangeRef.current(update.state.doc.toString());
 						}
 					}),
@@ -96,11 +101,26 @@ export const PythonCodeEditor = forwardRef<PythonCodeEditorHandle, PythonCodeEdi
 				return;
 			}
 
+			let from = 0;
+			while (
+				from < currentValue.length &&
+				from < value.length &&
+				currentValue[from] === value[from]
+			) {
+				from++;
+			}
+			let oldEnd = currentValue.length;
+			let newEnd = value.length;
+			while (oldEnd > from && newEnd > from && currentValue[oldEnd - 1] === value[newEnd - 1]) {
+				oldEnd--;
+				newEnd--;
+			}
 			view.dispatch({
+				annotations: [syncSource.of(true), Transaction.addToHistory.of(false)],
 				changes: {
-					from: 0,
-					to: currentValue.length,
-					insert: value,
+					from,
+					to: oldEnd,
+					insert: value.slice(from, newEnd),
 				},
 			});
 		}, [value]);

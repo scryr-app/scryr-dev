@@ -41,7 +41,13 @@ function setup() {
 	const wrapper = ({ children }: { children: ReactNode }) => (
 		<QueryClientProvider client={client}>{children}</QueryClientProvider>
 	);
-	return { client, ...renderHook(() => useManifestEditor(true), { wrapper }) };
+	return {
+		client,
+		...renderHook(({ themePreview }) => useManifestEditor(true, themePreview), {
+			wrapper,
+			initialProps: { themePreview: undefined as { member: string } | undefined },
+		}),
+	};
 }
 beforeEach(() => {
 	vi.resetAllMocks();
@@ -96,6 +102,69 @@ it("never runs or saves a read-only source", async () => {
 	const hook = setup();
 	await waitFor(() => expect(hook.result.current.doc).toBeDefined());
 	await act(() => hook.result.current.run());
+	expect(mocks.run).not.toHaveBeenCalled();
+	expect(mocks.save).not.toHaveBeenCalled();
+});
+it("shows the enum in a preview without staging or saving a draft", async () => {
+	const original = 'main = Diagram(title="Original")';
+	mocks.read.mockResolvedValue({ manifestDocument: document("one", original) });
+	const hook = setup();
+	await waitFor(() => expect(hook.result.current.code).toBe(original));
+
+	hook.rerender({ themePreview: { member: "VELVET_ORACLE" } });
+	expect(hook.result.current.code).toBe(
+		'main = Diagram(theme=Diagram.Theme.VELVET_ORACLE, title="Original")',
+	);
+	expect(hook.result.current.dirty).toBe(false);
+	expect(mocks.save).not.toHaveBeenCalled();
+
+	hook.rerender({ themePreview: undefined });
+	expect(hook.result.current.code).toBe(original);
+});
+it("keeps edits to the displayed enum as an ordinary source draft", async () => {
+	const original = 'main = Diagram(title="Original")';
+	mocks.read.mockResolvedValue({ manifestDocument: document("one", original) });
+	const hook = setup();
+	await waitFor(() => expect(hook.result.current.code).toBe(original));
+	hook.rerender({ themePreview: { member: "VELVET_ORACLE" } });
+
+	const edited = hook.result.current.code.replace("VELVET_ORACLE", "SUNKEN_SANCTUARY");
+	act(() => hook.result.current.setCode(edited));
+	expect(hook.result.current.code).toBe(edited);
+	expect(hook.result.current.dirty).toBe(true);
+});
+it("saves the visible theme and clears the draft when Save and Run commits it", async () => {
+	const original = 'main = Diagram(title="Original")';
+	mocks.read.mockResolvedValue({ manifestDocument: document("one", original) });
+	const hook = setup();
+	await waitFor(() => expect(hook.result.current.code).toBe(original));
+	act(() => hook.result.current.setCode('main = Diagram(title="Draft")'));
+	hook.rerender({ themePreview: { member: "VELVET_ORACLE" } });
+	const code = hook.result.current.code;
+	const saved = { manifestDocument: document("two", code) };
+	mocks.read.mockResolvedValue(saved);
+	mocks.save.mockResolvedValue({ saveManifestDocument: saved.manifestDocument });
+
+	await act(() => hook.result.current.run());
+
+	expect(mocks.run.mock.calls[0][1]).toBe(
+		'main = Diagram(theme=Diagram.Theme.VELVET_ORACLE, title="Draft")',
+	);
+	expect(hook.result.current.code).toBe(code);
+	expect(hook.result.current.dirty).toBe(false);
+});
+it("adds a dock theme to an existing draft without publishing its unsaved edits", async () => {
+	const original = 'main = Diagram(title="Original")';
+	mocks.read.mockResolvedValue({ manifestDocument: document("one", original) });
+	const hook = setup();
+	await waitFor(() => expect(hook.result.current.code).toBe(original));
+	act(() => hook.result.current.setCode('main = Diagram(title="Draft")'));
+
+	await act(() => hook.result.current.updateTheme("VelvetOracle", "VELVET_ORACLE"));
+
+	expect(hook.result.current.code).toBe(
+		'main = Diagram(theme=Diagram.Theme.VELVET_ORACLE, title="Draft")',
+	);
 	expect(mocks.run).not.toHaveBeenCalled();
 	expect(mocks.save).not.toHaveBeenCalled();
 });

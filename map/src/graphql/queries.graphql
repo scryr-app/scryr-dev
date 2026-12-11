@@ -13,6 +13,7 @@ query GetScryrMaps {
 		scryIdentifier
 		isChildDiagram
 		name
+		theme
 		clerkOrgId
 		orgSlug
 		folderPath

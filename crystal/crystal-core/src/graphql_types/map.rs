@@ -14,6 +14,8 @@ pub struct ScryrMap {
     pub scry_identifier: String,
     /// Human-readable map name from the declared Diagram.
     pub name: String,
+    /// Appearance preset declared in the diagram source.
+    pub theme: Option<String>,
     /// Clerk organization id that owns the uploaded manifest.
     pub clerk_org_id: String,
     /// Clerk organization slug cached from the uploader's active session.
