@@ -43,8 +43,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {runner: ubuntu-24.04, platform: linux-x86_64}
-          - {runner: ubuntu-24.04-arm, platform: linux-aarch64}
+          # Homebrew installs these binaries as-is, so build and smoke-test on glibc 2.35.
+          - {runner: ubuntu-22.04, platform: linux-x86_64}
+          - {runner: ubuntu-22.04-arm, platform: linux-aarch64}
           - {runner: macos-15-intel, platform: darwin-x86_64}
           - {runner: macos-15, platform: darwin-aarch64}
     runs-on: ${{ matrix.runner }}
