@@ -14,10 +14,11 @@ const sourceThemeMembers = {
 } satisfies Record<ThemeId, string>;
 
 export interface ThemeOptionsProps {
-	onSelect?: (id: ThemeId) => void;
+	onSelect?: (id: ThemeId, member: string) => void;
 	source?: {
 		entrypoint: string;
 		theme?: string | null;
+		previewChanged: boolean;
 		disabled: boolean;
 		update: (id: ThemeId, member: string) => Promise<string | undefined>;
 	};
@@ -42,8 +43,8 @@ export function ThemeOptions({ onSelect = setThemePreset, source }: ThemeOptions
 							aria-pressed={selected}
 							disabled={saving}
 							onClick={() => {
-								onSelect(id);
-								setChoice(id === source?.theme ? undefined : id);
+								onSelect(id, sourceThemeMembers[id]);
+								setChoice(id);
 								setResult(undefined);
 							}}
 							className={styles.option}
@@ -57,38 +58,40 @@ export function ThemeOptions({ onSelect = setThemePreset, source }: ThemeOptions
 							</span>
 							{selected && <Check size={14} aria-label="Selected" />}
 						</button>
-						{choice === id && source && (
-							<div className={styles.sourceUpdate}>
-								<label>
-									<input
-										type="checkbox"
-										checked={saving || Boolean(result && !result.error)}
-										disabled={saving || source.disabled || Boolean(result && !result.error)}
-										onChange={async () => {
-											setSaving(true);
-											setResult(undefined);
-											try {
-												const message = await source.update(id, sourceThemeMembers[id]);
-												if (message) setResult({ message });
-											} catch (error) {
-												setResult({
-													message: String(error instanceof Error ? error.message : error),
-													error: true,
-												});
-											} finally {
-												setSaving(false);
-											}
-										}}
-									/>
-									Update {source.entrypoint}
-								</label>
-								{(saving || result) && (
-									<span role={result?.error ? "alert" : "status"}>
-										{saving ? "Saving theme…" : result?.message}
-									</span>
-								)}
-							</div>
-						)}
+						{choice === id &&
+							source &&
+							(id !== source.theme || source.previewChanged || saving || result) && (
+								<div className={styles.sourceUpdate}>
+									<label>
+										<input
+											type="checkbox"
+											checked={saving || Boolean(result && !result.error)}
+											disabled={saving || source.disabled || Boolean(result && !result.error)}
+											onChange={async () => {
+												setSaving(true);
+												setResult(undefined);
+												try {
+													const message = await source.update(id, sourceThemeMembers[id]);
+													if (message) setResult({ message });
+												} catch (error) {
+													setResult({
+														message: String(error instanceof Error ? error.message : error),
+														error: true,
+													});
+												} finally {
+													setSaving(false);
+												}
+											}}
+										/>
+										Update {source.entrypoint}
+									</label>
+									{(saving || result) && (
+										<span role={result?.error ? "alert" : "status"}>
+											{saving ? "Saving theme…" : result?.message}
+										</span>
+									)}
+								</div>
+							)}
 					</Fragment>
 				);
 			})}

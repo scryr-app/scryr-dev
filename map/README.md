@@ -140,8 +140,9 @@ status and actions. Card surfaces expose these as `--card-status-<tone>`,
 `--card-status-<tone>-text`, `--card-action`, and `--card-action-text`.
 
 A diagram opens with the `Diagram.theme` set in its source. Diagrams without a
-theme open in Luminous Crystal. A dock selection previews a theme immediately.
-Select **Update index.scry** under the chosen preset to save it to writable source.
+theme open in Luminous Crystal. A dock selection previews the theme in Map and
+shows the proposed `Diagram.Theme` enum value in the source editor. Select
+**Update index.scry** under the chosen preset to save it to writable source.
 If the editor already has unsaved changes, the theme joins that draft for
 **Save and Run**. Changing themes rebuilds the 3D scene while keeping the editor,
 its draft, and map selection mounted.

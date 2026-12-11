@@ -49,12 +49,15 @@ function MapSceneContent({ header }: MapSceneShellProps) {
 	const [preview, setPreview] = useState<{
 		diagram: string;
 		theme: ThemeId;
+		member: string;
 		saved?: string | null;
 	}>();
-	if (preview && (preview.diagram !== diagram || preview.saved !== declaredTheme)) {
+	const activePreview =
+		preview?.diagram === diagram && preview.saved === declaredTheme ? preview : undefined;
+	if (preview && !activePreview) {
 		setPreview(undefined);
 	}
-	const displayedTheme = preview?.theme ?? diagramThemeId(declaredTheme);
+	const displayedTheme = activePreview?.theme ?? diagramThemeId(declaredTheme);
 	useLayoutEffect(() => applyThemePreset(displayedTheme), [displayedTheme]);
 	const available = environmentComparison(active, maps);
 	const document =
@@ -76,7 +79,7 @@ function MapSceneContent({ header }: MapSceneShellProps) {
 	);
 	const environment = available?.environment;
 	const [isPyodideOpen, setIsPyodideOpen] = useState(true);
-	const editor = useManifestEditor(isPyodideOpen);
+	const editor = useManifestEditor(isPyodideOpen, activePreview);
 	const [pyodidePanelWidth, setPyodidePanelWidth] = useState(() => {
 		if (typeof window === "undefined") {
 			return 480;
@@ -141,11 +144,13 @@ function MapSceneContent({ header }: MapSceneShellProps) {
 							<MapTray
 								themeOptions={{
 									diagram,
-									onSelect: (theme) => setPreview({ diagram, theme, saved: declaredTheme }),
+									onSelect: (theme, member) =>
+										setPreview({ diagram, theme, member, saved: declaredTheme }),
 									source: editor.doc?.writable
 										? {
 												entrypoint: editor.doc.entrypoint,
 												theme: declaredTheme,
+												previewChanged: editor.themePreviewChanged,
 												disabled: editor.running || editor.conflict,
 												update: async (id, member) => {
 													if (editor.dirty) setIsPyodideOpen(true);

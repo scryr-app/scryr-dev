@@ -19,6 +19,7 @@ const editor = {
 	},
 	code: "source",
 	dirty: false,
+	themePreviewChanged: false,
 	running: false,
 	conflict: false,
 	canCancel: false,

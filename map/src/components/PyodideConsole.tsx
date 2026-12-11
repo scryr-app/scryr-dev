@@ -146,7 +146,7 @@ export function PyodideConsole({
 						{editor.doc
 							? [editor.doc.folderPath, editor.doc.entrypoint].filter(Boolean).join("/")
 							: "index.scry"}
-						{editor.dirty ? " *" : ""}
+						{editor.dirty || editor.themePreviewChanged ? " *" : ""}
 					</span>
 				</header>
 				{editor.conflict && (
