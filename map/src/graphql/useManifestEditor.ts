@@ -2,8 +2,10 @@ import { replaceDiagramUrl } from "./diagramNavigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { runPythonDocument } from "@/pyodide/pyodideRuntime";
+import { setDiagramThemeSource } from "@/pyodide/diagramThemeSource";
+import type { ThemeId } from "@/theme/theme";
 import { graphqlFetcher } from "./client";
-import { diagramEnvironment } from "./diagramEnvironment";
+import { diagramEnvironment, diagramFamily } from "./diagramEnvironment";
 import {
 	GetBlocksDocument,
 	type GetBlocksQuery,
@@ -36,9 +38,12 @@ export function useManifestEditor(isOpen: boolean) {
 	const source = useQuery({
 		queryKey: [...documentKey(identifier), scope],
 		queryFn: () => readDocument(identifier),
-		enabled: isOpen && Boolean(identifier),
+		enabled: Boolean(identifier),
 		staleTime: 0,
-		refetchInterval: (query) => (query.state.data?.manifestDocument.local ? 1500 : 15000),
+		refetchInterval: (query) => {
+			if (!isOpen) return false;
+			return query.state.data?.manifestDocument.local ? 1500 : 15000;
+		},
 	});
 	const loaded = source.data?.manifestDocument;
 	const savedDraft = loaded ? drafts.get(sourceKey(loaded)) : undefined;
@@ -92,7 +97,7 @@ export function useManifestEditor(isOpen: boolean) {
 		window.addEventListener("beforeunload", protect);
 		return () => window.removeEventListener("beforeunload", protect);
 	}, [hasDrafts]);
-	const run = async () => {
+	const saveCode = async (code: string, expectedTheme?: { identifier: string; id: ThemeId }) => {
 		if (!doc?.writable || running || conflict || abort.current) return;
 		const startedIdentifier = identifier;
 		const isStillSelected = () => {
@@ -115,6 +120,15 @@ export function useManifestEditor(isOpen: boolean) {
 			if (controller.signal.aborted || !mounted.current) return;
 			if (!isStillSelected())
 				throw new Error("Diagram changed during execution. Return to the draft and run again.");
+			if (
+				expectedTheme &&
+				!result.envelope.diagrams.some(
+					(diagram) =>
+						diagram.variable_name === expectedTheme.identifier &&
+						diagram.theme === expectedTheme.id,
+				)
+			)
+				throw new Error("The selected diagram did not use the new theme when evaluated.");
 			setOutput((text) => text + result.stdout);
 			setStatus(doc.local ? "Saving file and validating…" : "Saving source and diagrams…");
 			// Cancellation stops execution; once saving starts its committed result must be reconciled.
@@ -156,17 +170,36 @@ export function useManifestEditor(isOpen: boolean) {
 				staleTime: 0,
 			});
 			setStatus(doc.local ? "Saved to disk · Diagram updated" : "Saved to cloud · Diagram updated");
+			return "Theme saved";
 		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
 			if (mounted.current) {
 				setStatus(
 					committed ? "Source saved; diagram refresh failed. Reload to retry." : "Run failed",
 				);
-				setOutput((text) => `${text}\n${error instanceof Error ? error.message : String(error)}`);
+				setOutput((text) => `${text}\n${message}`);
+			}
+			if (expectedTheme) {
+				if (committed) return "Theme saved. Reload to refresh the diagram.";
+				throw new Error(message);
 			}
 		} finally {
 			abort.current = null;
 			if (mounted.current) setRunPhase("idle");
 		}
+	};
+	const run = async () => {
+		await saveCode(code);
+	};
+	const updateTheme = async (id: ThemeId, member: string) => {
+		if (!doc?.writable || running || conflict) return;
+		const variable = diagramFamily(doc.identifier) ?? doc.identifier;
+		const nextCode = setDiagramThemeSource(code, variable, member);
+		if (dirty) {
+			setCode(nextCode);
+			return "Added to draft. Use Save and Run to save.";
+		}
+		return saveCode(nextCode, { identifier: variable, id });
 	};
 	const reload = async () => {
 		if (loaded) {
@@ -187,6 +220,7 @@ export function useManifestEditor(isOpen: boolean) {
 		conflict,
 		running,
 		run,
+		updateTheme,
 		reload,
 		cancel: () => abort.current?.abort(),
 		canCancel: runPhase === "executing",

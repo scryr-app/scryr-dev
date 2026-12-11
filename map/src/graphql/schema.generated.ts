@@ -1107,6 +1107,8 @@ export type ScryrMap = {
   orgSlug?: Maybe<Scalars['String']['output']>;
   /** Stable Scryr identifier, normally the top-level Diagram variable name. */
   scryIdentifier: Scalars['String']['output'];
+  /** Appearance preset declared in the diagram source. */
+  theme?: Maybe<Scalars['String']['output']>;
   /** Last update timestamp rendered by the database. */
   updatedAt: Scalars['String']['output'];
 };

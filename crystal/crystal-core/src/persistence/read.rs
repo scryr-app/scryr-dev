@@ -63,11 +63,13 @@ fn rows_to_generated_manifest_maps(
                 git_commit_sha,
                 updated_at,
                 is_child_diagram,
+                theme,
             )| GeneratedManifestMap {
                 id,
                 key,
                 scry_identifier,
                 name,
+                theme,
                 clerk_org_id,
                 org_slug,
                 folder_path,

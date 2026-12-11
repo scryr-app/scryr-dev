@@ -6,8 +6,12 @@ import { setThemePreset, type Theme } from "@/theme/theme";
 import { PyodideConsole } from "./PyodideConsole";
 import styles from "./PyodideConsole.module.css";
 
-const editor = vi.hoisted(() => ({
+const editor = {
 	doc: {
+		identifier: "main",
+		key: "main",
+		files: [],
+		revision: "one",
 		folderPath: "",
 		entrypoint: "index.scry",
 		writable: true,
@@ -24,10 +28,8 @@ const editor = vi.hoisted(() => ({
 	reload: vi.fn(),
 	cancel: vi.fn(),
 	setCode: vi.fn(),
-}));
-vi.mock("@/graphql/useManifestEditor", () => ({
-	useManifestEditor: () => editor,
-}));
+	updateTheme: vi.fn(),
+};
 vi.mock("./PythonCodeEditor", () => ({
 	PythonCodeEditor: ({ theme }: { theme: Theme }) => (
 		<div data-testid="code" data-theme={theme.id} />
@@ -43,6 +45,7 @@ function consoleView(onPanelWidthChange = vi.fn()) {
 	return render(
 		<MapTrayProvider>
 			<PyodideConsole
+				editor={editor}
 				isOpen
 				panelWidth={480}
 				onOpenChange={vi.fn()}

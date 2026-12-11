@@ -129,8 +129,9 @@ The palette button selects a complete theme:
 
 Each preset in `src/theme/theme.ts` owns its mode and palette. Its typed
 `ThemeAppearance` in `src/theme/appearance.ts` defines textures, face and card
-shapes, materials, lighting, floor, regions, connections, and view. Add a preset
-and appearance definition to extend the chooser; mode is never stored separately.
+shapes, materials, lighting, floor, regions, connections, and view. When adding a
+preset, add its corresponding `DiagramTheme` member to the SDK and to the
+picker's source mapping.
 
 `Theme.toCSSVariables()` supplies semantic colors on the document root at startup and on each theme change, including portaled controls and card DOM roots. Use those properties in DOM styles. WebGL materials and canvas textures consume the corresponding resolved theme colors directly. Card backgrounds also inherit the rendered block tint. See [Map color tokens](THEME-COLORS.md) for the full inventory and values for each preset.
 
@@ -138,9 +139,12 @@ Each `ThemeAppearance.cardPalette` defines foreground and background pairs for c
 status and actions. Card surfaces expose these as `--card-status-<tone>`,
 `--card-status-<tone>-text`, `--card-action`, and `--card-action-text`.
 
-Selection updates immediately and persists in `selectedTheme`. Legacy palette and
-`diagramMode` settings resolve to the corresponding complete theme. Changing themes
-rebuilds the 3D scene while keeping the editor, its draft, and map selection mounted.
+A diagram opens with the `Diagram.theme` set in its source. Diagrams without a
+theme open in Luminous Crystal. A dock selection previews a theme immediately.
+Select **Update index.scry** under the chosen preset to save it to writable source.
+If the editor already has unsaved changes, the theme joins that draft for
+**Save and Run**. Changing themes rebuilds the 3D scene while keeping the editor,
+its draft, and map selection mounted.
 
 The editor frame and controls share the title bar and dock’s glass palette. The selected diagram theme supplies the source background, syntax colors, gutter, caret, and selection.
 

@@ -3,7 +3,6 @@ import { chromeTokens } from "./chrome";
 import { sceneColors } from "./sceneColors";
 import { consoleTokens } from "./console";
 import { useSyncExternalStore } from "react";
-import { isLocalAuthMode } from "@/auth/env";
 import {
 	celestialAppearance,
 	grimoireAppearance,
@@ -428,7 +427,11 @@ export const ThemePresets = {
 	},
 } satisfies Record<string, ThemeAttributes>;
 export type ThemeId = keyof typeof ThemePresets;
-const defaultThemeId: ThemeId = isLocalAuthMode ? "IndustrialForest" : "LightningNeon";
+export const defaultDiagramTheme: ThemeId = "LightningNeon";
+
+export function diagramThemeId(theme: string | null | undefined): ThemeId {
+	return theme && Object.hasOwn(ThemePresets, theme) ? (theme as ThemeId) : defaultDiagramTheme;
+}
 
 /** Old palettes and brightness settings migrate into one complete theme. */
 export function resolveThemeId(selected: string | null, legacyMode: string | null): ThemeId {
@@ -437,7 +440,7 @@ export function resolveThemeId(selected: string | null, legacyMode: string | nul
 	if (legacyMode === "light") return "IndustrialForest";
 	return selected && ["SteelBlue", "IndustryOcean", "VibrantRainbow"].includes(selected)
 		? "LightningNeon"
-		: defaultThemeId;
+		: defaultDiagramTheme;
 }
 function readInitialTheme(): ThemeId {
 	try {
@@ -449,7 +452,7 @@ function readInitialTheme(): ThemeId {
 	} catch {
 		/* Storage may be disabled; the default still renders. */
 	}
-	return defaultThemeId;
+	return defaultDiagramTheme;
 }
 export let currentTheme = new Theme(ThemePresets[readInitialTheme()]);
 const listeners = new Set<() => void>();
@@ -473,6 +476,10 @@ export function setThemePreset(id: ThemeId): void {
 	} catch {
 		/* Theme switching also works without persistent storage. */
 	}
+	applyThemePreset(id);
+}
+
+export function applyThemePreset(id: ThemeId): void {
 	if (currentTheme.id === id) return;
 	currentTheme = new Theme(ThemePresets[id]);
 	for (const listener of listeners) listener();

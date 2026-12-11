@@ -21,7 +21,7 @@ import { cameraStore } from "@/camera";
 import type { SceneCamera } from "@/camera/cameraStore";
 import { Button } from "@/components/button";
 import { environmentLabels, type DiagramEnvironment } from "@/graphql/diagramEnvironment";
-import { ThemeOptions } from "@/theme/ThemeSwitcher";
+import { ThemeOptions, type ThemeOptionsProps } from "@/theme/ThemeSwitcher";
 import { cn } from "@/utils";
 import { CardType } from "@/graphql/schema.generated";
 import { cardTypes, CHILD_DIAGRAMS, type MapCardType } from "./cardTypes";
@@ -74,6 +74,7 @@ const toolbarCards = [
 interface MapTrayProps {
 	isPyodideOpen: boolean;
 	onTogglePyodide: () => void;
+	themeOptions?: ThemeOptionsProps & { diagram: string };
 	comparisonCamera?: SceneCamera;
 	comparison?: {
 		options: DiagramEnvironment[];
@@ -85,6 +86,7 @@ interface MapTrayProps {
 export function MapTray({
 	isPyodideOpen,
 	onTogglePyodide,
+	themeOptions,
 	comparisonCamera,
 	comparison,
 }: MapTrayProps) {
@@ -139,7 +141,7 @@ export function MapTray({
 			{/* Theme dropdown — opens above the pill */}
 			{themeOpen && (
 				<div className={styles.themeMenu}>
-					<ThemeOptions onSelect={() => setThemeOpen(false)} />
+					<ThemeOptions key={themeOptions?.diagram} {...themeOptions} />
 				</div>
 			)}
 

@@ -145,5 +145,6 @@ scryr_map = Manifest(
 
 scryr_diagram = Diagram(
     title="Scryr",
+    theme=Diagram.Theme.INDUSTRIAL_FOREST,
     manifests=[scryr_cli, scryr_server, scryr_map],
 )

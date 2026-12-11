@@ -1308,10 +1308,23 @@ class ManifestQuery(BaseModel):
         return [manifest for manifest in manifests if self.matches(manifest, context=context)]
 
 
+class DiagramTheme(StrEnum):
+    """Named appearance presets available in Scryr Map."""
+
+    INDUSTRIAL_FOREST = "IndustrialForest"
+    LUMINOUS_CRYSTAL = "LightningNeon"
+    SCHOLARLY_GRIMOIRE = "ScholarsGrimoire"
+    CELESTIAL_OBSERVATORY = "CelestialObservatory"
+    PORCELAIN_REVERIE = "PorcelainReverie"
+    SUNKEN_SANCTUARY = "SunkenSanctuary"
+    VELVET_ORACLE = "VelvetOracle"
+
+
 class Diagram(BaseModel):
     """A high-level Scryr diagram composed from selected manifests."""
 
     Query: ClassVar[type[ManifestQuery]] = ManifestQuery
+    Theme: ClassVar[type[DiagramTheme]] = DiagramTheme
 
     model_config = ConfigDict(
         extra="forbid",
@@ -1330,6 +1343,11 @@ class Diagram(BaseModel):
     description: Markdown | str = Field(
         default=Markdown(""),
         description="Short description of the diagram scope",
+    )
+    theme: DiagramTheme | None = Field(
+        default=None,
+        exclude_if=lambda theme: theme is None,
+        description="Map appearance preset. Omit to use Luminous Crystal.",
     )
     manifests: list[Manifest] = Field(
         default_factory=list,

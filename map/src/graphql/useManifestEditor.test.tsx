@@ -99,6 +99,21 @@ it("never runs or saves a read-only source", async () => {
 	expect(mocks.run).not.toHaveBeenCalled();
 	expect(mocks.save).not.toHaveBeenCalled();
 });
+it("adds a dock theme to an existing draft without publishing its unsaved edits", async () => {
+	const original = 'main = Diagram(title="Original")';
+	mocks.read.mockResolvedValue({ manifestDocument: document("one", original) });
+	const hook = setup();
+	await waitFor(() => expect(hook.result.current.code).toBe(original));
+	act(() => hook.result.current.setCode('main = Diagram(title="Draft")'));
+
+	await act(() => hook.result.current.updateTheme("VelvetOracle", "VELVET_ORACLE"));
+
+	expect(hook.result.current.code).toBe(
+		'main = Diagram(theme=Diagram.Theme.VELVET_ORACLE, title="Draft")',
+	);
+	expect(mocks.run).not.toHaveBeenCalled();
+	expect(mocks.save).not.toHaveBeenCalled();
+});
 it("retains separate drafts when switching source documents", async () => {
 	mocks.read.mockImplementation(async (id: string) => ({
 		manifestDocument: {

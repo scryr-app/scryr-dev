@@ -3,7 +3,14 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { ThemeOptions } from "./ThemeSwitcher";
-import { getTheme, resolveThemeId, setThemePreset, ThemePresets, useTheme } from "./theme";
+import {
+	diagramThemeId,
+	getTheme,
+	resolveThemeId,
+	setThemePreset,
+	ThemePresets,
+	useTheme,
+} from "./theme";
 
 beforeEach(() => {
 	localStorage.clear();
@@ -65,11 +72,17 @@ it.each([
 	["AutumnOffice", "dark", "LightningNeon"],
 	["ForestFactory", "light", "IndustrialForest"],
 	["SteelBlue", null, "LightningNeon"],
-	["unknown", null, "IndustrialForest"],
-	["toString", null, "IndustrialForest"],
-	[null, null, "IndustrialForest"],
+	["unknown", null, "LightningNeon"],
+	["toString", null, "LightningNeon"],
+	[null, null, "LightningNeon"],
 ])("resolves saved theme %s with legacy brightness %s", (selected, mode, expected) => {
 	expect(resolveThemeId(selected, mode)).toBe(expected);
+});
+
+it("uses the declared preset and defaults unthemed diagrams to Luminous Crystal", () => {
+	localStorage.setItem("selectedTheme", "IndustrialForest");
+	expect(diagramThemeId(null)).toBe("LightningNeon");
+	expect(diagramThemeId("PorcelainReverie")).toBe("PorcelainReverie");
 });
 
 it.each([

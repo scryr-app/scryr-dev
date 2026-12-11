@@ -137,7 +137,7 @@ test.afterEach(async ({}, info) => {
 		await info.attach("server.log", { body: logs, contentType: "text/plain" });
 	await rm(directory, { recursive: true, force: true });
 });
-test("fresh standalone install renders the map and ocean theme without browser errors", async ({
+test("standalone Map previews a dock theme and writes it to the selected diagram on request", async ({
 	page,
 	request,
 }) => {
@@ -147,17 +147,48 @@ test("fresh standalone install renders the map and ocean theme without browser e
 		if (message.type() === "error") errors.push(message.text());
 	});
 	await launch(request);
+	const sourceBeforePreview = await readFile(resolve(directory, "index.scry"), "utf8");
 	await openEditor(page);
 	await expect(page.getByRole("status").filter({ hasText: "Loading…" })).toHaveCount(0, {
 		timeout: 30_000,
 	});
 	await expect(page.locator("canvas").first()).toBeVisible();
 	await page.getByRole("button", { name: "Hide editor", exact: true }).click();
-	await page.getByRole("button", { name: "Choose diagram theme" }).click();
+	const palette = page.getByRole("button", { name: "Choose diagram theme" });
+	await palette.click();
+	await expect(page.getByRole("button", { name: /Luminous Crystal/ })).toHaveAttribute(
+		"aria-pressed",
+		"true",
+	);
 	await page.getByRole("button", { name: /Sunken Sanctuary/ }).click();
+	await expect(page.getByRole("button", { name: /Sunken Sanctuary/ })).toHaveAttribute(
+		"aria-pressed",
+		"true",
+	);
+	await expect(page.locator("html")).toHaveCSS("--diagram-background", "#031d37");
+	expect(await readFile(resolve(directory, "index.scry"), "utf8")).toBe(sourceBeforePreview);
+	await page.getByRole("checkbox", { name: "Update index.scry" }).check();
+	await expect(page.getByRole("status").filter({ hasText: "Theme saved" })).toBeVisible({
+		timeout: 120_000,
+	});
+	expect(await readFile(resolve(directory, "index.scry"), "utf8")).toContain(
+		"theme=Diagram.Theme.SUNKEN_SANCTUARY,",
+	);
 	await expect
-		.poll(() => page.evaluate(() => localStorage.getItem("selectedTheme")))
-		.toBe("SunkenSanctuary");
+		.poll(async () =>
+			(await gql(request, "{ scryrMaps { theme } }")).data.scryrMaps.filter(
+				(map: { theme: string | null }) => map.theme !== null,
+			),
+		)
+		.toEqual([{ theme: "SunkenSanctuary" }]);
+	await page.reload();
+	await palette.click();
+	await expect(page.getByRole("button", { name: /Sunken Sanctuary/ })).toHaveAttribute(
+		"aria-pressed",
+		"true",
+	);
+	await expect(page.locator("html")).toHaveCSS("--diagram-background", "#031d37");
+	await palette.click();
 	// Allow asynchronous font loads and the first full scene render to complete.
 	await page.waitForTimeout(3000);
 	await expect(page.getByText("Map render failed.", { exact: true })).toHaveCount(0);

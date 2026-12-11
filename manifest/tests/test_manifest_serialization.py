@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
+from scryr import DiagramTheme
 from scryr.manifest import (
     Diagram,
     Forge,
@@ -29,6 +30,18 @@ from scryr.types import (
     Url,
     WebFramework,
 )
+
+
+def test_diagram_theme_round_trips_and_can_be_omitted() -> None:
+    """Publish valid presets while keeping the payload for unthemed diagrams intact."""
+    for preset in DiagramTheme:
+        diagram = Diagram(theme=preset)
+        assert diagram.to_dict()["theme"] == preset.value
+        assert Diagram.model_validate(diagram.to_dict()).theme is preset
+
+    assert "theme" not in Diagram().to_dict()
+    with pytest.raises(ValidationError, match="theme"):
+        Diagram.model_validate({"theme": "Unknown"})
 
 
 def test_manifest_dict_serializes_enums_and_version_to_strings() -> None:
