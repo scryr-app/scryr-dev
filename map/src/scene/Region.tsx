@@ -30,6 +30,8 @@ export interface RegionProps {
 	shading?: "none" | "subtle";
 	/** Stacking order used to resolve Z-fighting when regions overlap (0 = bottom) */
 	zIndex?: number;
+	/** Draw a contrasting boundary when adjacent surfaces share a tint. */
+	outline?: boolean;
 }
 
 export interface SignProps {
@@ -41,6 +43,8 @@ export interface SignProps {
 	labelColor?: string;
 	/** Font size for the label */
 	fontSize?: number;
+	/** Maximum panel width in world units. */
+	maxWidth?: number;
 	/** Padding around the label inside the sign */
 	margin?: number;
 }
@@ -53,9 +57,12 @@ export function Sign({
 	color = currentTheme.scene["--scene-sign"],
 	labelColor = currentTheme.scene["--scene-sign-text"],
 	fontSize = 0.5,
+	maxWidth = Infinity,
 	margin = 0.04,
 }: SignProps) {
-	const signWidth = label.length * fontSize * 0.52 + margin * 2;
+	const textUnits = Math.max(1, label.length) * 0.52;
+	const fittedFontSize = Math.min(fontSize, (maxWidth - margin * 2) / textUnits);
+	const signWidth = textUnits * fittedFontSize + margin * 2;
 	const signHeight = fontSize + margin * 2;
 	const signDepth = 0.04;
 	const signColor = currentTheme.appearance.regions.signColor ?? color;
@@ -87,7 +94,7 @@ export function Sign({
 			</mesh>
 			<Text
 				position={[0, 0.03, signDepth / 2 + 0.001]}
-				fontSize={fontSize}
+				fontSize={fittedFontSize}
 				color={ink}
 				outlineWidth="6%"
 				outlineColor={sceneLabelOutline(currentTheme.scene, ink)}
@@ -117,6 +124,7 @@ export function Region({
 	opacity = 1,
 	shading = "subtle",
 	zIndex = 0,
+	outline = false,
 }: RegionProps) {
 	const groupRef = useRef<Group>(null);
 
@@ -124,7 +132,7 @@ export function Region({
 	const normalizePos = (
 		p: [number] | [number, number] | [number, number, number],
 	): THREE.Vector3 => {
-		return new THREE.Vector3(p[0], p[2] ? p[1] : 0, p[2] ? p[2] : p[1]);
+		return p.length === 3 ? new THREE.Vector3(...p) : new THREE.Vector3(p[0], 0, p[1] ?? 0);
 	};
 
 	const pos1 = normalizePos(p1);
@@ -239,6 +247,21 @@ export function Region({
 					polygonOffsetUnits={-1 - zIndex * 4}
 				/>
 			</mesh>
+			{outline && (
+				<lineSegments
+					quaternion={quaternion}
+					position={planeUp.clone().multiplyScalar(0.01)}
+					raycast={() => {}}
+				>
+					<edgesGeometry args={[planeGeometry]} />
+					<lineBasicMaterial
+						color={sceneLabelColor(currentTheme.scene, labelColor, regionColor, 1)}
+						transparent
+						opacity={0.7}
+						toneMapped={false}
+					/>
+				</lineSegments>
+			)}
 			{currentTheme.appearance.regions.frame > 0 && (
 				<group
 					quaternion={quaternion}

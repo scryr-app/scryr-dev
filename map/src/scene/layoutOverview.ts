@@ -1,8 +1,8 @@
 import { Box3, MathUtils, PerspectiveCamera, Vector3 } from "three";
 import { BLOCK_DIMENSIONS, BLOCK_LABEL_LIFT } from "@/block/dimensions";
 import {
-	calculateRegionCorners,
 	getBlockHeight,
+	getRegionSurfaces,
 	LAYOUT_SCALE,
 	type LayoutBlock,
 	type LayoutOptions,
@@ -62,10 +62,8 @@ export function getLayoutOverview(layout: LayoutResult, view: LayoutView) {
 	const blockBounds = getLayoutBlockBounds(layout);
 	const bounds = new Box3();
 	for (const block of blockBounds) bounds.union(block);
-	for (const group of layout.groups) {
-		if (group.nodeIds.length < 2) continue;
-		const region = calculateRegionCorners(group, layout.groups);
-		for (const point of Object.values(region)) {
+	for (const { corners } of getRegionSurfaces(layout)) {
+		for (const point of Object.values(corners)) {
 			bounds.expandByPoint(new Vector3(...point));
 		}
 	}

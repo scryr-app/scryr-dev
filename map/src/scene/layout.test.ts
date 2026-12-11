@@ -1,8 +1,19 @@
+import { readFileSync } from "node:fs";
 import { expect, it } from "vite-plus/test";
-import samples from "../../../crystal/crystal-server/src/samples.generated.json";
 import { calculateRegionCorners, getBlockHeight, getEdgeWorldPath, layoutBlocks } from "./layout";
 
 it("keeps the Dokku App Builder connection clear of the TLS region", async () => {
+	const sampleFile = new URL(
+		"../../../crystal/crystal-server/src/samples.generated.json",
+		import.meta.url,
+	);
+	const samples = JSON.parse(readFileSync(sampleFile, "utf8")) as {
+		dokku: {
+			diagrams: {
+				manifests: { name: string; tags: string[]; connections: { target: string }[] }[];
+			}[];
+		};
+	};
 	const layout = await layoutBlocks(
 		samples.dokku.diagrams[0].manifests.map(({ name, tags, connections }) => ({
 			name,

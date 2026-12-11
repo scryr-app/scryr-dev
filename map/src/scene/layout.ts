@@ -281,7 +281,7 @@ export async function layoutBlocks(
 	const tagGroups = new Map<string, string[]>();
 	layoutBlocks.forEach((block) => {
 		const { name } = block;
-		block.tags.forEach((tag) => {
+		new Set(block.tags).forEach((tag) => {
 			if (!tagGroups.has(tag)) {
 				tagGroups.set(tag, []);
 			}
@@ -407,9 +407,12 @@ function calculateGroupBounds(
 	const { minX, maxX, minY, maxY } = group.boundingBox;
 	const width = maxX - minX;
 	const height = maxY - minY;
-	const minimumMargin = 0.4 / LAYOUT_SCALE;
-	const marginX = Math.max(minimumMargin, width * marginPercent);
-	const marginY = Math.max(minimumMargin, height * marginPercent);
+	// A single block needs only a narrow rim. A percentage margin makes
+	// wider blocks look like shared regions and eats into adjacent gaps.
+	const singleBlock = group.nodeIds.length === 1;
+	const minimumMargin = (singleBlock ? 0.125 : 0.4) / LAYOUT_SCALE;
+	const marginX = singleBlock ? minimumMargin : Math.max(minimumMargin, width * marginPercent);
+	const marginY = singleBlock ? minimumMargin : Math.max(minimumMargin, height * marginPercent);
 
 	return {
 		minX: minX - marginX,
@@ -439,6 +442,24 @@ function boundsOverlap(
  * Smaller groups that overlap with larger groups are lifted higher
  */
 export function calculateGroupZOffset(group: LayoutGroup, allGroups: LayoutGroup[]): number {
+	const thisBounds = calculateGroupBounds(group);
+	if (group.nodeIds.length === 1) {
+		let offset = 0;
+		for (const otherGroup of allGroups) {
+			if (
+				otherGroup.nodeIds.length > 1 &&
+				boundsOverlap(thisBounds, calculateExpandedGroupBounds(otherGroup, allGroups))
+			) {
+				offset = Math.max(offset, calculateSharedGroupZOffset(otherGroup, allGroups) + 0.05);
+			}
+		}
+		return offset;
+	}
+
+	return calculateSharedGroupZOffset(group, allGroups);
+}
+
+function calculateSharedGroupZOffset(group: LayoutGroup, allGroups: LayoutGroup[]): number {
 	const thisArea = calculateGroupArea(group);
 	const thisBounds = calculateGroupBounds(group);
 	let largerOverlapCount = 0;
@@ -489,6 +510,8 @@ export function getBlockHeight(blockName: string, layout: LayoutResult): number 
  * Larger groups that overlap with smaller groups are expanded
  */
 export function calculateGroupExpandFactor(group: LayoutGroup, allGroups: LayoutGroup[]): number {
+	if (group.nodeIds.length === 1) return 1;
+
 	const thisArea = calculateGroupArea(group);
 	const thisBounds = calculateGroupBounds(group);
 	let hasOverlap = false;
@@ -508,53 +531,50 @@ export function calculateGroupExpandFactor(group: LayoutGroup, allGroups: Layout
 	return hasOverlap ? 1.15 : 1; // Expand by 15% if overlapping
 }
 
-/**
- * Calculate the 4 corner points for a region in world coordinates
- * Includes margin, expansion, and z-offset for overlapping regions
- */
+function calculateExpandedGroupBounds(
+	group: LayoutGroup,
+	allGroups: LayoutGroup[],
+	marginPercent = 0.1,
+) {
+	const { minX, maxX, minY, maxY } = calculateGroupBounds(group, marginPercent);
+	const extra = (calculateGroupExpandFactor(group, allGroups) - 1) / 2;
+	const extraX = (maxX - minX) * extra;
+	const extraY = (maxY - minY) * extra;
+	return { minX: minX - extraX, maxX: maxX + extraX, minY: minY - extraY, maxY: maxY + extraY };
+}
+
+/** Calculate padded, layered region corners in world coordinates. */
 export function calculateRegionCorners(
 	group: LayoutGroup,
 	allGroups: LayoutGroup[],
 	marginPercent = 0.1,
-): {
-	p1: [number, number, number];
-	p2: [number, number, number];
-	p3: [number, number, number];
-	p4: [number, number, number];
-} {
-	const { minX, maxX, minY, maxY } = calculateGroupBounds(group, marginPercent);
-	const width = maxX - minX;
-	const height = maxY - minY;
+) {
+	const { minX, maxX, minY, maxY } = calculateExpandedGroupBounds(group, allGroups, marginPercent);
+	const height = calculateGroupZOffset(group, allGroups) + 0.03;
+	return {
+		p1: toWorldCoordinates(minX, minY, LAYOUT_SCALE, height),
+		p2: toWorldCoordinates(maxX, minY, LAYOUT_SCALE, height),
+		p3: toWorldCoordinates(maxX, maxY, LAYOUT_SCALE, height),
+		p4: toWorldCoordinates(minX, maxY, LAYOUT_SCALE, height),
+	};
+}
 
-	// Lift regions slightly above the floor while preserving overlap layering.
-	const zOffset = calculateGroupZOffset(group, allGroups) + 0.03;
-
-	// Get expand factor (15% expansion for larger overlapping regions)
-	const expandFactor = calculateGroupExpandFactor(group, allGroups);
-
-	// Calculate center point for expansion
-	const centerX = (minX + maxX) / 2;
-	const centerY = (minY + maxY) / 2;
-
-	// Apply margin and expansion
-	const expandedWidth = width * expandFactor;
-	const expandedHeight = height * expandFactor;
-	const expandedMinX = centerX - expandedWidth / 2;
-	const expandedMaxX = centerX + expandedWidth / 2;
-	const expandedMinY = centerY - expandedHeight / 2;
-	const expandedMaxY = centerY + expandedHeight / 2;
-
-	// Convert to world coordinates and apply z-offset
-	const p1: [number, number, number] = [...toWorldCoordinates(expandedMinX, expandedMinY)];
-	const p2: [number, number, number] = [...toWorldCoordinates(expandedMaxX, expandedMinY)];
-	const p3: [number, number, number] = [...toWorldCoordinates(expandedMaxX, expandedMaxY)];
-	const p4: [number, number, number] = [...toWorldCoordinates(expandedMinX, expandedMaxY)];
-
-	// Lift region based on z-offset
-	p1[1] += zOffset;
-	p2[1] += zOffset;
-	p3[1] += zOffset;
-	p4[1] += zOffset;
-
-	return { p1, p2, p3, p4 };
+/** Co-located single-block tags label the same physical surface. */
+export function getRegionSurfaces(layout: LayoutResult) {
+	const singleBlockLabels = new Map<string, string[]>();
+	return layout.groups.flatMap((group) => {
+		const labels = [group.tag];
+		const singleBlock = group.nodeIds.length === 1;
+		if (singleBlock) {
+			const block = group.nodeIds[0];
+			const existing = singleBlockLabels.get(block);
+			if (existing) {
+				existing.push(group.tag);
+				return [];
+			}
+			singleBlockLabels.set(block, labels);
+		}
+		const corners = calculateRegionCorners(group, layout.groups);
+		return [{ id: group.id, singleBlock, labels, corners }];
+	});
 }

@@ -23,9 +23,9 @@ import { useBlocksData } from "@/graphql/useBlocksData";
 import { EditorScope } from "@/graphql/useManifestEditor";
 import { currentTheme } from "@/theme/theme";
 import {
-	calculateRegionCorners,
 	getBlockHeight,
 	getEdgeWorldPath,
+	getRegionSurfaces,
 	type LayoutEdge,
 	type LayoutResult,
 	toWorldCoordinates,
@@ -54,47 +54,37 @@ function MapStatusText({ children, fontSize = 0.4 }: MapStatusTextProps) {
 }
 
 function MapRegions({ layout }: { layout: LayoutResult }) {
-	return (
-		<>
-			{layout.groups.map((group, groupIndex) => {
-				if (group.nodeIds.length === 1) return null;
-
-				const { p1, p2, p3, p4 } = calculateRegionCorners(group, layout.groups);
-				const groupColor = getRegionColor(group.tag);
-
-				return (
-					<Region
-						key={`group-${group.id}`}
-						p1={p1}
-						p2={p2}
-						p3={p3}
-						p4={p4}
-						color={groupColor}
-						zIndex={groupIndex}
-					/>
-				);
-			})}
-		</>
-	);
-}
-
-function MapRegionSigns({ layout }: { layout: LayoutResult }) {
-	return (
-		<>
-			{layout.groups.map((group) => {
-				if (group.nodeIds.length === 1) return null;
-
-				const { p3, p4 } = calculateRegionCorners(group, layout.groups);
-				const signColor = getRegionColor(group.tag);
-
-				return (
-					<group key={`sign-${group.id}`} position={[(p3[0] + p4[0]) / 2, p3[1] + 0.42, p3[2]]}>
-						<Sign label={group.tag} color={signColor} fontSize={0.36} margin={0.2} />
+	return getRegionSurfaces(layout).map(({ id, singleBlock, labels, corners }, index) => {
+		const { p3, p4 } = corners;
+		const width = p3[0] - p4[0];
+		const signX = (p3[0] + p4[0]) / 2;
+		// Keep a stack of labels below the block's title, even for heavily tagged blocks.
+		const rowHeight = Math.min(0.36, 1.4 / labels.length);
+		return (
+			<group key={id}>
+				<Region
+					{...corners}
+					color={getRegionColor(labels[0])}
+					zIndex={index}
+					outline={singleBlock}
+				/>
+				{labels.map((label, row) => (
+					<group
+						key={label}
+						position={[signX, p3[1] + (singleBlock ? 0.02 + (row + 0.5) * rowHeight : 0.42), p3[2]]}
+					>
+						<Sign
+							label={label}
+							color={getRegionColor(label)}
+							fontSize={singleBlock ? (2 * rowHeight) / 3 : 0.36}
+							maxWidth={singleBlock ? width : undefined}
+							margin={singleBlock ? rowHeight / 7 : 0.2}
+						/>
 					</group>
-				);
-			})}
-		</>
-	);
+				))}
+			</group>
+		);
+	});
 }
 
 type Connection = Pick<LayoutEdge, "source" | "target">;
@@ -410,7 +400,6 @@ export function MapDisplay({
 			/>
 			<MapFloor />
 			<MapRegions layout={layout} />
-			<MapRegionSigns layout={layout} />
 			<MapConnections
 				layout={layout}
 				blocks={blocks}
