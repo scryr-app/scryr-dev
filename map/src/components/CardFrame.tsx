@@ -9,6 +9,11 @@ import { useCardTexture, useCrystalGlowTexture } from "@/theme/textures";
 import { currentTheme } from "@/theme/theme";
 
 const CARD_DEPTH = 0.025;
+const CARD_OVERLAY_DEPTH = CARD_DEPTH * 0.24;
+const CARD_OVERLAY_Z = CARD_DEPTH / 2 + 0.002;
+const CARD_GLOW_Z = CARD_OVERLAY_Z + CARD_OVERLAY_DEPTH / 2 + 0.001;
+// Keep the DOM surface just in front of the bevel so the rim stays even at oblique angles.
+const CARD_CONTENT_Z = CARD_GLOW_Z + 0.001;
 
 export interface CardFrameProps {
 	/** Position in 3D space [x, y, z]. Interpreted per `anchor`. */
@@ -94,10 +99,10 @@ export function CardFrame({
 			</mesh>
 
 			<RoundedBox
-				args={[width - 0.06, height - 0.06, CARD_DEPTH * 0.24]}
+				args={[width - 0.06, height - 0.06, CARD_OVERLAY_DEPTH]}
 				radius={CARD_DEPTH / 1.8}
 				smoothness={6}
-				position={[0, 0, CARD_DEPTH / 2 + 0.002]}
+				position={[0, 0, CARD_OVERLAY_Z]}
 			>
 				<meshStandardMaterial
 					color={rimColor}
@@ -109,7 +114,7 @@ export function CardFrame({
 			</RoundedBox>
 
 			{shapes.frameCard > 0 && (
-				<group position={[0, 0, CARD_DEPTH / 2 + 0.015]}>
+				<group position={[0, 0, CARD_GLOW_Z]}>
 					<GlowFrame
 						width={width - 0.025}
 						height={height - 0.025}
@@ -120,7 +125,7 @@ export function CardFrame({
 			)}
 
 			{/* Content container - rendered on the front face */}
-			{children && <group position={[0, 0, CARD_DEPTH / 2 + 0.05]}>{children}</group>}
+			{children && <group position={[0, 0, CARD_CONTENT_Z]}>{children}</group>}
 		</group>
 	);
 }
