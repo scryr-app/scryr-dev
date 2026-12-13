@@ -25,6 +25,7 @@ from scryr.types import (
 _SOURCE = Url("https://github.com/dokku/dokku")
 _DOCS = Url("https://dokku.com/docs/")
 dokku_core_block = Manifest(
+    identifier="dokku/core",
     title="Dokku Core",
     icon="🚀",
     classification=Classification.cli,
@@ -95,6 +96,7 @@ dokku_core_block = Manifest(
     ),
 )
 ssh_gateway_block = Manifest(
+    identifier="dokku/ssh-gateway",
     title="SSH Gateway",
     icon="🔑",
     classification=Classification.network_gateway,
@@ -160,6 +162,7 @@ ssh_gateway_block = Manifest(
     ),
 )
 git_server_block = Manifest(
+    identifier="dokku/git-server",
     title="Git Server",
     icon="📦",
     classification=Classification.internal_api,
@@ -226,6 +229,7 @@ git_server_block = Manifest(
     ),
 )
 app_builder_block = Manifest(
+    identifier="dokku/app-builder",
     title="App Builder",
     icon="🔨",
     classification=Classification.job_processor,
@@ -293,6 +297,7 @@ app_builder_block = Manifest(
     ),
 )
 docker_scheduler_block = Manifest(
+    identifier="dokku/docker-scheduler",
     title="Docker Scheduler",
     icon="🐳",
     classification=Classification.scheduler,
@@ -359,6 +364,7 @@ docker_scheduler_block = Manifest(
     ),
 )
 cron_scheduler_block = Manifest(
+    identifier="dokku/cron-scheduler",
     title="Cron Scheduler",
     icon="⏰",
     classification=Classification.scheduler,
@@ -425,6 +431,7 @@ cron_scheduler_block = Manifest(
     ),
 )
 nginx_proxy_block = Manifest(
+    identifier="dokku/nginx-proxy",
     title="Nginx Proxy",
     icon="⚙️",
     classification=Classification.network_gateway,
@@ -491,6 +498,7 @@ nginx_proxy_block = Manifest(
     ),
 )
 certs_plugin_block = Manifest(
+    identifier="dokku/certs-plugin",
     title="Certs Plugin",
     icon="🔒",
     classification=Classification.worker,
@@ -552,6 +560,7 @@ certs_plugin_block = Manifest(
     ),
 )
 plugin_system_block = Manifest(
+    identifier="dokku/plugin-system",
     title="Plugin System",
     icon="🧩",
     classification=Classification.sdk,
@@ -626,18 +635,17 @@ _delivery = GitHubDelivery(
     repository=GitHubRepository(owner="dokku", identifier="dokku"),
     builds=ActionsBuildSource(workflow=".github/workflows/ci.yml"),
 )
-for _identifier, _manifest in {
-    "core": dokku_core_block,
-    "ssh-gateway": ssh_gateway_block,
-    "git-server": git_server_block,
-    "app-builder": app_builder_block,
-    "docker-scheduler": docker_scheduler_block,
-    "cron-scheduler": cron_scheduler_block,
-    "nginx-proxy": nginx_proxy_block,
-    "certs-plugin": certs_plugin_block,
-    "plugin-system": plugin_system_block,
-}.items():
-    _manifest.identifier = f"dokku/{_identifier}"
+for _manifest in (
+    dokku_core_block,
+    ssh_gateway_block,
+    git_server_block,
+    app_builder_block,
+    docker_scheduler_block,
+    cron_scheduler_block,
+    nginx_proxy_block,
+    certs_plugin_block,
+    plugin_system_block,
+):
     _manifest.delivery = _delivery
 
 dokku_diagram = Diagram(

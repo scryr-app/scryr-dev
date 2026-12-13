@@ -24,6 +24,7 @@ from scryr.types import (
 _SOURCE = Url("https://github.com/calcom/cal.com")
 _DOCS = Url("https://cal.com/docs")
 postgres_block = Manifest(
+    identifier="calcom/postgres",
     title="PostgreSQL",
     icon="🐘",
     classification=Classification.database,
@@ -102,6 +103,7 @@ postgres_block = Manifest(
     ),
 )
 redis_block = Manifest(
+    identifier="calcom/redis",
     title="Redis",
     icon="🔴",
     classification=Classification.cache_store,
@@ -180,6 +182,7 @@ redis_block = Manifest(
     ),
 )
 web_block = Manifest(
+    identifier="calcom/web",
     title="Web App",
     icon="📅",
     classification=Classification.public_ui,
@@ -268,6 +271,7 @@ web_block = Manifest(
     ),
 )
 api_v2_block = Manifest(
+    identifier="calcom/api-v2",
     title="API v2",
     icon="🔌",
     classification=Classification.public_api,
@@ -353,6 +357,7 @@ api_v2_block = Manifest(
     ),
 )
 email_block = Manifest(
+    identifier="calcom/email",
     title="Email",
     icon="✉️",
     classification=Classification.public_api,
@@ -431,6 +436,7 @@ email_block = Manifest(
     ),
 )
 workflow_cron_block = Manifest(
+    identifier="calcom/workflow-cron",
     title="Workflow Cron",
     icon="⏰",
     classification=Classification.scheduler,
@@ -509,6 +515,7 @@ workflow_cron_block = Manifest(
     ),
 )
 daily_video_block = Manifest(
+    identifier="calcom/daily-video",
     title="Daily.co",
     icon="📹",
     classification=Classification.public_api,
@@ -587,6 +594,7 @@ daily_video_block = Manifest(
     ),
 )
 app_store_block = Manifest(
+    identifier="calcom/app-store",
     title="App Store",
     icon="🧩",
     classification=Classification.sdk,
@@ -669,17 +677,16 @@ _delivery = GitHubDelivery(
     repository=GitHubRepository(owner="calcom", identifier="cal.com"),
     builds=ActionsBuildSource(workflow=".github/workflows/build.yml"),
 )
-for _identifier, _manifest in {
-    "postgres": postgres_block,
-    "redis": redis_block,
-    "web": web_block,
-    "api-v2": api_v2_block,
-    "email": email_block,
-    "workflow-cron": workflow_cron_block,
-    "daily-video": daily_video_block,
-    "app-store": app_store_block,
-}.items():
-    _manifest.identifier = f"calcom/{_identifier}"
+for _manifest in (
+    postgres_block,
+    redis_block,
+    web_block,
+    api_v2_block,
+    email_block,
+    workflow_cron_block,
+    daily_video_block,
+    app_store_block,
+):
     _manifest.delivery = _delivery
 
 calcom_diagram = Diagram(

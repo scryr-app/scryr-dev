@@ -14,6 +14,7 @@ from scryr.types import (
 )
 
 linux_host_block = Manifest(
+    identifier="lamp/linux-host",
     title="Linux Host",
     classification=Classification.network_gateway,
     connections=[
@@ -84,6 +85,7 @@ linux_host_block = Manifest(
 )
 
 apache_web_block = Manifest(
+    identifier="lamp/apache-web",
     title="Apache Web Server",
     classification=Classification.public_ui,
     connections=[Connection(target=ManifestRef(identifier="lamp/php-app"))],
@@ -153,6 +155,7 @@ apache_web_block = Manifest(
 )
 
 php_app_block = Manifest(
+    identifier="lamp/php-app",
     title="PHP Application",
     classification=Classification.internal_api,
     connections=[Connection(target=ManifestRef(identifier="lamp/mysql-database"))],
@@ -226,6 +229,7 @@ php_app_block = Manifest(
 )
 
 mysql_database_block = Manifest(
+    identifier="lamp/mysql-database",
     title="MySQL Database",
     classification=Classification.database,
     info=Info(
@@ -298,13 +302,12 @@ _delivery = GitHubDelivery(
     repository=GitHubRepository(owner="example", identifier="lamp-stack"),
     builds=ActionsBuildSource(workflow=".github/workflows/build.yml"),
 )
-for _identifier, _manifest in {
-    "linux-host": linux_host_block,
-    "apache-web": apache_web_block,
-    "php-app": php_app_block,
-    "mysql-database": mysql_database_block,
-}.items():
-    _manifest.identifier = f"lamp/{_identifier}"
+for _manifest in (
+    linux_host_block,
+    apache_web_block,
+    php_app_block,
+    mysql_database_block,
+):
     _manifest.delivery = _delivery
 
 lamp_diagram = Diagram(
