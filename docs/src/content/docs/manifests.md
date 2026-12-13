@@ -3,29 +3,32 @@ title: Manifest language
 description: Model components, connections, diagrams, and developer environments with typed Python.
 ---
 
-A `.scry` file is a Python dialect loaded through Scryr's manifest importer. It can import ordinary Python modules and sibling `.scry` modules, so normal composition and type checking still apply. Humans can review it as code, and AI agents can generate it without learning a proprietary diagram format.
+A `.scry` file is Python source loaded through Scryr's manifest importer. It can import ordinary Python modules and sibling `.scry` modules, so normal composition and type checking still apply. Humans can review it as code, and AI agents can generate it without learning a proprietary diagram format.
 
 Because the file executes as Python, it is useful beyond drawing the diagram. Teams can compose reusable declarations, inspect repository or environment data, and model deployment targets such as Kubernetes clusters or Helm releases with normal Python control flow. Keep those scripts deterministic, never put secrets in source, and review agent-generated files before execution.
 
 ## Manifest: one component
 
-A public `Manifest` variable becomes a block on the diagram. Its core fields are:
+A public `Manifest` variable defines a block. A diagram chooses which blocks to include. Its core fields are:
 
 - `identifier` identifies the component within an organization.
 - `title` is the text shown on the block.
 - `icon`: an emoji or short icon string.
 - `classification`: the block's architectural role.
 - `tags`: useful categories for filtering and queries.
-- `connections`: named links to other manifests.
+- `connections`: [typed relationships](/connections/) to components or [child diagrams](/child-diagrams/).
 - `forges`: developer-environment configurations used by the component.
+- `collectors` describes how to gather [reports](/collectors/) for the block.
+- `card_types` optionally selects the cards to show.
+- `local_services` declares commands and probes for [Runtime](/runtime/).
 
-Add detail through typed sections: `Info` and `OtherDiagram`.
+## Info and links
 
-`Info` describes version, programming languages, frameworks, deployment targets and IaC tools, owners, metric tools, docs, and external links. Every enum field is a list: `languages`, `frameworks`, `deployments`, and `metric_tools`. Unspecified lists are empty; authentication is not part of `Info`. `owners` is a single string for now.
+`Info` describes version, programming languages, frameworks, deployment targets and IaC tools, owners, metric tools, docs, and external links. These fields take lists of enum members — `languages`, `frameworks`, `deployments`, and `metric_tools`. Unspecified lists are empty; authentication is not part of `Info`. `owners` is a single string for now.
 
 ## Diagram: one useful point of view
 
-A public `Diagram` selects the blocks a reader should see together.
+A public `Diagram` selects the blocks a reader should see together. These fragments assume you have declared `web`, `api` and `database`. See the [quick start](/getting-started/) for a complete file.
 
 ```python
 from scryr import Diagram
@@ -35,6 +38,8 @@ customer_path = Diagram(title="Customer path", manifests=[web, api])
 ```
 
 For large systems, use multiple diagrams for system context, customer paths, operability, or ownership boundaries.
+
+Set a [theme](/themes/) per diagram or use [deployment variants](/environments/) to compare the same view across environments.
 
 ## Query-selected diagrams
 
@@ -76,7 +81,7 @@ api_tests = JUnitCollector(
 )
 ```
 
-Include `api_tests` in the component's `collectors` and run `scryr collect api-tests` to upload the report.
+Add `collectors=[api_tests]` to the API. [Generate and upload a report](/tests/) using the same Git revision as the diagram. The [card guide](/collectors/) explains how to select visible cards and combine sources.
 
 ## Split a large repository
 
@@ -93,7 +98,7 @@ Scryr's formatter, linter, and type checker follow reachable local imports. Publ
 
 ## Forge: generate project tooling
 
-A public `Forge` models tools, environment variables, variables, tasks, settings, and plugins once.
+A public `Forge` groups tools, environment variables, tasks, settings and plugins. [Attach a Forge to the catalog API](/forge/) to share a toolchain with other components.
 
 ```python
 from scryr import Forge
@@ -116,6 +121,10 @@ scryr export mise --forge "Developer environment"
 scryr export compose --forge "Developer environment"
 scryr export devcontainer --forge "Developer environment"
 ```
+
+## Python SDK reference
+
+Import public declarations from `scryr`. Use the [SDK reference](/python-sdk/) for provider options and the [CLI](/cli/#inspect) for the exact schema in your installed version. `ManifestRef`, `DiagramRef` and `ForgeRef` let you refer to declarations defined later. Use `Link(title=..., http_url=...)` in both `Info.docs` and `Info.website`. See [named links](/integrations/#source-and-documentation-links).
 
 ## Python project mode
 

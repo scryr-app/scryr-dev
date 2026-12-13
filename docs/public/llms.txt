@@ -3,8 +3,14 @@
 Scryr is open-source software for investigating the systems humans and AI agents build. Define a codebase in typed Python `.scry` files, explore it in an interactive architecture diagram, query production metrics in context, and generate artifacts with the Rust `scryr` CLI. Scryr is MIT-licensed and its full local workflow does not require a hosted account.
 
 Canonical links:
-- Documentation: https://scryr.dev/docs/
-- LLM manifest prompt: https://scryr.dev/prompt/
+- Documentation: https://scryr.dev/getting-started/
+- LLM manifest prompt: https://scryr.dev/llm-prompt/
+- Manifest language: https://scryr.dev/manifests/
+- Python SDK: https://scryr.dev/python-sdk/
+- Forge: https://scryr.dev/forge/
+- CLI: https://scryr.dev/cli/
+- Collector and card guide: https://scryr.dev/collectors/
+- Deployment comparison: https://scryr.dev/environments/
 - Live diagram: https://scryr.app
 - Source: https://github.com/scryr-app/scryr-dev
 
@@ -42,6 +48,9 @@ Manifest rules:
 - Pass the declared object to Connection(target=...). Use ManifestRef(identifier=...) for a forward reference.
 - Use a `title` for display and a stable `identifier` for components that receive operational history.
 - A `Diagram` uses either explicit manifests or a `ManifestQuery`, never both.
+- Use ConnectionType.contains_diagram for a child Diagram. Set theme with Diagram.Theme members.
+- Use current_environment() and SCRYR_DEPLOYMENT for dev, staging, qa or prod.
+- Give collectors distinct identifiers and verified inputs. Omit card_types for automatic selection. CardType.HEALTH is labeled Tests and CardType.SETTING is labeled Setting.
 - Only run trusted manifests because they execute Python code.
 
 CLI commands:
@@ -53,7 +62,9 @@ CLI commands:
 - `scryr inspect types`: output declared/runtime field metadata.
 - `scryr inspect schema`: output top-level model JSON schema.
 - `scryr export mise|compose|devcontainer`: generate developer-environment artifacts from a `Forge`.
+- `scryr collect IDENTIFIER`: import declared evidence. Match the push and report revision with --git-commit-sha. Use --dry-run to preview or --watch for scheduled collectors.
 - `scryr report tests|actions`: attach durable JUnit or GitHub Actions observations.
+- `scryr report coverage|dependencies|deployment`: submit other existing observations.
 - `scryr query`: run declared Prometheus-compatible or PostHog queries through the server.
 
 Editor support:

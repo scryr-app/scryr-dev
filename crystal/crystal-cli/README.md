@@ -379,9 +379,9 @@ run and attempt. Jobs enrich existing run history, and identical retries are ide
 The existing `report coverage`, `report dependencies`, and `report deployment`
 commands remain supported. All reporters support `--dry-run` and `--json`.
 
-### Test evidence on Health cards
+### Test evidence on Tests cards
 
-Each JUnit collector supplies a report to the block's Health card.
+Each JUnit collector supplies a report to the block's Tests card.
 Its `identifier` selects the collector in the CLI and identifies the stored report.
 Its `title` appears inside the card. The `report_path` is relative to `index.scry`.
 
@@ -421,7 +421,7 @@ Existing manifests can still declare one `JUnitVerification(report_path=...)`
 and reference it from one `JUnitCollector(identifier=...)`. That form
 also supports a `connection` naming the outgoing dependency the suite verifies.
 
-### Health check summaries
+### Check summaries on the Tests card
 
 Add a stable manifest ID and declare
 `HealthCollector(identifier="api-health", report_path="reports/health.json")`.

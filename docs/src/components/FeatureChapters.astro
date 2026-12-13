@@ -13,11 +13,11 @@ local = Forge(
 <section class="story-chapter feature-chapter" id="the-signal" aria-labelledby="signal-title">
   <div class="chapter-heading" data-reveal>
     <h2 id="signal-title">Find the service.<br /><em>Follow the context.</em></h2>
-    <p>Trace connections. Open a component’s Info card for its stack, owner, docs, and source.<br />Keep the architecture beside you while you change the code.</p>
+    <p>Follow a request from the storefront to the API. Open Info to find the owner and source,<br />then enter a child diagram to see how the catalog works.</p>
   </div>
   <div class="feature-explore">
     <figure class="product-vision" data-reveal>
-      <a href="https://scryr.app" aria-identifier="Open Scryr"><img src="/assets/scryr-product-map.png" alt="Scryr’s Northwind Commerce diagram: API connected to Redis, Stripe, and the web app, with Info cards and Docs and Source links" width="1440" height="900" loading="lazy" /></a>
+      <a href="https://scryr.app" aria-label="Open Scryr"><img src="/assets/scryr-product-map.png" alt="Scryr’s Northwind Commerce diagram: API connected to Redis, Stripe, and the web app, with Info cards and Docs and Source links" width="1440" height="900" loading="lazy" /></a>
       <figcaption>Northwind Commerce in Scryr<span>Connected services with their Info cards visible.</span></figcaption>
     </figure>
     <div class="feature-side" data-reveal>
@@ -28,8 +28,36 @@ local = Forge(
         <pre><code><span>$</span> scryr check
 <span>$</span> scryr serve --watch</code></pre>
       </div>
-      <a class="chapter-link" href="/cli/#serve-locally">Run your own diagram <span aria-hidden="true">↗</span></a>
+      <a class="chapter-link" href="/explore/">Explore the Map <span aria-hidden="true">↗</span></a>
     </div>
+  </div>
+</section>
+
+<section class="story-chapter feature-chapter" id="evidence" aria-labelledby="evidence-title">
+  <div class="chapter-heading" data-reveal>
+    <h2 id="evidence-title">A catalog test failed.<br /><em>Where do you look?</em></h2>
+    <p>Open Tests on the API. Check the revision, find the failing case and read its output without leaving the diagram.</p>
+  </div>
+  <div class="feature-evidence">
+    <article>
+      <div class="feature-evidence-copy" data-reveal>
+        <h3>Bring a result into the Map.</h3>
+        <p>Point a JUnit collector at the XML your test runner already writes. Collect it after each run, even when the suite fails.</p>
+        <a class="chapter-link" href="/tests/">Try the failing test <span aria-hidden="true">↗</span></a>
+      </div>
+      <figure class="catalog-result" data-reveal>
+        <figcaption>Catalog API <span>Example report</span></figcaption>
+        <div class="catalog-counts"><strong>1 passed</strong><strong>1 failed</strong></div>
+        <div class="catalog-track" aria-hidden="true"></div>
+        <p><code>find_product</code></p>
+        <p>Expected product 42. Received an empty list.</p>
+      </figure>
+    </article>
+  </div>
+  <div class="feature-outputs">
+    <p data-reveal><strong>Is staging different?</strong>Compare the same diagram across deployments.<br /><a class="chapter-link" href="/environments/">Compare environments ↗</a></p>
+    <p data-reveal><strong>Is traffic reaching the API?</strong>Read request rates and latency from Prometheus.<br /><a class="chapter-link" href="/metrics/">Connect metrics ↗</a></p>
+    <p data-reveal><strong>Can I reproduce it locally?</strong>Start a service, probe it and inspect its logs.<br /><a class="chapter-link" href="/runtime/">Use Runtime ↗</a></p>
   </div>
 </section>
 
@@ -118,6 +146,14 @@ local = Forge(
   .scryr-story .feature-forge .grimoire { border-color: #ba974a44; background: #0c0a12; box-shadow: none; }
   .scryr-story .feature-forge :is(.grimoire, .terminal-spell)::before { content: ''; position: absolute; top: 0; left: 15%; right: 15%; height: 1px; background: linear-gradient(90deg, transparent, #e7c77c, transparent); box-shadow: 0 0 18px #e7c77c55; }
   .scryr-story .feature-forge .grimoire .panel-label { border-color: #ba974a33; color: var(--gold); }
+  .scryr-story .catalog-result { margin: 0; padding: clamp(1.25rem, 4vw, 2.5rem); border: 1px solid #b58cda55; border-radius: .7rem; background: linear-gradient(135deg, #251a33, #100e1b); text-align: left; }
+  .scryr-story .catalog-result figcaption, .catalog-counts { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .5rem; }
+  .scryr-story .catalog-result figcaption { color: var(--gold); font-size: 1.1rem; }
+  .scryr-story .catalog-result figcaption span { color: var(--muted); font-size: .75rem; }
+  .catalog-counts { margin-top: 2rem; color: #8ee5c6; }
+  .catalog-counts strong:last-child { color: #ffa396; }
+  .catalog-track { margin: .7rem 0 1.6rem; height: .55rem; border-radius: 1rem; background: linear-gradient(to right, #8ee5c6 49.5%, transparent 49.5% 50.5%, #ffa396 50.5%); }
+  .scryr-story .catalog-result p { font-size: .9rem; line-height: 1.8; }
   .feature-outputs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3rem; margin-top: 3rem; }
   .scryr-story .feature-outputs p { font-size: .78rem; color: var(--muted); line-height: 1.8; }
   .feature-outputs strong { display: block; margin-bottom: .3rem; color: var(--gold); font-weight: 500; }

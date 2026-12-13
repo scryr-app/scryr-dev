@@ -25,10 +25,27 @@ export default defineConfig({
           { label: 'Philosophy of Scryr', slug: 'philosophy-of-scryr' },
           { label: 'Getting started', slug: 'getting-started' },
           { label: 'Generate with an LLM', slug: 'llm-prompt' },
+          { label: 'Explore the Map', slug: 'explore' },
         ] },
-        { label: 'Developer Docs', items: [
+        { label: 'Model your architecture', items: [
           { label: 'Manifest language', slug: 'manifests' },
+          { label: 'Connections and relationships', slug: 'connections' },
+          { label: 'Child diagrams', slug: 'child-diagrams' },
+          { label: 'Compare environments', slug: 'environments' },
+          { label: 'Diagram themes', slug: 'themes' },
+        ] },
+        { label: 'Bring your architecture to life', items: [
+          { label: 'Collectors, reports and cards', slug: 'collectors' },
+          { label: 'Tests', slug: 'tests' },
+          { label: 'Vulnerabilities', slug: 'vulnerabilities' },
+          { label: 'Settings and secrets', slug: 'settings' },
+          { label: 'Metrics', slug: 'metrics' },
+          { label: 'Local runtime', slug: 'runtime' },
+        ] },
+        { label: 'Developer reference', items: [
+          { label: 'Python SDK', slug: 'python-sdk' },
           { label: 'CLI reference', slug: 'cli' },
+          { label: 'Forge and developer tooling', slug: 'forge' },
           { label: 'Generate code from JSON Schema', slug: 'code-generation' },
           { label: 'Integrations', slug: 'integrations' },
           { label: 'Editor highlighting', slug: 'editors' },

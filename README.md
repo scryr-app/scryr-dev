@@ -1,7 +1,10 @@
 # 🔮 Scryr
 
-Actionable architecture. Define architecture in Python `.scry` manifests, explore
-it in a React/Three.js map, and generate artifacts with the Rust `scryr` CLI.
+Define your architecture in Python `.scry` manifests. Follow a request through
+the Map, compare environments and inspect tests, vulnerabilities, settings
+and live metrics on the services that produced them.
+
+[Get started](https://scryr.dev/getting-started/) · [Explore the Map](https://scryr.dev/explore/) · [Add a collector](https://scryr.dev/collectors/)
 
 [![CI](https://github.com/scryr-app/scryr-dev/actions/workflows/ci.yml/badge.svg)](https://github.com/scryr-app/scryr-dev/actions/workflows/ci.yml)
 
@@ -58,7 +61,7 @@ Use `mise run verify` for the full checks without applying fixes. Component
 checks are `verify:manifest`, `verify:crystal`, and `verify:map`.
 `mise run release` and `mise run deploy` show the maintainer workflows and inputs.
 
-### Collect Health results
+### Collect test results
 
 The Scryr CLI block in `index.scry` declares `scryr-checks` for lint and
 type-check outcomes and `scryr-tests` for JUnit results. With a local Scryr
@@ -76,7 +79,7 @@ scryr collect scryr-tests --git-commit-sha "$revision" --endpoint http://127.0.0
 Run collection after the suite finishes, including when tests fail. Add
 `--dry-run` to preview the observation. Provide `--git-commit-sha` if you know
 which revision produced the report. In GitHub Actions, Scryr also reads the
-workflow commit and run details from the environment. The **Health** card
+workflow commit and run details from the environment. The **Tests** card
 shows the collected checks and structured test results.
 
 ### Collect Vulnerabilities results
@@ -87,7 +90,7 @@ current committed source and collect dependency findings for the CLI block:
 ```sh
 mise run contribute:security:report
 scryr push --git-commit-sha "$(git rev-parse HEAD)" --endpoint http://127.0.0.1:8000/graphql
-scryr collect scryr-security --endpoint http://127.0.0.1:8000/graphql
+scryr collect scryr-security --git-commit-sha "$(git rev-parse HEAD)" --endpoint http://127.0.0.1:8000/graphql
 ```
 
 Open the block's **Vulnerabilities** card to see the scanned commit, finding severity,
@@ -96,9 +99,10 @@ affected packages, and available fixes. Rerun the report task to refresh the sca
 ### Collect Performance results
 
 Declare a k6 collector on a block and import the JSON summary from a load test
-with `scryr collect checkout-performance`. The **Performance** section of
-the **Health** card shows actual throughput, p95 latency, and HTTP error rate against the run's
-thresholds for the tested commit. See the
+with `scryr collect checkout-performance --git-commit-sha "$TESTED_COMMIT"`.
+Set `TESTED_COMMIT` to the full SHA of the service version under test.
+Look for throughput, p95 latency and HTTP error rate under **Metrics** when
+enabled, or **Tests** otherwise. See the
 [k6 collector example](crystal/crystal-cli/README.md#performance-evidence-k6).
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) for local development and pull requests,
