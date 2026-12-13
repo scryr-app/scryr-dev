@@ -15,13 +15,15 @@ Represent the architecture that actually exists so humans and coding agents can 
 
 Scryr model
 - A .scry file is executable Python.
-- Import public models from scryr: Manifest, Diagram, Info, OtherDiagram, Link, Forge, and ManifestQuery as needed.
+- Import public models from scryr: Manifest, Diagram, Info, Connection, ConnectionType, Link, Forge, and ManifestQuery as needed.
 - Import enums and value types from scryr.types when useful.
 - Each real deployable, application, datastore, queue, worker, external integration, or important infrastructure boundary may become one public Manifest variable.
 - Set a display title and a stable identifier for each important component, using repository-relative identities such as "apps/web" or "services/catalog-api".
 - Import Connection and pass the declared block as its target, for example connections=[Connection(target=api)]. For a forward reference, use ManifestRef(identifier="services/catalog-api").
 - Add at least one public Diagram. A Diagram may use an explicit manifests list or a ManifestQuery, never both.
 - Prefer a small number of useful diagrams over one enormous undifferentiated view.
+- Use ConnectionType.calls, pulls_from or publishes_to when the direction and meaning are clear. Use ConnectionType.contains_diagram with a Diagram target for a useful internal view.
+- Reuse current_environment() for real deployment differences. Keep the same diagram variable across deployments. Preserve existing theme and card choices.
 
 Investigation
 1. Read the main README and contribution/build instructions.
@@ -29,6 +31,7 @@ Investigation
 3. Identify runtime boundaries and data/control flow, not just folders.
 4. Derive languages, frameworks, deployment targets and IaC tools, owners, metric tools, documentation links, and source repositories only from evidence.
 5. Notice background workers, scheduled jobs, message brokers, databases, third-party APIs, and CI/CD paths.
+6. Inspect CI report outputs, monitoring queries, public configuration and local startup tasks. Distinguish configured tools from observed results.
 
 Authoring rules
 - Keep the file readable and typed. Reuse component variables in Diagram.manifests.
@@ -38,17 +41,20 @@ Authoring rules
 - Use supported Scryr enums when you can verify them; omit uncertain optional fields rather than guessing.
 - Model directed connections according to the actual dependency or call direction used by the repository.
 - If the repository is a monorepo, group components logically and consider multiple diagrams for system context, runtime flow, and operations.
+- Add typed collectors only for verified inputs. For example, use JUnitCollector with a stable identifier and a report_path relative to index.scry. Use distinct identifiers per suite. Omit card_types to infer cards unless an explicit selection is needed.
+- Only declare LocalService for a verified foreground command and loopback probe. Do not start services, upload diagrams or run collectors as part of generation.
 - Do not include secrets, credentials, internal tokens, or sensitive environment values.
 
 Validation
-- If the scryr command is available, run: scryr format; scryr check
+- Review the entrypoint and imported modules before execution. For trusted code, run scryr format and scryr check if available. Otherwise describe the checks still needed.
 - Fix every formatting, lint, typing, execution, missing-reference, duplicate-identifier, and diagram-rule error.
-- If scryr is unavailable, still check that the file is valid Python and that every connection references a declared Manifest.
+- If scryr is unavailable, still check that the file is valid Python and that each connection targets the appropriate declared Manifest or child Diagram.
 
 Deliverable
 Create or update only index.scry unless a supporting local module is clearly necessary for readability. Then summarize:
 - the components and diagrams created,
 - the strongest repository evidence used,
+- any declared collectors, their input requirements and the commands a reviewer can run,
 - any uncertain areas intentionally omitted,
 - whether scryr check passed.
 
@@ -68,8 +74,6 @@ scryr check
 scryr serve --watch
 ```
 
-## Next Steps
+## Review the result
 
-You've reached the end of the introductory guides. The pages that follow are **Developer Docs**: technical guides and references for writing manifests, using the CLI, generating code, and connecting Scryr to your development tools.
-
-Start with the [Manifest language](/manifests/), or jump to the [CLI reference](/cli/), [code generation](/code-generation/), [integrations](/integrations/), or [editor highlighting](/editors/).
+[Explore the Map](/explore/) and trace one request you know well. Check the direction of each connection against the implementation. Then [add a report](/collectors/) to the component you change most often.
