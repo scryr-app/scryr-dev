@@ -53,6 +53,7 @@ mern_forge = Forge(
     },
 )
 react_block = Manifest(
+    identifier="mern/react",
     title="React it all yo",
     icon="🌐",
     classification=Classification.public_ui,
@@ -159,6 +160,7 @@ react_block = Manifest(
     ),
 )
 redis_pubsub_block = Manifest(
+    identifier="mern/redis-pubsub",
     title="Redis Pub/Sub",
     classification=Classification.queue,
     tags=["user_interface"],
@@ -253,6 +255,7 @@ redis_pubsub_block = Manifest(
     ),
 )
 express_block = Manifest(
+    identifier="mern/express",
     title="Express",
     classification=Classification.internal_api,
     connections=[Connection(target=ManifestRef(identifier="mern/mongodb"))],
@@ -349,6 +352,7 @@ express_block = Manifest(
     ),
 )
 mongo_block = Manifest(
+    identifier="mern/mongodb",
     title="MongoDB",
     classification=Classification.database,
     connections=[Connection(target=express_block), Connection(target=react_block)],
@@ -443,6 +447,7 @@ mongo_block = Manifest(
     ),
 )
 angularjs_admin_block = Manifest(
+    identifier="mern/angularjs-admin",
     title="AngularJS Admin Console",
     icon="🛠️",
     classification=Classification.admin_ui,
@@ -540,14 +545,13 @@ _delivery = GitHubDelivery(
     repository=GitHubRepository(owner="example", identifier="mern-store"),
     builds=ActionsBuildSource(workflow=".github/workflows/build.yml"),
 )
-for _identifier, _manifest in {
-    "react": react_block,
-    "redis-pubsub": redis_pubsub_block,
-    "express": express_block,
-    "mongodb": mongo_block,
-    "angularjs-admin": angularjs_admin_block,
-}.items():
-    _manifest.identifier = f"mern/{_identifier}"
+for _manifest in (
+    react_block,
+    redis_pubsub_block,
+    express_block,
+    mongo_block,
+    angularjs_admin_block,
+):
     _manifest.delivery = _delivery
 
 mern_diagram = Diagram(

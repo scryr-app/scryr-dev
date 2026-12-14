@@ -24,6 +24,7 @@ from scryr.types import (
 _SOURCE = Url("https://github.com/makeplane/plane")
 _DOCS = Url("https://developers.plane.so/")
 postgres_block = Manifest(
+    identifier="plane/postgres",
     title="PostgreSQL",
     icon="🐘",
     classification=Classification.database,
@@ -102,6 +103,7 @@ postgres_block = Manifest(
     ),
 )
 valkey_block = Manifest(
+    identifier="plane/valkey",
     title="Valkey",
     icon="🔴",
     classification=Classification.cache_store,
@@ -180,6 +182,7 @@ valkey_block = Manifest(
     ),
 )
 rabbitmq_block = Manifest(
+    identifier="plane/rabbitmq",
     title="RabbitMQ",
     icon="🐰",
     classification=Classification.queue,
@@ -258,6 +261,7 @@ rabbitmq_block = Manifest(
     ),
 )
 minio_block = Manifest(
+    identifier="plane/minio",
     title="MinIO",
     icon="🗄️",
     classification=Classification.object_storage,
@@ -336,6 +340,7 @@ minio_block = Manifest(
     ),
 )
 api_block = Manifest(
+    identifier="plane/api",
     title="API Server",
     icon="⚙️",
     classification=Classification.internal_api,
@@ -425,6 +430,7 @@ api_block = Manifest(
     ),
 )
 worker_block = Manifest(
+    identifier="plane/worker",
     title="Background Worker",
     icon="⚡",
     classification=Classification.worker,
@@ -509,6 +515,7 @@ worker_block = Manifest(
     ),
 )
 beat_worker_block = Manifest(
+    identifier="plane/beat-worker",
     title="Beat Worker",
     icon="🕐",
     classification=Classification.scheduler,
@@ -592,6 +599,7 @@ beat_worker_block = Manifest(
     ),
 )
 live_block = Manifest(
+    identifier="plane/live",
     title="Live Server",
     icon="✍️",
     classification=Classification.internal_api,
@@ -670,6 +678,7 @@ live_block = Manifest(
     ),
 )
 web_block = Manifest(
+    identifier="plane/web",
     title="Web App",
     icon="🗂️",
     classification=Classification.public_ui,
@@ -752,6 +761,7 @@ web_block = Manifest(
     ),
 )
 admin_block = Manifest(
+    identifier="plane/admin",
     title="Admin Panel",
     icon="🛡️",
     classification=Classification.admin_ui,
@@ -836,6 +846,7 @@ admin_block = Manifest(
     ),
 )
 space_block = Manifest(
+    identifier="plane/space",
     title="Spaces",
     icon="🌐",
     classification=Classification.public_ui,
@@ -915,6 +926,7 @@ space_block = Manifest(
     ),
 )
 proxy_block = Manifest(
+    identifier="plane/proxy",
     title="Proxy",
     icon="🔀",
     classification=Classification.network_gateway,
@@ -1003,21 +1015,20 @@ _delivery = GitHubDelivery(
     repository=GitHubRepository(owner="makeplane", identifier="plane"),
     builds=ActionsBuildSource(workflow=".github/workflows/ci.yml"),
 )
-for _identifier, _manifest in {
-    "postgres": postgres_block,
-    "valkey": valkey_block,
-    "rabbitmq": rabbitmq_block,
-    "minio": minio_block,
-    "api": api_block,
-    "worker": worker_block,
-    "beat-worker": beat_worker_block,
-    "live": live_block,
-    "web": web_block,
-    "admin": admin_block,
-    "space": space_block,
-    "proxy": proxy_block,
-}.items():
-    _manifest.identifier = f"plane/{_identifier}"
+for _manifest in (
+    postgres_block,
+    valkey_block,
+    rabbitmq_block,
+    minio_block,
+    api_block,
+    worker_block,
+    beat_worker_block,
+    live_block,
+    web_block,
+    admin_block,
+    space_block,
+    proxy_block,
+):
     _manifest.delivery = _delivery
 
 plane_diagram = Diagram(

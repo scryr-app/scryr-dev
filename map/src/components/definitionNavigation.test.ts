@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+import { globSync, readFileSync } from "node:fs";
 import { python } from "@codemirror/lang-python";
+import { ensureSyntaxTree } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -21,6 +23,32 @@ describe("same-file definitions", () => {
 		const target = source.indexOf("api =");
 		expect(definitionAt(state, source.lastIndexOf("api") + 1)).toBe(target);
 		expect(definitionAt(state, source.indexOf('"orders-api"') + 2)).toBe(target);
+	});
+
+	it("navigates to literal manifest references in the SDK and browser samples", () => {
+		const files = [...globSync("../manifest/tests/samples/*/index.scry"), "src/pyodide/index.scry"];
+		for (const file of files) {
+			const doc = readFileSync(file, "utf8").replaceAll("\r\n", "\n");
+			const state = editorState(doc);
+			// A headless state has no EditorView to finish parsing large files in the background.
+			expect(ensureSyntaxTree(state, doc.length, 2000), file).not.toBeNull();
+			for (const ref of doc.matchAll(/ManifestRef\(identifier="([^"]+)"/g)) {
+				const target = definitionAt(state, ref.index + ref[0].indexOf('"') + 1);
+				expect(target, file + " " + ref[1]).not.toBeNull();
+				expect(doc.slice(target ?? 0).split("\n)", 1)[0]).toContain(`\n    identifier="${ref[1]}"`);
+			}
+		}
+	});
+
+	it("finds a child diagram by public binding alone", () => {
+		const prefix = 'ref = DiagramRef(identifier="child")\nother = Diagram(title="child")\n';
+		const pos = prefix.indexOf("child");
+		const doc = prefix + 'child: Diagram = Diagram(title="Checkout")';
+		expect(definitionAt(editorState(doc), pos)).toBe(doc.indexOf("child:"));
+		expect(definitionAt(editorState(prefix), pos)).toBeNull();
+		expect(definitionAt(editorState(prefix + "child = Manifest()"), pos)).toBeNull();
+		expect(definitionAt(editorState(doc + "\nchild = Diagram()"), pos)).toBeNull();
+		expect(definitionAt(editorState(doc.replaceAll("child", "_child")), pos)).toBeNull();
 	});
 
 	it("resolves a connection against the current unsaved document", () => {
@@ -94,6 +122,18 @@ describe("definition navigation gestures", () => {
 	afterEach(() => {
 		view?.destroy();
 		vi.restoreAllMocks();
+	});
+
+	it("jumps to the child diagram in the checked-in example with F12", () => {
+		const doc = readFileSync("../manifest/examples/child-diagrams/index.scry", "utf8").replaceAll(
+			"\r\n",
+			"\n",
+		);
+		view = new EditorView({ state: editorState(doc), parent: document.body });
+		view.dispatch({ selection: { anchor: doc.indexOf('"checkout_detail"') + 2 } });
+		view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "F12", bubbles: true }));
+		expect(view.state.selection.main.head).toBe(doc.indexOf("checkout_detail ="));
+		expect(view.state.doc.toString()).toBe(doc);
 	});
 
 	it("jumps from the cursor with F12 without modifying the draft", () => {

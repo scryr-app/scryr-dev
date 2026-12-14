@@ -23,6 +23,7 @@ from scryr.types import (
 _SOURCE = Url("https://github.com/open-telemetry/opentelemetry-demo")
 _DOCS = Url("https://opentelemetry.io/docs/demo/")
 kafka_block = Manifest(
+    identifier="otel-demo/kafka",
     title="Kafka",
     icon="📨",
     classification=Classification.queue,
@@ -93,6 +94,7 @@ kafka_block = Manifest(
     ),
 )
 valkey_block = Manifest(
+    identifier="otel-demo/valkey",
     title="Valkey",
     icon="🗄️",
     classification=Classification.cache_store,
@@ -163,6 +165,7 @@ valkey_block = Manifest(
     ),
 )
 postgres_block = Manifest(
+    identifier="otel-demo/postgres",
     title="PostgreSQL",
     icon="🐘",
     classification=Classification.database,
@@ -233,6 +236,7 @@ postgres_block = Manifest(
     ),
 )
 flagd_block = Manifest(
+    identifier="otel-demo/flagd",
     title="Flagd",
     icon="🚩",
     classification=Classification.internal_api,
@@ -303,6 +307,7 @@ flagd_block = Manifest(
     ),
 )
 accounting_block = Manifest(
+    identifier="otel-demo/accounting",
     title="Accounting",
     icon="🧾",
     classification=Classification.worker,
@@ -373,6 +378,7 @@ accounting_block = Manifest(
     ),
 )
 ad_block = Manifest(
+    identifier="otel-demo/ad",
     title="Ad",
     icon="📢",
     classification=Classification.internal_api,
@@ -445,6 +451,7 @@ ad_block = Manifest(
     ),
 )
 cart_block = Manifest(
+    identifier="otel-demo/cart",
     title="Cart",
     icon="🛒",
     classification=Classification.internal_api,
@@ -515,6 +522,7 @@ cart_block = Manifest(
     ),
 )
 checkout_block = Manifest(
+    identifier="otel-demo/checkout",
     title="Checkout",
     icon="💳",
     classification=Classification.internal_api,
@@ -593,6 +601,7 @@ checkout_block = Manifest(
     ),
 )
 currency_block = Manifest(
+    identifier="otel-demo/currency",
     title="Currency",
     icon="💱",
     classification=Classification.internal_api,
@@ -663,6 +672,7 @@ currency_block = Manifest(
     ),
 )
 email_block = Manifest(
+    identifier="otel-demo/email",
     title="Email",
     icon="✉️",
     classification=Classification.internal_api,
@@ -734,6 +744,7 @@ email_block = Manifest(
     ),
 )
 flagd_ui_block = Manifest(
+    identifier="otel-demo/flagd-ui",
     title="Flagd-UI",
     icon="🎛️",
     classification=Classification.admin_ui,
@@ -805,6 +816,7 @@ flagd_ui_block = Manifest(
     ),
 )
 fraud_detection_block = Manifest(
+    identifier="otel-demo/fraud-detection",
     title="Fraud Detection",
     icon="🕵️",
     classification=Classification.worker,
@@ -875,6 +887,7 @@ fraud_detection_block = Manifest(
     ),
 )
 image_provider_block = Manifest(
+    identifier="otel-demo/image-provider",
     title="Image Provider",
     icon="🖼️",
     classification=Classification.object_storage,
@@ -945,6 +958,7 @@ image_provider_block = Manifest(
     ),
 )
 payment_block = Manifest(
+    identifier="otel-demo/payment",
     title="Payment",
     icon="💰",
     classification=Classification.internal_api,
@@ -1016,6 +1030,7 @@ payment_block = Manifest(
     ),
 )
 product_catalog_block = Manifest(
+    identifier="otel-demo/product-catalog",
     title="Product Catalog",
     icon="📦",
     classification=Classification.internal_api,
@@ -1086,6 +1101,7 @@ product_catalog_block = Manifest(
     ),
 )
 product_reviews_block = Manifest(
+    identifier="otel-demo/product-reviews",
     title="Product Reviews",
     icon="⭐",
     classification=Classification.internal_api,
@@ -1158,6 +1174,7 @@ product_reviews_block = Manifest(
     ),
 )
 quote_block = Manifest(
+    identifier="otel-demo/quote",
     title="Quote",
     icon="📬",
     classification=Classification.internal_api,
@@ -1229,6 +1246,7 @@ quote_block = Manifest(
     ),
 )
 recommendation_block = Manifest(
+    identifier="otel-demo/recommendation",
     title="Recommendation",
     icon="👍",
     classification=Classification.internal_api,
@@ -1300,6 +1318,7 @@ recommendation_block = Manifest(
     ),
 )
 shipping_block = Manifest(
+    identifier="otel-demo/shipping",
     title="Shipping",
     icon="🚚",
     classification=Classification.internal_api,
@@ -1370,6 +1389,7 @@ shipping_block = Manifest(
     ),
 )
 frontend_block = Manifest(
+    identifier="otel-demo/frontend",
     title="Frontend",
     icon="🌐",
     classification=Classification.public_ui,
@@ -1455,6 +1475,7 @@ frontend_block = Manifest(
     ),
 )
 frontend_proxy_block = Manifest(
+    identifier="otel-demo/frontend-proxy",
     title="Frontend Proxy",
     icon="🔀",
     classification=Classification.network_gateway,
@@ -1529,6 +1550,7 @@ frontend_proxy_block = Manifest(
     ),
 )
 load_generator_block = Manifest(
+    identifier="otel-demo/load-generator",
     title="Load Generator",
     icon="⚡",
     classification=Classification.worker,
@@ -1599,6 +1621,7 @@ load_generator_block = Manifest(
     ),
 )
 react_native_app_block = Manifest(
+    identifier="otel-demo/react-native-app",
     title="React Native App",
     icon="📱",
     classification=Classification.mobile_app,
@@ -1673,32 +1696,31 @@ _delivery = GitHubDelivery(
     repository=GitHubRepository(owner="open-telemetry", identifier="opentelemetry-demo"),
     builds=ActionsBuildSource(workflow=".github/workflows/ci.yml"),
 )
-for _identifier, _manifest in {
-    "kafka": kafka_block,
-    "valkey": valkey_block,
-    "postgres": postgres_block,
-    "flagd": flagd_block,
-    "accounting": accounting_block,
-    "ad": ad_block,
-    "cart": cart_block,
-    "checkout": checkout_block,
-    "currency": currency_block,
-    "email": email_block,
-    "flagd-ui": flagd_ui_block,
-    "fraud-detection": fraud_detection_block,
-    "image-provider": image_provider_block,
-    "payment": payment_block,
-    "product-catalog": product_catalog_block,
-    "product-reviews": product_reviews_block,
-    "quote": quote_block,
-    "recommendation": recommendation_block,
-    "shipping": shipping_block,
-    "frontend": frontend_block,
-    "frontend-proxy": frontend_proxy_block,
-    "load-generator": load_generator_block,
-    "react-native-app": react_native_app_block,
-}.items():
-    _manifest.identifier = f"otel-demo/{_identifier}"
+for _manifest in (
+    kafka_block,
+    valkey_block,
+    postgres_block,
+    flagd_block,
+    accounting_block,
+    ad_block,
+    cart_block,
+    checkout_block,
+    currency_block,
+    email_block,
+    flagd_ui_block,
+    fraud_detection_block,
+    image_provider_block,
+    payment_block,
+    product_catalog_block,
+    product_reviews_block,
+    quote_block,
+    recommendation_block,
+    shipping_block,
+    frontend_block,
+    frontend_proxy_block,
+    load_generator_block,
+    react_native_app_block,
+):
     _manifest.delivery = _delivery
 
 otel_demo_diagram = Diagram(

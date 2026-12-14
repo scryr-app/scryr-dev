@@ -27,6 +27,7 @@ from scryr.types import (
 _SOURCE = Url("https://github.com/mattermost/mattermost")
 _DOCS = Url("https://docs.mattermost.com/")
 postgres_block = Manifest(
+    identifier="mattermost/postgres",
     title="PostgreSQL",
     icon="🐘",
     classification=Classification.database,
@@ -105,6 +106,7 @@ postgres_block = Manifest(
     ),
 )
 redis_block = Manifest(
+    identifier="mattermost/redis",
     title="Redis",
     icon="🔴",
     classification=Classification.cache_store,
@@ -183,6 +185,7 @@ redis_block = Manifest(
     ),
 )
 minio_block = Manifest(
+    identifier="mattermost/minio",
     title="MinIO",
     icon="🗄️",
     classification=Classification.object_storage,
@@ -261,6 +264,7 @@ minio_block = Manifest(
     ),
 )
 elasticsearch_block = Manifest(
+    identifier="mattermost/elasticsearch",
     title="Elasticsearch",
     icon="🔍",
     classification=Classification.search_store,
@@ -339,6 +343,7 @@ elasticsearch_block = Manifest(
     ),
 )
 openldap_block = Manifest(
+    identifier="mattermost/openldap",
     title="OpenLDAP",
     icon="📂",
     classification=Classification.internal_api,
@@ -417,6 +422,7 @@ openldap_block = Manifest(
     ),
 )
 keycloak_block = Manifest(
+    identifier="mattermost/keycloak",
     title="Keycloak",
     icon="🔐",
     classification=Classification.public_api,
@@ -496,6 +502,7 @@ keycloak_block = Manifest(
     ),
 )
 server_block = Manifest(
+    identifier="mattermost/server",
     title="Mattermost Server",
     icon="💬",
     classification=Classification.internal_api,
@@ -585,6 +592,7 @@ server_block = Manifest(
     ),
 )
 webapp_block = Manifest(
+    identifier="mattermost/webapp",
     title="Mattermost Webapp",
     icon="🌐",
     classification=Classification.public_ui,
@@ -669,6 +677,7 @@ webapp_block = Manifest(
     ),
 )
 nginx_block = Manifest(
+    identifier="mattermost/nginx",
     title="Nginx",
     icon="⚙️",
     classification=Classification.network_gateway,
@@ -747,6 +756,7 @@ nginx_block = Manifest(
     ),
 )
 prometheus_block = Manifest(
+    identifier="mattermost/prometheus",
     title="Prometheus",
     icon="📈",
     classification=Classification.internal_api,
@@ -825,6 +835,7 @@ prometheus_block = Manifest(
     ),
 )
 grafana_block = Manifest(
+    identifier="mattermost/grafana",
     title="Grafana",
     icon="📊",
     classification=Classification.admin_ui,
@@ -906,6 +917,7 @@ grafana_block = Manifest(
     ),
 )
 loki_block = Manifest(
+    identifier="mattermost/loki",
     title="Loki",
     icon="📝",
     classification=Classification.datastore,
@@ -984,6 +996,7 @@ loki_block = Manifest(
     ),
 )
 otel_collector_block = Manifest(
+    identifier="mattermost/otel-collector",
     title="OTel Collector",
     icon="🔭",
     classification=Classification.worker,
@@ -1066,22 +1079,21 @@ _delivery = GitHubDelivery(
     repository=GitHubRepository(owner="mattermost", identifier="mattermost"),
     builds=ActionsBuildSource(workflow=".github/workflows/ci.yml"),
 )
-for _identifier, _manifest in {
-    "postgres": postgres_block,
-    "redis": redis_block,
-    "minio": minio_block,
-    "elasticsearch": elasticsearch_block,
-    "openldap": openldap_block,
-    "keycloak": keycloak_block,
-    "server": server_block,
-    "webapp": webapp_block,
-    "nginx": nginx_block,
-    "prometheus": prometheus_block,
-    "grafana": grafana_block,
-    "loki": loki_block,
-    "otel-collector": otel_collector_block,
-}.items():
-    _manifest.identifier = f"mattermost/{_identifier}"
+for _manifest in (
+    postgres_block,
+    redis_block,
+    minio_block,
+    elasticsearch_block,
+    openldap_block,
+    keycloak_block,
+    server_block,
+    webapp_block,
+    nginx_block,
+    prometheus_block,
+    grafana_block,
+    loki_block,
+    otel_collector_block,
+):
     _manifest.delivery = _delivery
 
 mattermost_diagram = Diagram(
