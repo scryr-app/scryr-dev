@@ -101,9 +101,7 @@
 	background: var(--popover);
 	color: var(--popover-foreground);
 	box-shadow: 0 4px 18px var(--chrome-shadow);
-	font:
-		13px/1.4 system-ui,
-		sans-serif;
+	font: 13px/1.4 var(--diagram-font, system-ui, sans-serif);
 }
 .matrix thead th {
 	white-space: nowrap;

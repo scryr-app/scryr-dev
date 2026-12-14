@@ -7,9 +7,7 @@
 	min-width: 0;
 	padding: 10px;
 	color: var(--card-text);
-	font:
-		14px/1.5 system-ui,
-		sans-serif;
+	font: 14px/1.5 var(--diagram-font, system-ui, sans-serif);
 	overflow-wrap: anywhere;
 }
 .header,

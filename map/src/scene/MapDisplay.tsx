@@ -1,4 +1,4 @@
-import { Text } from "@react-three/drei/core/Text";
+import { SceneText } from "@/scene/SceneText";
 import { useThree } from "@react-three/fiber";
 import { useContext, useEffect, useMemo, useState } from "react";
 import { Block } from "@/block";
@@ -24,6 +24,7 @@ import { EditorScope } from "@/graphql/useManifestEditor";
 import { currentTheme } from "@/theme/theme";
 import {
 	getBlockHeight,
+	getConnectionHeight,
 	getEdgeWorldPath,
 	getRegionSurfaces,
 	type LayoutEdge,
@@ -47,54 +48,37 @@ interface MapStatusTextProps {
 
 function MapStatusText({ children, fontSize = 0.4 }: MapStatusTextProps) {
 	return (
-		<Text color={currentTheme.errorColor} fontSize={fontSize}>
+		<SceneText color={currentTheme.errorColor} fontSize={fontSize}>
 			{children}
-		</Text>
+		</SceneText>
 	);
 }
 
-function MapRegions({ layout }: { layout: LayoutResult }) {
-	return getRegionSurfaces(layout).map(({ id, singleBlock, labels, corners }, index) => {
-		const { p3, p4 } = corners;
-		const width = p3[0] - p4[0];
-		const signX = (p3[0] + p4[0]) / 2;
-		// Keep a stack of labels below the block's title, even for heavily tagged blocks.
-		const rowHeight = Math.min(0.36, 1.4 / labels.length);
-		return (
-			<group key={id}>
-				<Region
-					{...corners}
-					color={getRegionColor(labels[0])}
-					zIndex={index}
-					outline={singleBlock}
-				/>
-				{labels.map((label, row) => (
-					<group
-						key={label}
-						position={[signX, p3[1] + (singleBlock ? 0.02 + (row + 0.5) * rowHeight : 0.42), p3[2]]}
-					>
-						<Sign
-							label={label}
-							color={getRegionColor(label)}
-							fontSize={singleBlock ? (2 * rowHeight) / 3 : 0.36}
-							maxWidth={singleBlock ? width : undefined}
-							margin={singleBlock ? rowHeight / 7 : 0.2}
-						/>
-					</group>
-				))}
-			</group>
-		);
-	});
+type RegionSurfaces = ReturnType<typeof getRegionSurfaces>;
+
+function MapRegions({ surfaces }: { surfaces: RegionSurfaces }) {
+	return surfaces.map(({ id, singleBlock, labels, corners, signs }, index) => (
+		<group key={id}>
+			<Region {...corners} color={getRegionColor(labels[0])} zIndex={index} outline={singleBlock} />
+			{signs.map(({ position, label, ...size }) => (
+				<group key={label} position={position} rotation={[-Math.PI / 2, 0, 0]}>
+					<Sign label={label} color={getRegionColor(label)} {...size} />
+				</group>
+			))}
+		</group>
+	));
 }
 
 type Connection = Pick<LayoutEdge, "source" | "target">;
 
 function MapConnections({
 	layout,
+	surfaces,
 	blocks,
 	highlightedConnection,
 }: {
 	layout: LayoutResult;
+	surfaces: RegionSurfaces;
 	blocks: GetBlocksQuery["blocks"];
 	highlightedConnection?: Connection;
 }) {
@@ -104,15 +88,16 @@ function MapConnections({
 		() => new Map(blocks.map((block) => [block.name?.trim(), block])),
 		[blocks],
 	);
+	const connectionHeight = getConnectionHeight(surfaces);
 	const routes = useMemo(
 		() =>
 			layout.edges.flatMap((edge) => {
-				const points = getEdgeWorldPath(edge, layout);
+				const points = getEdgeWorldPath(edge, connectionHeight);
 				return points ? [{ edge, points }] : [];
 			}),
-		[layout],
+		[layout, connectionHeight],
 	);
-	const hover = useConnectionHover(routes);
+	const hover = useConnectionHover(routes, surfaces);
 	const activity = useGetActiveCollectorManifestIdsQuery(undefined, {
 		queryKey: ["GetActiveCollectorManifestIds", scope],
 		enabled: routes.some(({ edge }) =>
@@ -336,6 +321,7 @@ export function MapDisplay({
 	const currentDiagram = ready?.diagram;
 	const diagramCommitSha = currentDiagram?.gitCommitSha;
 	const layout = ready?.layout;
+	const surfaces = useMemo(() => (layout ? getRegionSurfaces(layout) : []), [layout]);
 	const layoutView = ready?.view;
 	const { registerCards, closeFocus } = useCardFocus();
 	useEffect(() => {
@@ -399,8 +385,9 @@ export function MapDisplay({
 				returnFromBlock={selectedMap.returnFromBlock}
 			/>
 			<MapFloor />
-			<MapRegions layout={layout} />
+			<MapRegions surfaces={surfaces} />
 			<MapConnections
+				surfaces={surfaces}
 				layout={layout}
 				blocks={blocks}
 				highlightedConnection={highlightedConnection}

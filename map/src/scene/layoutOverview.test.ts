@@ -7,6 +7,8 @@ import {
 	calculateRegionCorners,
 	getBlockHeight,
 	getRegionSurfaces,
+	getConnectionHeight,
+	FLOOR_SIGN_THICKNESS,
 	LAYOUT_SCALE,
 	type LayoutResult,
 	layoutBlocks,
@@ -252,5 +254,41 @@ it("includes an isolated single-block region in overview framing", async () => {
 		const projected = new Vector3(...corner).project(camera);
 		expect(Math.abs(projected.x)).toBeLessThan(0.87);
 		expect(Math.abs(projected.y)).toBeLessThan(0.87);
+	}
+});
+
+it("wraps floor labels below the cards and keeps them in the overview", async () => {
+	const tags = [
+		"frontend",
+		"react",
+		"vite",
+		"b2b-storefront",
+		"a very long tag that needs fitting",
+	];
+	const layout = await layoutBlocks([
+		block("a", ["b"], [...tags, "shared"]),
+		block("b", [], ["shared"]),
+	]);
+	const { camera } = getLayoutOverview(layout, { ...view, aspect: 0.5 });
+	const regions = getRegionSurfaces(layout);
+	const single = regions.find((region) => region.singleBlock)!;
+	expect(single.signs.map((sign) => sign.label)).toEqual(tags);
+	expect(new Set(single.signs.map(({ position }) => position[2])).size).toBeGreaterThan(1);
+	const cardBottom = getBlockHeight("a", layout) - BLOCK_DIMENSIONS.height / 2;
+	for (const { signs, corners } of regions) {
+		for (const {
+			position: [x, y, z],
+			width,
+			depth,
+		} of signs) {
+			expect(y + FLOOR_SIGN_THICKNESS / 2).toBeLessThan(cardBottom);
+			expect(y - FLOOR_SIGN_THICKNESS / 2).toBeGreaterThan(getConnectionHeight(regions) + 0.0425);
+			expect(x - width / 2).toBeGreaterThanOrEqual(corners.p4[0] - 1e-6);
+			expect(x + width / 2).toBeLessThanOrEqual(corners.p3[0] + 1e-6);
+			expect(z - depth / 2).toBeGreaterThan(corners.p3[2]);
+			expect(z + depth / 2).toBeLessThanOrEqual(corners.p3[2] + 1.2);
+			const projected = new Vector3(x + width / 2, y, z + depth / 2).project(camera);
+			expect(Math.max(Math.abs(projected.x), Math.abs(projected.y))).toBeLessThan(0.87);
+		}
 	}
 });

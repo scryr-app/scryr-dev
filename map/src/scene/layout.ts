@@ -356,37 +356,25 @@ export function getNodeWorldPosition(
 	return toWorldCoordinates(node.x + node.width / 2, node.y + node.height / 2, scale);
 }
 
-/**
- * Lift the routed path to the center of each endpoint's block, above the
- * region surfaces and signs. Preserve ELK's ground-plane bends.
- */
+export const FLOOR_SIGN_THICKNESS = 0.02;
+
+// Use one plane for all connections so a route crossing several raised regions
+// never rises through a lower region's labels. Highlighted wires have radius 0.0425.
+export function getConnectionHeight(
+	surfaces: readonly { corners: ReturnType<typeof calculateRegionCorners> }[],
+) {
+	return surfaces.reduce((top, { corners }) => Math.max(top, corners.p1[1]), 0) + 0.05;
+}
+
 export function getEdgeWorldPath(
 	edge: LayoutEdge,
-	layout: LayoutResult,
+	height: number,
 ): Array<[number, number, number]> | null {
 	const section = edge.sections?.[0];
 	if (!section) return null;
-
 	const points = [section.startPoint, ...(section.bendPoints ?? []), section.endPoint];
-	const distances = [0];
-	for (let index = 1; index < points.length; index++) {
-		const { x, y } = points[index];
-		const previous = points[index - 1];
-		distances.push(distances[index - 1] + Math.hypot(x - previous.x, y - previous.y));
-	}
-	const length = distances[distances.length - 1];
-	if (length === 0) return null;
-
-	const sourceHeight = getBlockHeight(edge.source, layout);
-	const targetHeight = getBlockHeight(edge.target, layout);
-	return points.map(({ x, y }, index) =>
-		toWorldCoordinates(
-			x,
-			y,
-			LAYOUT_SCALE,
-			sourceHeight + (targetHeight - sourceHeight) * (distances[index] / length),
-		),
-	);
+	if (points.every(({ x, y }) => x === points[0].x && y === points[0].y)) return null;
+	return points.map(({ x, y }) => toWorldCoordinates(x, y, LAYOUT_SCALE, height));
 }
 
 /**
@@ -562,7 +550,7 @@ export function calculateRegionCorners(
 /** Co-located single-block tags label the same physical surface. */
 export function getRegionSurfaces(layout: LayoutResult) {
 	const singleBlockLabels = new Map<string, string[]>();
-	return layout.groups.flatMap((group) => {
+	const surfaces = layout.groups.flatMap((group) => {
 		const labels = [group.tag];
 		const singleBlock = group.nodeIds.length === 1;
 		if (singleBlock) {
@@ -576,5 +564,55 @@ export function getRegionSurfaces(layout: LayoutResult) {
 		}
 		const corners = calculateRegionCorners(group, layout.groups);
 		return [{ id: group.id, singleBlock, labels, corners }];
+	});
+	const signHeight = getConnectionHeight(surfaces) + 0.065 + FLOOR_SIGN_THICKNESS / 2;
+	return surfaces.map((surface) => ({ ...surface, signs: floorSigns(surface, signHeight) }));
+}
+
+/** Lay tags flat in centered rows along the front edge, below the docked card. */
+function floorSigns(
+	{
+		labels,
+		corners,
+		singleBlock,
+	}: {
+		labels: string[];
+		corners: ReturnType<typeof calculateRegionCorners>;
+		singleBlock: boolean;
+	},
+	signHeight: number,
+) {
+	const { p3, p4 } = corners;
+	const width = p3[0] - p4[0];
+	const gap = 0.05;
+	const fontSize = singleBlock ? 0.28 : 0.36;
+	const rows: { width: number; items: { label: string; width: number }[] }[] = [];
+	for (const label of labels) {
+		const itemWidth = Math.min(width, Math.max(1, label.length) * 0.55 * fontSize + 0.16);
+		let row = rows.at(-1);
+		if (!row || row.width + gap + itemWidth > width) {
+			row = { width: 0, items: [] };
+			rows.push(row);
+		}
+		row.width += (row.items.length ? gap : 0) + itemWidth;
+		row.items.push({ label, width: itemWidth });
+	}
+
+	// Limit the footprint even when a block has many tags.
+	const pitch = Math.min(fontSize + 0.16, 1.2 / rows.length);
+	return rows.flatMap((row, index) => {
+		let left = p4[0] + (width - row.width) / 2;
+		return row.items.map(({ label, width }) => {
+			const x = left + width / 2;
+			left += width + gap;
+			const position: [number, number, number] = [x, signHeight, p3[2] + (index + 0.5) * pitch];
+			return {
+				label,
+				position,
+				width,
+				depth: pitch * 0.9,
+				fontSize: Math.min(fontSize, pitch * 0.65),
+			};
+		});
 	});
 }

@@ -1,10 +1,11 @@
-import { Text } from "@react-three/drei/core/Text";
+import { FLOOR_SIGN_THICKNESS } from "./layout";
+import { SceneText } from "@/scene/SceneText";
 import { useEffect, useMemo, useRef } from "react";
 import type { Group } from "three";
 import * as THREE from "three";
 import { GlowFrame } from "@/components/GlowFrame";
-import { useCrystalGlowTexture, useGroundTexture, useWallTexture } from "@/theme/textures";
-import { sceneLabelColor, sceneLabelOutline } from "@/theme/sceneColors";
+import { useCrystalGlowTexture, useGroundTexture } from "@/theme/textures";
+import { sceneLabelColor } from "@/theme/sceneColors";
 import { currentTheme } from "@/theme/theme";
 
 export interface RegionProps {
@@ -18,12 +19,8 @@ export interface RegionProps {
 	p4: [number] | [number, number] | [number, number, number];
 	/** Plane color (hex or CSS color) */
 	color?: string;
-	/** Optional label that floats above the plane */
-	label?: string;
-	/** Text color for label */
+	/** Text color for the region boundary */
 	labelColor?: string;
-	/** Font size for label */
-	labelSize?: number;
 	/** Transparency (0-1) */
 	opacity?: number;
 	/** Shading style */
@@ -41,68 +38,44 @@ export interface SignProps {
 	color?: string;
 	/** Text color */
 	labelColor?: string;
-	/** Font size for the label */
-	fontSize?: number;
-	/** Maximum panel width in world units. */
-	maxWidth?: number;
-	/** Padding around the label inside the sign */
-	margin?: number;
+	fontSize: number;
+	width: number;
+	depth: number;
 }
 
-/**
- * A slim rectangular sign panel that displays a text label with a small margin.
- */
+/** A shallow plaque, rotated onto the floor by MapRegions. */
 export function Sign({
 	label,
 	color = currentTheme.scene["--scene-sign"],
 	labelColor = currentTheme.scene["--scene-sign-text"],
-	fontSize = 0.5,
-	maxWidth = Infinity,
-	margin = 0.04,
+	fontSize,
+	width,
+	depth,
 }: SignProps) {
-	const textUnits = Math.max(1, label.length) * 0.52;
-	const fittedFontSize = Math.min(fontSize, (maxWidth - margin * 2) / textUnits);
-	const signWidth = textUnits * fittedFontSize + margin * 2;
-	const signHeight = fontSize + margin * 2;
-	const signDepth = 0.04;
 	const signColor = currentTheme.appearance.regions.signColor ?? color;
-	const signTexture = useWallTexture(signColor);
-	const glowTexture = useCrystalGlowTexture();
-	const ink = sceneLabelColor(
-		currentTheme.scene,
-		currentTheme.appearance.regions.labelColor ?? labelColor,
-		signColor,
-		currentTheme.appearance.textures.wallBrightness,
-	);
-	const signMaterial = currentTheme.appearance.walls;
+	const ink = sceneLabelColor(currentTheme.scene, labelColor, signColor, 1);
 
 	return (
 		<group>
 			<mesh>
-				<boxGeometry args={[signWidth, signHeight, signDepth]} />
-				<meshPhysicalMaterial
-					color={signTexture ? currentTheme.scene["--scene-material-neutral"] : signColor}
-					map={signTexture ?? undefined}
-					{...signMaterial}
-					emissive={signColor}
-					emissiveMap={glowTexture ?? undefined}
-					ior={1.48}
-					thickness={0.12}
-					attenuationColor={signColor}
-					attenuationDistance={0.8}
-				/>
+				<boxGeometry args={[width, depth, FLOOR_SIGN_THICKNESS]} />
+				{/* Opaque, unlit paint keeps the wire and scene lighting out of the lettering. */}
+				<meshBasicMaterial color={signColor} toneMapped={false} />
 			</mesh>
-			<Text
-				position={[0, 0.03, signDepth / 2 + 0.001]}
-				fontSize={fittedFontSize}
+			<SceneText
+				position={[0, 0, FLOOR_SIGN_THICKNESS / 2 + 0.001]}
+				fontSize={fontSize}
+				whiteSpace="nowrap"
+				fitWidth={width - 0.12}
 				color={ink}
-				outlineWidth="6%"
-				outlineColor={sceneLabelOutline(currentTheme.scene, ink)}
+				material-toneMapped={false}
+				strokeWidth="1.5%"
+				strokeColor={ink}
 				anchorX="center"
 				anchorY="middle"
 			>
 				{label}
-			</Text>
+			</SceneText>
 		</group>
 	);
 }
@@ -118,9 +91,7 @@ export function Region({
 	p3,
 	p4,
 	color = currentTheme.scene["--scene-region"],
-	label,
 	labelColor = currentTheme.scene["--scene-sign-text"],
-	labelSize = 0.156,
 	opacity = 1,
 	shading = "subtle",
 	zIndex = 0,
@@ -203,24 +174,7 @@ export function Region({
 	const regionGlowTexture = useCrystalGlowTexture();
 	const regionMaterial = currentTheme.appearance.walls;
 
-	// Block-face label: upright at the front edge, facing outward from the region.
-	// outward = direction from center toward the front edge (along edge2)
-	// planeUp = direction "up" from the plane surface (opposite to normal)
-	const outward = edge2.clone().normalize();
 	const planeUp = normal.clone().negate();
-
-	// Build a basis where +Z faces outward, +Y is planeUp, so the text
-	// stands upright and faces away from the region (like a block face).
-	const labelRight = new THREE.Vector3().crossVectors(planeUp, outward).normalize();
-	const labelUp = new THREE.Vector3().crossVectors(outward, labelRight).normalize();
-	const blockFaceMatrix = new THREE.Matrix4().makeBasis(labelRight, labelUp, outward);
-	const blockFaceQuaternion = new THREE.Quaternion().setFromRotationMatrix(blockFaceMatrix);
-
-	// Position at the front edge, elevated above the surface.
-	const labelLocalPos = outward
-		.clone()
-		.multiplyScalar(height / 2)
-		.add(planeUp.clone().multiplyScalar(labelSize * 1.4));
 
 	return (
 		<group ref={groupRef} position={center.toArray() as [number, number, number]}>
@@ -273,14 +227,6 @@ export function Region({
 						color={color}
 						strength={currentTheme.appearance.regions.frame}
 					/>
-				</group>
-			)}
-			{label && (
-				<group
-					quaternion={blockFaceQuaternion}
-					position={labelLocalPos.toArray() as [number, number, number]}
-				>
-					<Sign label={label} color={color} labelColor={labelColor} fontSize={labelSize} />
 				</group>
 			)}
 		</group>

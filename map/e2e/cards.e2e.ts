@@ -97,6 +97,7 @@ test.beforeAll(async () => {
 				".js": "text/javascript",
 				".css": "text/css",
 				".svg": "image/svg+xml",
+				".woff": "font/woff",
 				".woff2": "font/woff2",
 				".png": "image/png",
 			};
@@ -1444,6 +1445,8 @@ test("switches semantic colors across the scene, controls, cards, and editor", a
 		.first()
 		.locator("..");
 	let previousSource: string[] | undefined;
+	const families = new Set<string>();
+	await expect(card).toBeVisible({ timeout: 60_000 });
 	for (const name of [
 		"Industrial Forest",
 		"Luminous Crystal",
@@ -1453,9 +1456,34 @@ test("switches semantic colors across the scene, controls, cards, and editor", a
 		"Sunken Sanctuary",
 		"Velvet Oracle",
 	]) {
-		await chooser.click();
-		await page.getByRole("button", { name: new RegExp(name) }).click();
-		await expect(card).toBeVisible({ timeout: 30_000 });
+		// The tray can remount while the new scene loads.
+		const option = page.getByRole("button", { name: new RegExp(name) });
+		await expect(async () => {
+			if (!(await option.isVisible())) await chooser.click({ timeout: 10_000 });
+			await expect(option).toBeVisible();
+		}).toPass({ timeout: 60_000 });
+		await option.click();
+		await expect(card).toBeVisible({ timeout: 60_000 });
+		const typography = await card.evaluate(async (el) => {
+			const style = getComputedStyle(el);
+			const family = style.fontFamily;
+			const faces = await document.fonts.load(`14px ${family}`);
+			const context = document.createElement("canvas").getContext("2d")!;
+			context.font = `100px ${family}`;
+			return {
+				family,
+				loaded: faces.length,
+				size: style.fontSize,
+				xHeight: context.measureText("x").actualBoundingBoxAscent,
+			};
+		});
+		expect(typography.loaded).toBeGreaterThan(0);
+		expect(families.has(typography.family)).toBe(false);
+		families.add(typography.family);
+		await expect(chooser).toHaveCSS("font-family", typography.family);
+		expect(typography.size).toBe("14px");
+		expect(typography.xHeight).toBeGreaterThanOrEqual(48);
+		expect(typography.xHeight).toBeLessThanOrEqual(55);
 		await expect(card).toHaveCSS(
 			"color",
 			await card.evaluate((el) => {

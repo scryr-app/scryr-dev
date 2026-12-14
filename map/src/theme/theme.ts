@@ -1,3 +1,10 @@
+import IBMPlexSansFont from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff";
+import InterFont from "@fontsource/inter/files/inter-latin-400-normal.woff";
+import SourceSerif4Font from "@fontsource/source-serif-4/files/source-serif-4-latin-400-normal.woff";
+import PublicSansFont from "@fontsource/public-sans/files/public-sans-latin-400-normal.woff";
+import LatoFont from "@fontsource/lato/files/lato-latin-400-normal.woff";
+import NunitoSansFont from "@fontsource/nunito-sans/files/nunito-sans-latin-400-normal.woff";
+import RobotoSlabFont from "@fontsource/roboto-slab/files/roboto-slab-latin-400-normal.woff";
 import { cardTokens } from "./cardColors";
 import { chromeTokens } from "./chrome";
 import { sceneColors } from "./sceneColors";
@@ -39,6 +46,8 @@ export interface ThemeAttributes {
 	backgroundColor: string;
 	surfaceColor: string;
 	fontFace: string;
+	labelFont: string;
+	labelScale: number;
 	fontColor: string;
 	blockTitleStyle?: "plain" | "outlined";
 }
@@ -88,6 +97,14 @@ export class Theme {
 
 	get fontFace(): string {
 		return this.attributes.fontFace;
+	}
+
+	get labelFont() {
+		return this.attributes.labelFont;
+	}
+
+	get labelScale() {
+		return this.attributes.labelScale;
 	}
 
 	get fontColor(): string {
@@ -180,6 +197,7 @@ export class Theme {
 			"--diagram-background": this.background,
 			"--diagram-surface": this.surface,
 			"--card-background": this.surface,
+			"--diagram-font": this.fontFace,
 			"--diagram-label": this.fontColor,
 		};
 	}
@@ -217,7 +235,6 @@ const originalPalette = {
 	// Diagram basics
 	backgroundColor: "#FFFBF5", // Warm cream
 	surfaceColor: "#FFF0E6", // Light peach
-	fontFace: "Inter, system-ui, sans-serif",
 	fontColor: "#FFFFFF", // Pure white
 };
 
@@ -226,6 +243,9 @@ export const ThemePresets = {
 		...originalPalette,
 		id: "IndustrialForest",
 		name: "Industrial Forest",
+		fontFace: '"IBM Plex Sans", system-ui, sans-serif',
+		labelFont: IBMPlexSansFont,
+		labelScale: 1,
 		description: "Textured blocks and soft daylight",
 		mode: "light",
 		appearance: industrialAppearance,
@@ -236,6 +256,9 @@ export const ThemePresets = {
 		...originalPalette,
 		id: "LightningNeon",
 		name: "Luminous Crystal",
+		fontFace: '"Inter", system-ui, sans-serif',
+		labelFont: InterFont,
+		labelScale: 0.97,
 		description: "Dark crystal and luminous edges",
 		mode: "dark",
 		appearance: neonAppearance,
@@ -248,6 +271,9 @@ export const ThemePresets = {
 		...originalPalette,
 		id: "ScholarsGrimoire",
 		name: "Scholarly Grimoire",
+		fontFace: '"Source Serif 4", system-ui, sans-serif',
+		labelFont: SourceSerif4Font,
+		labelScale: 1.06,
 		description: "Parchment, leather and candlelight",
 		mode: "dark",
 		appearance: grimoireAppearance,
@@ -284,6 +310,9 @@ export const ThemePresets = {
 		...originalPalette,
 		id: "CelestialObservatory",
 		name: "Celestial Observatory",
+		fontFace: '"Public Sans", system-ui, sans-serif',
+		labelFont: PublicSansFont,
+		labelScale: 1,
 		description: "Brass instruments beneath a moving starfield",
 		mode: "dark",
 		appearance: celestialAppearance,
@@ -321,6 +350,9 @@ export const ThemePresets = {
 		...originalPalette,
 		id: "PorcelainReverie",
 		name: "Porcelain Reverie",
+		fontFace: '"Lato", system-ui, sans-serif',
+		labelFont: LatoFont,
+		labelScale: 1.02,
 		description: "Cobalt-painted porcelain with golden kintsugi",
 		mode: "light",
 		appearance: porcelainAppearance,
@@ -357,6 +389,9 @@ export const ThemePresets = {
 		...originalPalette,
 		id: "SunkenSanctuary",
 		name: "Sunken Sanctuary",
+		fontFace: '"Nunito Sans", system-ui, sans-serif',
+		labelFont: NunitoSansFont,
+		labelScale: 1.03,
 		description: "Ocean blues, sea-glass cards and a still seabed",
 		mode: "dark",
 		appearance: sunkenAppearance,
@@ -393,6 +428,9 @@ export const ThemePresets = {
 		...originalPalette,
 		id: "VelvetOracle",
 		name: "Velvet Oracle",
+		fontFace: '"Roboto Slab", system-ui, sans-serif',
+		labelFont: RobotoSlabFont,
+		labelScale: 0.99,
 		description: "Deep plum velvet, lavender, and warm gold accents",
 		mode: "light",
 		appearance: velvetAppearance,

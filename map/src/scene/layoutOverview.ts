@@ -62,9 +62,17 @@ export function getLayoutOverview(layout: LayoutResult, view: LayoutView) {
 	const blockBounds = getLayoutBlockBounds(layout);
 	const bounds = new Box3();
 	for (const block of blockBounds) bounds.union(block);
-	for (const { corners } of getRegionSurfaces(layout)) {
+	for (const { corners, signs } of getRegionSurfaces(layout)) {
 		for (const point of Object.values(corners)) {
 			bounds.expandByPoint(new Vector3(...point));
+		}
+		for (const {
+			position: [x, y, z],
+			width,
+			depth,
+		} of signs) {
+			bounds.expandByPoint(new Vector3(x - width / 2, y, z + depth / 2));
+			bounds.expandByPoint(new Vector3(x + width / 2, y, z + depth / 2));
 		}
 	}
 	for (const edge of layout.edges) {
