@@ -26,13 +26,25 @@ function literalValue(state: EditorState, node: SyntaxNode) {
 	return match?.[1] ?? match?.[2];
 }
 
-function connectionReference(state: EditorState, node: SyntaxNode) {
+type ConnectionReference =
+	| { kind: "diagram"; value: string }
+	| { kind: "manifest"; value: string; preferIdentifier: boolean };
+
+function connectionReference(
+	state: EditorState,
+	node: SyntaxNode,
+): ConnectionReference | undefined {
 	const value = literalValue(state, node);
 	if (value === undefined) return undefined;
 	const call = node.parent?.parent;
+	if (callName(state, call) === "DiagramRef" && keywordValue(state, node, "identifier")) {
+		return { kind: "diagram", value };
+	}
 	if (callName(state, call) === "ManifestRef") {
-		if (keywordValue(state, node, "identifier", "label")) return { value, preferIdentifier: true };
-		if (keywordValue(state, node, "name")) return { value, preferIdentifier: false };
+		if (keywordValue(state, node, "identifier", "label"))
+			return { kind: "manifest", value, preferIdentifier: true };
+		if (keywordValue(state, node, "name"))
+			return { kind: "manifest", value, preferIdentifier: false };
 	}
 	const list = call?.parent;
 	if (
@@ -42,7 +54,7 @@ function connectionReference(state: EditorState, node: SyntaxNode) {
 		keywordValue(state, list, "connections") &&
 		callName(state, list.parent?.parent) === "Manifest"
 	) {
-		return { value, preferIdentifier: false };
+		return { kind: "manifest", value, preferIdentifier: false };
 	}
 }
 
@@ -93,6 +105,13 @@ export function definitionAt(state: EditorState, pos: number): number | null {
 			(operator.prevSibling?.from !== binding.from && operator.prevSibling?.name !== "TypeDef")
 		)
 			continue;
+		if (reference?.kind === "diagram") {
+			// DiagramRef names the public Python binding, even for forward references.
+			if (spelling(state, binding) !== reference.value || reference.value.startsWith("_")) continue;
+			if (target !== null || callName(state, operator.nextSibling) !== "Diagram") return null;
+			target = binding.from;
+			continue;
+		}
 		const match = reference
 			? referenceMatch(state, operator.nextSibling, reference)
 			: Number(binding.from < node.from && spelling(state, binding) === name);

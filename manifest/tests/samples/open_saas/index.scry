@@ -25,6 +25,7 @@ from scryr.types import (
 _SOURCE = Url("https://github.com/wasp-lang/open-saas")
 _DOCS = Url("https://docs.opensaas.sh/")
 postgres_block = Manifest(
+    identifier="open-saas/postgres",
     title="PostgreSQL",
     icon="🐘",
     classification=Classification.database,
@@ -103,6 +104,7 @@ postgres_block = Manifest(
     ),
 )
 server_block = Manifest(
+    identifier="open-saas/server",
     title="Wasp Server",
     icon="⚙️",
     classification=Classification.internal_api,
@@ -190,6 +192,7 @@ server_block = Manifest(
     ),
 )
 client_block = Manifest(
+    identifier="open-saas/client",
     title="Wasp Client",
     icon="🖥️",
     classification=Classification.public_ui,
@@ -271,6 +274,7 @@ client_block = Manifest(
     ),
 )
 blog_block = Manifest(
+    identifier="open-saas/blog",
     title="Blog & Docs",
     icon="📚",
     classification=Classification.public_ui,
@@ -350,6 +354,7 @@ blog_block = Manifest(
     ),
 )
 stripe_block = Manifest(
+    identifier="open-saas/stripe",
     title="Stripe",
     icon="💳",
     classification=Classification.public_api,
@@ -434,6 +439,7 @@ stripe_block = Manifest(
     ),
 )
 email_block = Manifest(
+    identifier="open-saas/email",
     title="Email",
     icon="✉️",
     classification=Classification.public_api,
@@ -517,6 +523,7 @@ email_block = Manifest(
     ),
 )
 s3_block = Manifest(
+    identifier="open-saas/s3",
     title="AWS S3",
     icon="🗄️",
     classification=Classification.object_storage,
@@ -600,6 +607,7 @@ s3_block = Manifest(
     ),
 )
 analytics_block = Manifest(
+    identifier="open-saas/analytics",
     title="Analytics",
     icon="📈",
     classification=Classification.public_api,
@@ -687,17 +695,16 @@ _delivery = GitHubDelivery(
     repository=GitHubRepository(owner="wasp-lang", identifier="open-saas"),
     builds=ActionsBuildSource(workflow=".github/workflows/ci.yml"),
 )
-for _identifier, _manifest in {
-    "postgres": postgres_block,
-    "server": server_block,
-    "client": client_block,
-    "blog": blog_block,
-    "stripe": stripe_block,
-    "email": email_block,
-    "s3": s3_block,
-    "analytics": analytics_block,
-}.items():
-    _manifest.identifier = f"open-saas/{_identifier}"
+for _manifest in (
+    postgres_block,
+    server_block,
+    client_block,
+    blog_block,
+    stripe_block,
+    email_block,
+    s3_block,
+    analytics_block,
+):
     _manifest.delivery = _delivery
 
 open_saas_diagram = Diagram(
