@@ -119,15 +119,19 @@ tests exercise both SQLite and libSQL transactions and organization isolation.
 
 The palette button selects a complete theme:
 
-- **Industrial Forest** includes Light Mode, the original ribbed blocks and matte cards, daylight, and the original camera view.
-- **Scholarly Grimoire** includes Dark Mode, gilt leather covers, parchment cards tinted to their blocks with ivory text, warm reading light, brass connections, and walnut floorboards.
-- **Luminous Crystal** includes Dark Mode, dark crystal materials, layered glowing edges, violet connections, a subdued grid, and an elevated camera view.
-- **Celestial Observatory** includes Dark Mode, midnight-blue precision instruments, brushed-brass orbital engravings, starlight, and a slowly moving celestial highlight.
-- **Porcelain Reverie** includes Light Mode, glazed ivory ceramic, cobalt botanical borders, delicate gold details, and kintsugi cracks.
-- **Sunken Sanctuary** includes Dark Mode, ocean-blue wave-carved blocks, translucent sea-glass surfaces, and a still ocean-blue floor.
-- **Velvet Oracle** includes Light Mode, deep plum velvet with a soft lavender sheen, warm gold lighting, and gold connections.
+- **Industrial Forest** uses IBM Plex Sans and includes Light Mode, the original ribbed blocks and matte cards, daylight, and the original camera view.
+- **Scholarly Grimoire** uses Source Serif 4 and includes Dark Mode, gilt leather covers, parchment cards tinted to their blocks with ivory text, warm reading light, brass connections, and walnut floorboards.
+- **Luminous Crystal** uses Inter and includes Dark Mode, dark crystal materials, layered glowing edges, violet connections, a subdued grid, and an elevated camera view.
+- **Celestial Observatory** uses Public Sans and includes Dark Mode, midnight-blue precision instruments, brushed-brass orbital engravings, starlight, and a slowly moving celestial highlight.
+- **Porcelain Reverie** uses Lato and includes Light Mode, glazed ivory ceramic, cobalt botanical borders, delicate gold details, and kintsugi cracks.
+- **Sunken Sanctuary** uses Nunito Sans and includes Dark Mode, ocean-blue wave-carved blocks, translucent sea-glass surfaces, and a still ocean-blue floor.
+- **Velvet Oracle** uses Roboto Slab and includes Light Mode, deep plum velvet with a soft lavender sheen, warm gold lighting, and gold connections.
 
-Each preset in `src/theme/theme.ts` owns its mode and palette. Its typed
+Region labels sit flat in front of each region. Connections pass beneath them, so the text stays visible and the cards remain clear. The labels use the theme’s font and an opaque background with at least 4.5:1 text contrast.
+
+![Northwind in Luminous Crystal with floor labels covering the connection lines](docs/northwind-region-labels.png)
+
+Each preset in `src/theme/theme.ts` owns its mode, font and palette. Its typed
 `ThemeAppearance` in `src/theme/appearance.ts` defines textures, face and card
 shapes, materials, lighting, floor, regions, connections, and view. When adding a
 preset, add its corresponding `DiagramTheme` member to the SDK and to the

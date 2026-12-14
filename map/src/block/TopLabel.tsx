@@ -1,4 +1,4 @@
-import { Text } from "@react-three/drei/core/Text";
+import { SceneText } from "@/scene/SceneText";
 
 import { sceneLabelOutline } from "@/theme/sceneColors";
 import { currentTheme } from "@/theme/theme";
@@ -31,7 +31,7 @@ export function TopLabel({ icon, name, fontColor, hh, width }: TopLabelProps) {
 	const plain = blockTitleStyle === "plain";
 
 	return (
-		<Text
+		<SceneText
 			position={[0, hh + BLOCK_LABEL_LIFT, 0]}
 			rotation={[-Math.PI / 2, 0, 0]}
 			fontSize={TOP_LABEL_FONT_SIZE}
@@ -42,14 +42,9 @@ export function TopLabel({ icon, name, fontColor, hh, width }: TopLabelProps) {
 			anchorX="center"
 			anchorY="middle"
 			whiteSpace="nowrap"
-			onSync={(text) => {
-				const [left, , right] = text.textRenderInfo.blockBounds;
-				const renderedWidth = right - left;
-				const scale = renderedWidth > 0 ? Math.min(1, maxLabelWidth / renderedWidth) : 1;
-				text.scale.setScalar(scale);
-			}}
+			fitWidth={maxLabelWidth}
 		>
 			{label}
-		</Text>
+		</SceneText>
 	);
 }

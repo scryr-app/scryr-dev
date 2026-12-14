@@ -8,9 +8,7 @@
 	overscroll-behavior: contain;
 	overflow-anchor: none;
 	color: var(--card-text);
-	font:
-		14px/1.5 system-ui,
-		sans-serif;
+	font: 14px/1.5 var(--diagram-font, system-ui, sans-serif);
 	scrollbar-width: thin;
 	scrollbar-color: var(--card-muted) transparent;
 }

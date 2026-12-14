@@ -1,6 +1,7 @@
 import { useThree } from "@react-three/fiber";
 import { useEffect, useState } from "react";
-import { Vector3 } from "three";
+import { Plane, Raycaster, Vector2, Vector3 } from "three";
+import { FLOOR_SIGN_THICKNESS, type getRegionSurfaces } from "./layout";
 
 export type ConnectionPoint = [number, number, number];
 
@@ -18,7 +19,10 @@ interface Route {
 
 const hitRadius = 9;
 
-export function useConnectionHover(routes: Route[]) {
+export function useConnectionHover(
+	routes: Route[],
+	surfaces: ReturnType<typeof getRegionSurfaces>,
+) {
 	const [hover, setHover] = useState<ConnectionHover>();
 	const camera = useThree((state) => state.camera);
 	const canvas = useThree((state) => state.gl.domElement);
@@ -27,6 +31,13 @@ export function useConnectionHover(routes: Route[]) {
 		const start = new Vector3();
 		const end = new Vector3();
 		const worldPoint = new Vector3();
+		const signs = surfaces.flatMap((surface) => surface.signs);
+		const pointer = new Vector2();
+		const raycaster = new Raycaster();
+		const labelPlane = new Plane(
+			new Vector3(0, 1, 0),
+			-((signs[0]?.position[1] ?? 0) + FLOOR_SIGN_THICKNESS / 2),
+		);
 		const segments = routes.flatMap(({ edge, points }) => {
 			const vertices = points.map((point) => new Vector3(...point));
 			return vertices.slice(0, -1).map((from, index) => ({
@@ -93,6 +104,20 @@ export function useConnectionHover(routes: Route[]) {
 				worldPoint.lerpVectors(from, to, startFraction + fraction * (endFraction - startFraction));
 				hit = { id, point: worldPoint.toArray(), x: Math.round(closestX), y: Math.round(closestY) };
 			}
+			// Don't open a wire tooltip through a label covering the route.
+			if (hit && signs.length) {
+				raycaster.setFromCamera(pointer.set((2 * x) / width - 1, 1 - (2 * y) / height), camera);
+				const point = raycaster.ray.intersectPlane(labelPlane, worldPoint);
+				if (
+					point &&
+					signs.some(
+						({ position, width, depth }) =>
+							Math.abs(point.x - position[0]) <= width / 2 &&
+							Math.abs(point.z - position[2]) <= depth / 2,
+					)
+				)
+					hit = undefined;
+			}
 			setHover((current) =>
 				current?.id === hit?.id && current?.x === hit?.x && current?.y === hit?.y ? current : hit,
 			);
@@ -117,7 +142,7 @@ export function useConnectionHover(routes: Route[]) {
 			window.removeEventListener("wheel", clear, true);
 			window.removeEventListener("blur", clear);
 		};
-	}, [camera, canvas, routes]);
+	}, [camera, canvas, routes, surfaces]);
 
 	return hover;
 }

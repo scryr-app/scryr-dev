@@ -1,4 +1,4 @@
-import { Text } from "@react-three/drei/core/Text";
+import { SceneText } from "@/scene/SceneText";
 import * as THREE from "three";
 import { currentTheme } from "@/theme/theme";
 
@@ -34,6 +34,8 @@ export function Line({
 	labelSize = 0.2,
 }: LineProps) {
 	const { connections } = currentTheme.appearance;
+	// Keep the hover glow beneath the opaque floor labels.
+	const haloRadius = Math.min(thickness * 1.8, 0.06);
 
 	// Normalize positions to 3D coordinates (y defaults to 0, z defaults to 0)
 
@@ -85,7 +87,7 @@ export function Line({
 			{/* A restrained halo follows the actual connection path. */}
 			{connections.haloOpacity > 0 && (
 				<mesh quaternion={quaternion} raycast={() => {}}>
-					<cylinderGeometry args={[thickness * 1.8, thickness * 1.8, length, 12]} />
+					<cylinderGeometry args={[haloRadius, haloRadius, length, 12]} />
 					<meshBasicMaterial
 						color={color}
 						transparent
@@ -97,7 +99,7 @@ export function Line({
 				</mesh>
 			)}
 			{label && (
-				<Text
+				<SceneText
 					quaternion={textQuaternion}
 					position={[0, 0.2, 0]}
 					fontSize={labelSize}
@@ -106,7 +108,7 @@ export function Line({
 					anchorY="middle"
 				>
 					{label}
-				</Text>
+				</SceneText>
 			)}
 		</group>
 	);

@@ -19,7 +19,7 @@
 	--glass-bevel: rgb(0 0 0 / 16%);
 	--glass-elevation-shadow: rgb(0 0 0 / 30%);
 	color: var(--foreground);
-	font-family: system-ui, sans-serif;
+	font-family: var(--diagram-font, system-ui, sans-serif);
 }
 
 @media (prefers-reduced-transparency: reduce) {

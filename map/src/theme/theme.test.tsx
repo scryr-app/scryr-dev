@@ -128,3 +128,16 @@ it.each(Object.values(ThemePresets))(
 		}
 	},
 );
+
+it("gives every preset a distinct family with matching card and scene sizing", () => {
+	const presets = Object.values(ThemePresets);
+	expect(new Set(presets.map((theme) => theme.fontFace)).size).toBe(presets.length);
+	expect(new Set(presets.map((theme) => theme.labelFont)).size).toBe(presets.length);
+	for (const preset of presets) {
+		setThemePreset(preset.id as keyof typeof ThemePresets);
+		const theme = getTheme();
+		expect(theme.toCSSVariables()["--diagram-font"]).toBe(preset.fontFace);
+		expect(theme.labelScale).toBeGreaterThanOrEqual(0.94);
+		expect(theme.labelScale).toBeLessThanOrEqual(1.06);
+	}
+});
