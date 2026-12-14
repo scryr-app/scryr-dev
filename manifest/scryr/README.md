@@ -175,11 +175,11 @@ explicit deployment with `run_manifest_file(path, environment=Environment.QA)`.
 
 ## Card types
 
-Use `Manifest.card_types` to choose which cards appear on a block. The supported
-types are `INFO`, `HEALTH`, `VULNERABILITIES`, `SETTING`, `ARTIFACTS`,
-`DEPLOYMENTS`, `RUNTIME`, and `METRICS`. `SECRETS` is an existing alias for
+Use `Manifest.card_types` to choose which cards appear on a block. The Map displays
+`INFO`, `HEALTH` (Tests), `VULNERABILITIES`, `SETTING`, `RUNTIME` and `METRICS`.
+Child Diagrams comes from `contains_diagram` connections. `SECRETS` is an existing alias for
 `SETTING`. Omit the field to infer cards from the manifest's existing
-configuration. Use an empty list to hide all cards for the block. Collectors
+configuration. Use an empty list to hide selectable cards for the block. Collectors
 continue to use their declared settings when their cards are hidden.
 
 ```python
@@ -198,9 +198,10 @@ api = Manifest(
 ```
 
 Use a stable manifest `identifier` for evidence. Info reads the block's `Info` section and
-related diagrams. Health also reads existing JUnit and k6 evidence.
-Vulnerabilities groups Trivy, SARIF, CycloneDX, SPDX, and GitHub findings by collector. Artifacts and Deployments share the
-configured GitHub delivery snapshot.
+related diagrams. Tests groups checks and JUnit reports. k6 results appear on
+Metrics when enabled and Tests otherwise.
+Vulnerabilities groups Trivy, SARIF, CycloneDX, SPDX, and GitHub findings by collector. GitHub delivery snapshots remain available through collection. The Map hides
+the legacy Artifacts and Deployments cards.
 
 Run lint, type checks, and tests in CI and write a health report next to the
 entrypoint using the declared relative path. The normalized report format is
@@ -299,9 +300,9 @@ block and environment, applies the configured name mappings, and hides values
 for variable names reported as secret in that environment. Each source value
 remains visible, including differences between layers.
 
-### Multiple JUnit reports on a Health card
+### Multiple JUnit reports on a Tests card
 
-Define one JUnit collector per report in `index.scry`. The block's **Health**
+Define one JUnit collector per report in `index.scry`. The block's **Tests**
 card charts the reports together. Each collector's `title` is displayed in the
 chart and defaults to its `identifier`. Use your project's test
 runner to write JUnit XML to each declared path, relative to `index.scry`.
@@ -399,7 +400,7 @@ for local interval collection. Omit `token_env` to use normal GitHub CLI
 authentication. Omit `every_seconds` to collect only on demand.
 
 Add `delivery=GitHubDelivery(...)` and a stable `identifier` to a Manifest to
-enable the Builds & releases card. Import the typed configuration models from
+configure delivery collection. Import the typed configuration models from
 `scryr.delivery`. See `../tests/samples/github_delivery/index.scry` for a complete
 example, including typed delivery tasks and a pinned GitHub CLI tool. Replace its example
 repository and workflow selectors before collecting.
@@ -421,7 +422,7 @@ scryr collect payments-builds
 
 The first command previews the normalized observation; the second persists it
 to the configured Scryr endpoint. GitHub provides build runs, jobs, artifact
-inventory, releases and deployment records. The card keeps reported deployment
+inventory, releases and deployment records. The snapshot keeps reported deployment
 success separate from observed runtime state. Missing runtime and compatibility
 evidence remains unknown. GitHub CLI is open source; the data service is GitHub.
 

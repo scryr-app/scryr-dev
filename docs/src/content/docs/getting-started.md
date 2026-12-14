@@ -8,7 +8,7 @@ Choose the path that fits what you want to try:
 - **Cloud:** [Log in to Scryr](https://scryr.app), open a sample architecture, and edit it in the hosted app. There is nothing to install.
 - **Open source (OSS):** Install the standalone CLI, create a small local diagram without a repository, and then bring Scryr into your own codebase.
 
-The open-source CLI embeds the Python manifest SDK, GraphQL server, and interactive diagram, so Homebrew is the only installation step.
+The open-source CLI embeds the Python manifest SDK, GraphQL server, and interactive diagram, so Homebrew is the only installation step. The first run needs internet access to download managed Python tooling.
 
 ## Open-source quick start
 
@@ -35,18 +35,18 @@ from scryr.types import ProgrammingLanguage, WebFramework
 
 database = Manifest(title="Postgres")
 api = Manifest(
-    identifier="services/api",
-    title="Public API",
+    identifier="northwind-commerce/api",
+    title="Catalog API",
     connections=[Connection(target=database)],
     info=Info(
-        description="Business API",
+        description="Reads product names and prices from Postgres.",
         languages=[ProgrammingLanguage.python],
         frameworks=[WebFramework.fastapi],
         owners="Platform",
     ),
 )
 
-architecture = Diagram(title="System architecture", manifests=[api, database])
+architecture = Diagram(title="Northwind Commerce", manifests=[api, database])
 ```
 
 ### 3. Check and open the diagram
@@ -56,6 +56,9 @@ scryr serve --watch
 ```
 
 By default, `serve` starts the embedded UI and GraphQL server at `127.0.0.1:8000`, formats and validates the source, uploads the artifact, and opens the browser.
+
+[Explore the Map](/explore/) to follow the catalog request. Stop the watcher with Ctrl+C before starting another server on the same port.
+
 ## Use Scryr in your own repository
 
 ### 1. Open your repository

@@ -1,9 +1,23 @@
 ---
 title: Integrations
-description: Connect Scryr to source documentation, GraphQL, and developer tooling.
+description: Connect test runners, scanners, monitoring, local services and developer tools.
 ---
 
 Scryr keeps the architecture declaration in `index.scry`, with links to supporting documentation and exports for developer tooling.
+
+## Connect an existing tool
+
+| Input | What to configure |
+| --- | --- |
+| JUnit XML, checks or a k6 summary | [Tests and performance evidence](/tests/) |
+| Trivy, SARIF, CycloneDX, SPDX or GitHub alerts | [Vulnerability sources](/vulnerabilities/) |
+| Compose, mise or CI variables | [Public settings and secret presence](/settings/) |
+| Prometheus-compatible backend | [Metrics and refresh intervals](/metrics/) |
+| Local service processes | [Runtime runner](/runtime/) |
+| GitHub Actions, artifacts and deployments | [Delivery snapshots](https://github.com/scryr-app/scryr-dev/blob/main/crystal/crystal-cli/README.md#github-builds-and-releases) |
+| PostHog analytics | [Named queries](/cli/#query-a-provider) |
+
+A GitHub delivery snapshot records what the workflow reported. Check a service probe or metric separately for evidence of runtime behavior. The Map has no dedicated Artifacts or Deployments cards.
 
 ## Source and documentation links
 
@@ -28,17 +42,18 @@ These links appear with the block, keeping navigation from architecture to imple
 
 ## GraphQL API
 
-The diagram reads canonical blocks, nested diagrams, source documents through Scryr's GraphQL API. Local defaults are:
+The Map reads blocks, child diagrams and source documents through Scryr's GraphQL API. Local defaults are:
 
 - UI: `http://127.0.0.1:8000/`
-- GraphQL and WebSocket: `http://127.0.0.1:8000/graphql`
+- GraphQL: `http://127.0.0.1:8000/graphql`
+- WebSocket: `ws://127.0.0.1:8000/graphql`
 - Playground: `http://127.0.0.1:8000/playground`
 - Liveness: `http://127.0.0.1:8000/health`
 - Readiness: `http://127.0.0.1:8000/ready`
 
 ## mise, Docker Compose, and devcontainers
 
-Model a developer environment once as a `Forge`, then export:
+Follow the [Forge guide](/forge/) to declare a developer environment. Review each export before redirecting it to a file. These commands overwrite existing files.
 
 ```sh
 scryr export mise --forge "Developer environment" > mise.toml

@@ -1,6 +1,6 @@
 ---
 title: CLI reference
-description: Check, format, serve, push, inspect, and export Scryr manifests.
+description: Check, format, serve, push, collect, report, query, inspect, and export Scryr manifests.
 ---
 
 Run commands from the repository containing `index.scry`.
@@ -53,7 +53,7 @@ scryr serve --server-only --sample mern
 
 ## Shared path options
 
-These apply to check, format, lint, push, serve, export, and inspect:
+These apply to check, format, lint, push, serve, collect, query, export, and inspect:
 
 ```text
 --path <file>          Manifest file. Defaults to index.scry.
@@ -73,6 +73,45 @@ Local endpoints use tokenless local authentication. Hosted Clerk-backed endpoint
 
 Endpoint precedence is `--endpoint`, `SCRYR_ENDPOINT`, legacy `SCRYR_GRAPHQL_URL`, then loopback using `PORT` or port 8000.
 
+## Collect
+
+Run a collector by its `identifier`. Start the server, push the diagram and generate the report first. The [Tests walkthrough](/tests/) supplies a complete example.
+
+```sh
+revision="$(git rev-parse HEAD)"
+scryr push --git-commit-sha "$revision"
+scryr collect api-tests --git-commit-sha "$revision" --dry-run
+scryr collect api-tests --git-commit-sha "$revision"
+```
+
+- `--dry-run` previews the payload without uploading it. Collectors can still read files and contact providers.
+- `--watch` runs scheduled collectors immediately and repeats at their declared `every_seconds` intervals. Use `scryr collect --watch` for all scheduled collectors or `scryr collect catalog-traffic --watch` for [one series](/metrics/).
+- `--endpoint` selects the server. Keep it aligned with `push`. Set [`SCRYR_DEPLOYMENT`](/environments/) consistently for both commands.
+- `--environment local` selects the [secret requirements](/settings/) to check on this runner.
+
+## Report existing results
+
+Use `report` when a job already has an observation and supplies its inputs directly. For recurring imports from configured paths, use `collect`.
+
+```sh
+scryr report tests --manifest api --file test-results/junit.xml \
+  --run-id "$GITHUB_RUN_ID" --observed-at "$RESULTS_COMPLETED_AT"
+scryr report actions --manifest api --event-file workflow-run.json
+```
+
+Provide a stable run ID and the actual completion timestamp for the suite. The Actions example reads a GitHub `workflow_run` event. Choose the component by public variable, title or identifier. Reporting leaves the diagram unchanged.
+
+Other report commands accept coverage, dependency snapshots and deployments. Use `scryr report coverage --help`, `scryr report dependencies --help` or `scryr report deployment --help` for their inputs. Each supports `--json` and `--dry-run`.
+
+## Query a provider
+
+```sh
+scryr query --list
+scryr query page_views --manifest api --provider posthog --json
+```
+
+Listing executes the local manifest without contacting a provider. Substitute a listed identifier for `page_views`. A named query runs through the Scryr server using its configured provider connection. Use `--manifest` and `--provider` to disambiguate names. For continuously refreshed charts, configure a [Metrics collector](/metrics/).
+
 ## Inspect
 
 ```sh
@@ -83,6 +122,8 @@ scryr inspect schema --path index.scry
 `inspect types` prints declared and runtime field metadata. `inspect schema` prints the Pydantic JSON schema for `Manifest`, `Forge`, and `Diagram`.
 
 ## Export
+
+Use `scryr export json` for the generated diagram artifact. For development files, select a [Forge](/forge/).
 
 ```sh
 scryr export mise --forge "Developer environment"
