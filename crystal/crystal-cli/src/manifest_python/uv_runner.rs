@@ -66,9 +66,7 @@ fn pretty_uv_stderr(stderr: &str) -> String {
     if cleaned.contains("PydanticSerializationError")
         && cleaned.contains("Circular reference detected")
     {
-        let location = location
-            .map(|value| format!(" at {value}"))
-            .unwrap_or_default();
+        let location = location.map_or_default(|value| format!(" at {value}"));
         return format!(
             "Manifest serialization failed{location}: a circular reference was found.\n\n\
 			Check `connections` for cycles or nested full Manifest objects. Use\n\

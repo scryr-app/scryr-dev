@@ -13,6 +13,10 @@ Honor narrower requests such as local-only work or PR drafting.
 
 ## Worktree and branch
 
+For issue-backed Scryr work, follow the [GitHub issues skill](../scryr-github-issues/SKILL.md)
+for branch naming and roadmap updates. Use `issue-<number>-<slug>` in place
+of the generic branch pattern below. Set **In progress** when creating the branch.
+
 - Read the repository's `AGENTS.md`, `CONTRIBUTING.md`, and applicable component
   instructions. Inspect status, remotes, existing worktrees, and branch names.
   Preserve existing uncommitted work; do not stash, reset, move, or overwrite it.
@@ -93,6 +97,17 @@ fix task-related failures; disclose remaining failures and blockers accurately.
   When using `gh`, supply multiline text through a body file.
 - Do not merge, deploy, publish releases, delete the branch, or remove the
   worktree unless requested. Retain task work through integration.
+
+## Scryr issue tracking
+
+- Add every new issue to the Scryr Roadmap. Include `Fixes scryr-app/scryr-dev#123`
+  when merging the PR fully resolves the issue. Use `Refs scryr-app/scryr-dev#123`
+  for partial work or companion PRs. Substitute the actual repository and number.
+- When opening a PR, including a draft, verify that each associated open issue is
+  **In progress**. Keep it there through review.
+- After a requested merge, verify issue closure and **Done** on the roadmap.
+  Keep incomplete issues open and out of **Done**. Track independent outstanding
+  work in separate roadmap issues.
 
 ## Handoff
 
