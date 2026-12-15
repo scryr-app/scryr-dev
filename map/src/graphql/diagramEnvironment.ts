@@ -1,9 +1,10 @@
 import type { DiagramOption } from "./diagramNavigation";
 
-const environments = ["dev", "staging", "qa", "prod"] as const;
+const environments = ["local", "dev", "staging", "qa", "prod"] as const;
 export type DiagramEnvironment = (typeof environments)[number];
 
 export const environmentLabels: Record<DiagramEnvironment, string> = {
+	local: "Local",
 	dev: "Dev",
 	staging: "Staging",
 	qa: "QA",

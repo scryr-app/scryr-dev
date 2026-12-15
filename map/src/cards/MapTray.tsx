@@ -72,6 +72,7 @@ const toolbarCards = [
 ] as const;
 
 interface MapTrayProps {
+	onHeightChange?: (height: number) => void;
 	isPyodideOpen: boolean;
 	onTogglePyodide: () => void;
 	themeOptions?: ThemeOptionsProps & { diagram: string };
@@ -84,6 +85,7 @@ interface MapTrayProps {
 }
 
 export function MapTray({
+	onHeightChange,
 	isPyodideOpen,
 	onTogglePyodide,
 	themeOptions,
@@ -124,6 +126,14 @@ export function MapTray({
 		| null
 	>(null);
 	const menuRef = useRef<HTMLDivElement>(null);
+
+	useEffect(() => {
+		const tray = menuRef.current;
+		if (!tray || !onHeightChange || typeof ResizeObserver === "undefined") return;
+		const observer = new ResizeObserver(() => onHeightChange(tray.offsetHeight));
+		observer.observe(tray);
+		return () => observer.disconnect();
+	}, [onHeightChange]);
 
 	useEffect(() => {
 		if (!themeOpen) return;

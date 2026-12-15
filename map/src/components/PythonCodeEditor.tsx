@@ -1,7 +1,13 @@
 import { autocompletion } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { python } from "@codemirror/lang-python";
-import { indentOnInput } from "@codemirror/language";
+import { python, pythonLanguage } from "@codemirror/lang-python";
+import {
+	foldGutter,
+	foldInside,
+	foldKeymap,
+	foldNodeProp,
+	indentOnInput,
+} from "@codemirror/language";
 import { Annotation, Compartment, EditorState, Transaction } from "@codemirror/state";
 import {
 	drawSelection,
@@ -19,6 +25,10 @@ import styles from "./PythonCodeEditor.module.css";
 import { createThemeExtensions } from "./pythonEditorTheme";
 
 const syncSource = Annotation.define<boolean>();
+// Python's default fold ranges omit multiline calls such as Manifest(...) and Diagram(...).
+const manifestLanguage = pythonLanguage.configure({
+	props: [foldNodeProp.add({ ArgList: foldInside })],
+});
 
 interface PythonCodeEditorProps {
 	value: string;
@@ -51,6 +61,7 @@ export const PythonCodeEditor = forwardRef<PythonCodeEditorHandle, PythonCodeEdi
 				doc: initialValueRef.current,
 				extensions: [
 					lineNumbers(),
+					foldGutter(),
 					history(),
 					drawSelection(),
 					dropCursor(),
@@ -58,8 +69,9 @@ export const PythonCodeEditor = forwardRef<PythonCodeEditorHandle, PythonCodeEdi
 					highlightActiveLine(),
 					EditorState.allowMultipleSelections.of(true),
 					EditorView.lineWrapping,
-					keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
-					python(),
+					keymap.of([...defaultKeymap, ...historyKeymap, ...foldKeymap, indentWithTab]),
+					manifestLanguage,
+					python().support,
 					definitionNavigation,
 					autocompletion({
 						activateOnTyping: true,

@@ -23,7 +23,7 @@ your session starts at the root.
   worktree and the user's running `mise run contribute:oss` stack by default.
 - For every local OSS startup, restart, or Northwind refresh, follow the
   [Northwind environment setup](skills/scryr-local-development/SKILL.md#populate-or-refresh-northwind-in-oss).
-  A Northwind-only sample still requires Dev, Staging, QA, and Prod unless the
+  A Northwind-only sample still requires Local, Dev, Staging, QA, and Prod unless the
   user specifies which environments to set up.
 - These Scryr defaults govern checkout selection, branch naming, and local testing
   when using `feature-pr`. Follow explicit task instructions when they differ.

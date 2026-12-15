@@ -136,7 +136,7 @@ Use `ManifestQuery(where=filters)` when the field paths come from external data.
 
 Keep an `index.scry` in each deployment checkout or directory. Use the same
 diagram variable names across the versions so Map can compare them. Set
-`SCRYR_DEPLOYMENT` to `dev`, `staging`, `qa`, or `prod` when publishing and
+`SCRYR_DEPLOYMENT` to `local`, `dev`, `staging`, `qa`, or `prod` when publishing and
 collecting data for that version.
 
 ```sh
@@ -166,9 +166,10 @@ api = api_manifest(current_environment())
 orders = Diagram(title="Orders", manifests=[api])
 ```
 
-Scryr scopes report history, child-diagram links, and local Runtime service
-identities to the deployment during export. Start a local Runtime runner with
-the same `SCRYR_DEPLOYMENT` as the environment represented by its services.
+Scryr scopes report history and child diagrams to each deployment. Local uses
+the service IDs declared in the manifest so the default workstation runner can
+control them. Other deployments scope Runtime IDs too. Start their runner with
+the matching `SCRYR_DEPLOYMENT`.
 Unscoped executions keep existing diagram, service, and report identities and
 `current_environment()` returns `Environment.DEV`. Python callers can supply an
 explicit deployment with `run_manifest_file(path, environment=Environment.QA)`.

@@ -7,6 +7,8 @@ use serde_json::{Map, Value};
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Environment {
+    /// Local workstation.
+    Local,
     /// Development.
     Dev,
     /// Staging.
@@ -22,6 +24,7 @@ impl Environment {
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
         match name {
+            "local" => Some(Self::Local),
             "dev" => Some(Self::Dev),
             "staging" => Some(Self::Staging),
             "qa" => Some(Self::Qa),
@@ -42,6 +45,7 @@ impl Environment {
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
+            Self::Local => "local",
             Self::Dev => "dev",
             Self::Staging => "staging",
             Self::Qa => "qa",

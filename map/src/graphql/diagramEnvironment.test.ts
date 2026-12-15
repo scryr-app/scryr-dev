@@ -36,6 +36,17 @@ it("matches published variants by binding and organization, including child diag
 	).toEqual({ environment: "dev", options: [{ environment: "staging", map: staging }] });
 });
 
+it("compares Local with Dev while keeping their source identities separate", () => {
+	const local = diagram("catalog@local");
+	const dev = diagram("catalog@dev");
+	const maps = [diagram("catalog"), dev, local];
+	expect(environmentComparison(local, maps)).toEqual({
+		environment: "local",
+		options: [{ environment: "dev", map: dev }],
+	});
+	expect(environmentComparison(dev, maps)?.options).toEqual([{ environment: "local", map: local }]);
+});
+
 it("uses a matching legacy map as dev until the explicit dev variant exists", () => {
 	const legacy = diagram("catalog");
 	const dev = diagram("catalog@dev");

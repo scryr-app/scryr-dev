@@ -34,7 +34,9 @@ Open [the local Map](http://127.0.0.1:8000/), select the development diagram, ch
 
 ## Keep reports with their deployment
 
-`SCRYR_DEPLOYMENT` accepts `dev`, `staging`, `qa` and `prod`. Without it, `current_environment()` returns `Environment.DEV` and existing unscoped identities are preserved. Explicit selections scope reports, child links and Runtime identities. Use the same selection for the push, collection and local runner.
+`SCRYR_DEPLOYMENT` accepts `local`, `dev`, `staging`, `qa` and `prod`. Without it, `current_environment()` returns `Environment.DEV` and existing unscoped identities are preserved. Use the same selection for push and collection to keep reports and child links scoped to each environment.
+
+Select **Local** to control services registered with the default workstation runner. Local keeps the service IDs declared in the manifest. For the other environments, start the runner with the matching `SCRYR_DEPLOYMENT` to register their scoped service IDs.
 
 ```sh
 SCRYR_DEPLOYMENT=staging scryr collect api-tests
