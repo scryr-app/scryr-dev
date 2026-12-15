@@ -33,6 +33,17 @@ function diagramSourcePath(map: DiagramOption): string {
 	return [folder, map.fileName.trim()].filter(Boolean).join("/") || map.key;
 }
 
+function defaultEnvironmentMap(map: DiagramOption, maps: DiagramOption[]): DiagramOption {
+	return (
+		maps.find(
+			(candidate) =>
+				candidate.scryIdentifier === `${map.scryIdentifier}@dev` &&
+				candidate.clerkOrgId === map.clerkOrgId &&
+				candidate.isChildDiagram === map.isChildDiagram,
+		) ?? map
+	);
+}
+
 function matchDiagramParam(maps: DiagramOption[], value: string | null): DiagramOption | undefined {
 	const normalizedValue = value?.trim();
 	if (!normalizedValue) {
@@ -54,7 +65,15 @@ export function DiagramButton({ className = "" }: Props) {
 	const current = useSelectedMap();
 	const mapsQuery = useGetScryrMapsQuery();
 	const maps = mapsQuery.data?.scryrMaps ?? EMPTY_MAPS;
-	const rootMaps = useMemo(() => maps.filter((map) => !map.isChildDiagram), [maps]);
+	const rootMaps = useMemo(
+		() =>
+			Array.from(
+				new Set(
+					maps.filter((map) => !map.isChildDiagram).map((map) => defaultEnvironmentMap(map, maps)),
+				),
+			),
+		[maps],
+	);
 	const [open, setOpen] = useState(false);
 	const [search, setSearch] = useState("");
 	const panelId = useId();
@@ -77,8 +96,13 @@ export function DiagramButton({ className = "" }: Props) {
 			}
 
 			const current = mapSelectionStore.get();
-			const urlMap = matchDiagramParam(maps, currentDiagramParam());
+			const requestedDiagram = currentDiagramParam()?.trim();
+			const urlMatch = matchDiagramParam(maps, requestedDiagram ?? null);
+			const urlMap = urlMatch
+				? defaultEnvironmentMap(urlMatch, maps)
+				: maps.find((map) => requestedDiagram && map.scryIdentifier === `${requestedDiagram}@dev`);
 			if (urlMap && (!urlMap.isChildDiagram || diagramParent(urlMap, maps))) {
+				if (urlMap !== urlMatch) replaceDiagramUrl(urlMap.scryIdentifier);
 				const next = selectedMapFromScryrMap(urlMap);
 				if (!selectedMapEquals(current, next)) {
 					mapSelectionStore.set(
@@ -96,7 +120,11 @@ export function DiagramButton({ className = "" }: Props) {
 				return;
 			}
 
+			const currentRoot = maps.find(
+				(map) => !map.isChildDiagram && selectedMapEquals(selectedMapFromScryrMap(map), current),
+			);
 			const matchingMap =
+				(currentRoot && defaultEnvironmentMap(currentRoot, maps)) ??
 				rootMaps.find((map) => map.key === current.key) ??
 				(!isLocalAuthMode
 					? rootMaps.find((map) => isBundledSample(map) && map.name === "MERN Customer Path")
