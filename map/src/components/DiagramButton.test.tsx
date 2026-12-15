@@ -6,7 +6,10 @@ import { selectDiagram } from "@/graphql/diagramNavigation";
 import { mapSelectionStore } from "@/graphql/sampleStore";
 import { DiagramButton } from "./DiagramButton";
 
-const state = vi.hoisted(() => ({ local: false }));
+const state = vi.hoisted(() => ({
+	local: false,
+	maps: undefined as GetScryrMapsQuery["scryrMaps"] | undefined,
+}));
 vi.mock("@/auth/env", () => ({
 	get isLocalAuthMode() {
 		return state.local;
@@ -60,10 +63,11 @@ const maps: GetScryrMapsQuery["scryrMaps"] = [
 	isChildDiagram: map.id === "workers",
 }));
 vi.mock("@/graphql/generated", () => ({
-	useGetScryrMapsQuery: () => ({ data: { scryrMaps: maps } }),
+	useGetScryrMapsQuery: () => ({ data: { scryrMaps: state.maps ?? maps } }),
 }));
 beforeEach(() => {
 	state.local = false;
+	state.maps = undefined;
 	window.history.replaceState({}, "", "/");
 	mapSelectionStore.set({ id: null, key: "" });
 });
@@ -114,6 +118,26 @@ it("honors a deep link before the default", () => {
 	render(<DiagramButton />);
 	expect(mapSelectionStore.get().id).toBe("calcom");
 });
+
+it.each([true, false])(
+	"opens Dev for an unscoped link (unscoped record exists: %s)",
+	(hasLegacy) => {
+		const legacy = maps[0];
+		const dev = { ...legacy, id: "calcom@dev", key: "calcom@dev", scryIdentifier: "calcom@dev" };
+		const qa = { ...legacy, id: "calcom@qa", key: "calcom@qa", scryIdentifier: "calcom@qa" };
+		state.maps = hasLegacy ? [legacy, dev, qa] : [dev, qa];
+		window.history.replaceState({}, "", "/?diagram=calcom");
+		render(<DiagramButton />);
+
+		expect(mapSelectionStore.get().id).toBe(dev.scryIdentifier);
+		expect(new URLSearchParams(window.location.search).get("diagram")).toBe(dev.scryIdentifier);
+		fireEvent.click(screen.getByRole("button", { name: /Cal.com · Dev/ }));
+		const chooser = within(screen.getByRole("region", { name: "Switch diagram" }));
+		expect(chooser.queryByRole("button", { name: "Cal.com" })).toBeNull();
+		fireEvent.click(chooser.getByRole("button", { name: "Cal.com · QA" }));
+		expect(mapSelectionStore.get().id).toBe(qa.scryIdentifier);
+	},
+);
 it("preserves an existing selection", () => {
 	mapSelectionStore.set({ id: "custom", key: "custom" });
 	render(<DiagramButton />);
