@@ -68,3 +68,35 @@ it("clears pending orbit inertia before focusing", () => {
 	expect(controls.target.distanceTo(target)).toBeLessThan(1e-8);
 	expect(controls.enableDamping).toBe(true);
 });
+
+it.each(["setTopDownView", "setIsometricView"] as const)(
+	"%s restores the fitted pose on every selection",
+	(preset) => {
+		const camera = new PerspectiveCamera(40, 1.4, 0.1, 1000);
+		const controls = new OrbitControls(camera, document.createElement("canvas"));
+		cameraStore.setControls(controls);
+		controls.enableDamping = true;
+		const target = new Vector3(12, 1, -4);
+		const fitted = camera.clone();
+		const topDown = preset === "setTopDownView";
+		fitted.position.copy(target).add(topDown ? new Vector3(0, 25, 0) : new Vector3(12, 8, 12));
+		cleanups.push(
+			cameraStore.registerOverview((requestedTopDown) => {
+				expect(requestedTopDown).toBe(topDown);
+				return { camera: fitted, target };
+			}),
+		);
+		for (const factor of [0.3, 2]) {
+			cameraStore.panRight(9);
+			cameraStore.zoomIn(factor);
+			camera.zoom = 2;
+			controls.setPolarAngle(1);
+			cameraStore[preset]();
+			controls.update();
+			expect(controls.target.distanceTo(target)).toBeLessThan(1e-8);
+			expect(camera.position.distanceTo(fitted.position)).toBeLessThan(0.0001);
+			expect(camera.zoom).toBe(1);
+			expect(controls.enableDamping).toBe(true);
+		}
+	},
+);

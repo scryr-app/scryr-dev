@@ -8,7 +8,7 @@ import type { LayoutResult } from "./layout";
 import { getLayoutOverview, type LayoutView } from "./layoutOverview";
 import { useMapPane } from "./mapPane";
 
-/** Fit once per layout, leaving subsequent orbit, zoom and view switches alone. */
+/** Fit each layout on load and when the user selects a view preset. */
 export function MapOverview({
 	layout,
 	view,
@@ -21,13 +21,24 @@ export function MapOverview({
 	const get = useThree((state) => state.get);
 	const camera = useThree((state) => state.camera);
 	const controls = useThree((state) => state.controls);
-	const { navigation } = useMapPane();
+	const { navigation, camera: paneCamera } = useMapPane();
 	const finishedReturn = useRef(false);
 	useLayoutEffect(() => {
 		const { camera: activeCamera, controls: activeControls } = get();
 		if (!(activeCamera instanceof PerspectiveCamera) || !activeControls) return;
 		const orbit = activeControls as OrbitControls;
 		const overview = getLayoutOverview(layout, view);
+		let frame = 0;
+		const stop = () => {
+			cancelAnimationFrame(frame);
+			finishedReturn.current = true;
+		};
+		const unregister = paneCamera.registerOverview((topDown) => {
+			stop();
+			if (!topDown) return overview;
+			const distance = Math.hypot(...view.position);
+			return getLayoutOverview(layout, { ...view, position: [0, distance, 0] });
+		});
 		activeCamera.far = overview.camera.far;
 		activeCamera.updateProjectionMatrix();
 		const index = layout.nodes.findIndex((node) => node.id === returnFromBlock);
@@ -46,11 +57,6 @@ export function MapOverview({
 			);
 			const began = performance.now();
 			const events = navigation?.events ?? window;
-			let frame = 0;
-			const stop = () => {
-				cancelAnimationFrame(frame);
-				finishedReturn.current = true;
-			};
 			const step = (now: number) => {
 				const t = Math.min(1, (now - began) / BLOCK_TRANSITION_MS);
 				move(1 - t);
@@ -61,6 +67,7 @@ export function MapOverview({
 			orbit.addEventListener("start", stop);
 			events.addEventListener("scryr-enter-child", stop);
 			return () => {
+				unregister();
 				cancelAnimationFrame(frame);
 				orbit.removeEventListener("start", stop);
 				events.removeEventListener("scryr-enter-child", stop);
@@ -69,6 +76,7 @@ export function MapOverview({
 		activeCamera.position.copy(overview.camera.position);
 		orbit.target.copy(overview.target);
 		orbit.update();
-	}, [get, camera, controls, layout, view, returnFromBlock, navigation]);
+		return unregister;
+	}, [get, camera, controls, layout, view, returnFromBlock, navigation, paneCamera]);
 	return null;
 }

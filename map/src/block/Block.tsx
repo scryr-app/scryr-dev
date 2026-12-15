@@ -103,10 +103,12 @@ export function Block({
 	/** Individual card choices override the shared toolbar selection. */
 	const { getActiveCardKey, selectCardForBlock, selectBlock } = useMapTray();
 	const identified = blockData ? identifyCards(blockData.cards, blockData.connectionDetails) : [];
-	const hasChildDiagrams = identified.some(({ key }) => key === CHILD_DIAGRAMS);
+	const preferChildWithoutInfo =
+		!identified.some(({ key }) => key === CardType.Info) &&
+		identified.some(({ key }) => key === CHILD_DIAGRAMS);
 	const activeCardKey = getActiveCardKey(
 		trayBlockId,
-		hasChildDiagrams ? CHILD_DIAGRAMS : CardType.Info,
+		preferChildWithoutInfo ? CHILD_DIAGRAMS : CardType.Info,
 	);
 	const handleBlockSelect = () => {
 		if (!blockData?.name) {

@@ -41,6 +41,8 @@ it("places environment comparison next to focus and sends view changes to both p
 	const comparisonCamera = createCameraStore();
 	const onSelect = vi.fn();
 	const primaryView = vi.spyOn(cameraStore, "setTopDownView");
+	const primaryIso = vi.spyOn(cameraStore, "setIsometricView");
+	const comparisonIso = vi.spyOn(comparisonCamera, "setIsometricView");
 	const comparisonView = vi.spyOn(comparisonCamera, "setTopDownView");
 	render(
 		<MapTrayProvider>
@@ -67,6 +69,11 @@ it("places environment comparison next to focus and sends view changes to both p
 	fireEvent.click(screen.getByRole("button", { name: "Top Down" }));
 	expect(primaryView).toHaveBeenCalledOnce();
 	expect(comparisonView).toHaveBeenCalledOnce();
+	fireEvent.click(screen.getByRole("button", { name: "Select map view" }));
+	fireEvent.click(screen.getByRole("button", { name: "Isometric" }));
+	expect(primaryIso).toHaveBeenCalledOnce();
+	expect(comparisonIso).toHaveBeenCalledOnce();
+	primaryIso.mockRestore();
 	primaryView.mockRestore();
 });
 
