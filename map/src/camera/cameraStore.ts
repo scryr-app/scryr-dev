@@ -1,12 +1,33 @@
 import { PerspectiveCamera, Spherical, Vector3 } from "three";
 import type { OrbitControls } from "three-stdlib";
-import { currentTheme } from "@/theme/theme";
 
 import { blockCameraPath, BLOCK_TRANSITION_MS } from "./blockCameraPath";
 import { type FocusBlock, getBlockFocus } from "./blockFocus";
 import { getFocusViewport } from "./focusViewport";
 
+type OverviewProvider = (topDown: boolean) => { camera: PerspectiveCamera; target: Vector3 };
+
+function clearInertia(ctrl: OrbitControls) {
+	const damping = ctrl.enableDamping;
+	ctrl.enableDamping = false;
+	ctrl.update();
+	ctrl.enableDamping = damping;
+}
+
 export function createCameraStore() {
+	let overview: OverviewProvider | undefined;
+	function resetView(ctrl: OrbitControls | null, topDown: boolean) {
+		if (!ctrl || !overview || !(ctrl.object instanceof PerspectiveCamera)) return;
+		const { camera, target } = overview(topDown);
+		clearInertia(ctrl);
+		ctrl.object.zoom = camera.zoom;
+		ctrl.object.far = camera.far;
+		ctrl.object.updateProjectionMatrix();
+		ctrl.object.position.copy(camera.position);
+		ctrl.target.copy(target);
+		ctrl.update();
+	}
+
 	const registeredBlocks = new Map<string, FocusBlock>();
 	return {
 		controls: null as OrbitControls | null,
@@ -65,10 +86,7 @@ export function createCameraStore() {
 			const ctrl = this.controls;
 			if (!ctrl || !(ctrl.object instanceof PerspectiveCamera)) return;
 			// Finish pending orbit/pan inertia before applying the fitted pose.
-			const damping = ctrl.enableDamping;
-			ctrl.enableDamping = false;
-			ctrl.update();
-			ctrl.enableDamping = damping;
+			clearInertia(ctrl);
 			const focus = getBlockFocus(block, ctrl.object, registeredBlocks.values(), {
 				minPolarAngle: ctrl.minPolarAngle,
 				maxPolarAngle: ctrl.maxPolarAngle,
@@ -79,21 +97,19 @@ export function createCameraStore() {
 			ctrl.update();
 		},
 
+		registerOverview(provider: OverviewProvider) {
+			overview = provider;
+			return () => {
+				if (overview === provider) overview = undefined;
+			};
+		},
+
 		setTopDownView() {
-			const ctrl = this.controls;
-			if (!ctrl) return;
-			const distance = ctrl.object.position.distanceTo(ctrl.target);
-			ctrl.object.position.set(ctrl.target.x, ctrl.target.y + distance, ctrl.target.z);
-			ctrl.update();
+			resetView(this.controls, true);
 		},
 
 		setIsometricView() {
-			const ctrl = this.controls;
-			if (!ctrl) return;
-			const distance = ctrl.object.position.distanceTo(ctrl.target);
-			const direction = new Vector3(...currentTheme.appearance.view.position).normalize();
-			ctrl.object.position.copy(ctrl.target).addScaledVector(direction, distance);
-			ctrl.update();
+			resetView(this.controls, false);
 		},
 
 		zoomIn(factor = 0.97) {

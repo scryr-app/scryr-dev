@@ -1,4 +1,4 @@
-//! Manifest assignment line-number extraction.
+//! Manifest declaration line-number extraction.
 
 use std::collections::HashMap;
 use std::fs;
@@ -7,7 +7,7 @@ use std::path::Path;
 /// Scryr constructors commonly assigned to top-level manifest variables.
 const SCRYR_TOP_LEVEL_CONSTRUCTORS: &[&str] = &["Diagram", "Forge", "Manifest"];
 
-/// Find simple assignment line numbers for manifest variables.
+/// Find assignment and import line numbers for manifest variables.
 pub(crate) fn manifest_line_numbers(
     manifest_file: &Path,
 ) -> Result<HashMap<String, usize>, String> {
@@ -17,15 +17,57 @@ pub(crate) fn manifest_line_numbers(
             manifest_file.display()
         )
     })?;
+    Ok(source_line_numbers(&source))
+}
+
+/// Scan assignments and explicit re-exports without executing the source.
+fn source_line_numbers(source: &str) -> HashMap<String, usize> {
     let mut line_numbers = HashMap::new();
 
+    let mut import_line = None;
     for (index, line) in source.lines().enumerate() {
-        if let Some(variable) = assignment_variable_name(line) {
-            line_numbers.entry(variable).or_insert(index + 1);
+        let line_number = index + 1;
+        let code = line.split_once('#').map_or(line, |(code, _)| code);
+        if let Some(start) = import_line {
+            add_import_bindings(&mut line_numbers, code, start);
+            if code.contains(')') {
+                import_line = None;
+            }
+        } else if let Some((_, bindings)) = code
+            .strip_prefix("from ")
+            .and_then(|statement| statement.split_once(" import "))
+        {
+            add_import_bindings(&mut line_numbers, bindings, line_number);
+            if bindings.trim_start().starts_with('(') && !bindings.contains(')') {
+                import_line = Some(line_number);
+            }
+        } else if let Some(variable) = assignment_variable_name(line) {
+            line_numbers.entry(variable).or_insert(line_number);
         }
     }
 
-    Ok(line_numbers)
+    line_numbers
+}
+
+/// Record imported names at the start of their import statement.
+fn add_import_bindings(
+    line_numbers: &mut HashMap<String, usize>,
+    bindings: &str,
+    line_number: usize,
+) {
+    for binding in bindings.split(',') {
+        let binding = binding
+            .trim()
+            .trim_start_matches('(')
+            .trim_end_matches(')')
+            .trim();
+        let name = binding
+            .rsplit_once(" as ")
+            .map_or(binding, |(_, alias)| alias);
+        if is_python_identifier(name) {
+            line_numbers.entry(name.to_string()).or_insert(line_number);
+        }
+    }
 }
 
 /// Return the assigned variable name for simple `name = ...` or `name: Type = ...` lines.
@@ -83,7 +125,7 @@ fn is_python_identifier(value: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{assignment_variable_name, manifest_line_numbers};
+    use super::{assignment_variable_name, manifest_line_numbers, source_line_numbers};
     use std::path::Path;
 
     #[test]
@@ -118,5 +160,25 @@ mod tests {
         assert!(line_numbers.contains_key("postgres_block"));
         assert!(line_numbers.contains_key("server_block"));
         Ok(())
+    }
+
+    #[test]
+    fn import_bindings_include_public_names_and_aliases() {
+        let line_numbers = source_line_numbers(concat!(
+            "from storefront import web\n",
+            "\n",
+            "from services import (\n",
+            "    api,\n",
+            "    database as postgres,  # Re-export with a stable name.\n",
+            "    worker,\n",
+            ")\n",
+            "example = Diagram()\n",
+        ));
+        assert_eq!(line_numbers.get("web"), Some(&1));
+        assert_eq!(line_numbers.get("api"), Some(&3));
+        assert_eq!(line_numbers.get("postgres"), Some(&3));
+        assert_eq!(line_numbers.get("worker"), Some(&3));
+        assert_eq!(line_numbers.get("example"), Some(&8));
+        assert!(!line_numbers.contains_key("database"));
     }
 }

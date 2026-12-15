@@ -310,7 +310,7 @@ impl Block {
             .and_then(|section| section.get("frameworks"))
             .or_else(|| self.raw_json.get("frameworks"))
             .and_then(Value::as_array)
-            .map(|arr| {
+            .map_or_default(|arr| {
                 arr.iter()
                     .filter_map(|item| {
                         // Handle both simple strings and nested arrays [language, framework].
@@ -325,7 +325,6 @@ impl Block {
                     })
                     .collect()
             })
-            .unwrap_or_default()
     }
 
     /// Hosting targets and Infrastructure as Code tools used for deployment.
@@ -343,12 +342,11 @@ impl Block {
         self.raw_json
             .get("tags")
             .and_then(Value::as_array)
-            .map(|arr| {
+            .map_or_default(|arr| {
                 arr.iter()
                     .filter_map(|item| item.as_str().map(std::string::ToString::to_string))
                     .collect()
             })
-            .unwrap_or_default()
     }
 
     /// Monitoring, tracing, and log aggregation tools.

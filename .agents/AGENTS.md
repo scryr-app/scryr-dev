@@ -13,10 +13,11 @@ your session starts at the root.
   refer to `scryr-app/scryr-dev`.
 - Keep the [Scryr Roadmap](https://github.com/orgs/scryr-app/projects/1/views/3)
   current with `gh project`. For issue-backed work, use `item-list` to find the
-  issue in project 1 (owner `scryr-app`) and `item-add` if it is missing. Use
-  `field-list` and `item-edit` to set the board’s matching Status when work
-  starts, when the PR is ready for review, and when the issue is resolved.
-  Re-read the item to verify the update.
+  issue in project 1 (owner `scryr-app`) and `item-add` if it is missing.
+  Add every new issue. Set open issues to **In progress** when creating an
+  issue branch or opening a linked PR, including drafts. Keep that status
+  through review. Reserve **Done** for closed issues. After a merge, verify
+  issue state and board status together using the GitHub issues skill.
 - For implementation, local testing, or example repositories, read
   [Scryr local development](skills/scryr-local-development/SKILL.md). Use the main
   worktree and the user's running `mise run contribute:oss` stack by default.

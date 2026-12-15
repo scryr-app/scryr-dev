@@ -122,12 +122,10 @@ impl ManifestLocation {
         let group = relative
             .parent()
             .filter(|path| !path.as_os_str().is_empty())
-            .map(|path| path.to_string_lossy().replace('\\', "/"))
-            .unwrap_or_default();
+            .map_or_default(|path| path.to_string_lossy().replace('\\', "/"));
         let file_name = relative
             .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|name| name.to_string_lossy().into_owned());
 
         Self { group, file_name }
     }

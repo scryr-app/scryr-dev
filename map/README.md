@@ -178,7 +178,9 @@ Publish each deployment's `index.scry` with its own `SCRYR_DEPLOYMENT` value.
 Use the same diagram variable name across deployments. Open a published
 environment in Map and click **Compare environments** beside **Enlarge Card**.
 Choose another published environment to open it above the current map. The dock
-changes card types, camera controls, and theme in both views. Remove the
+changes card types, camera controls, and theme in both views. Selecting
+**Isometric** or **Top Down** recenters each visible diagram and resets its
+zoom to fit the pane, even if that view is already selected. Remove the
 comparison to return to the full-height map.
 
 ## UI styles
@@ -238,9 +240,9 @@ Authentication is not an Info card field.
 
 ## Child diagrams
 
-A block with a `contains_diagram` connection opens with its **Child Diagrams**
-card docked. Each child has a titled, top-down preview that uses the active
-diagram theme’s block and connection colors. While the parent is open, Map
+Blocks open with **Info** docked when available. For a block with a
+`contains_diagram` connection, select **Child Diagrams** in the toolbar.
+Each child has a titled, top-down preview that uses the active diagram theme’s block and connection colors. While the parent is open, Map
 loads the child blocks and prepares their layout in the background. Choose **Enter the Diagram** in the preview’s upper-right corner to
 zoom into the block, then use **Back** above the map to return. The diagram picker lists top-level diagrams.
 

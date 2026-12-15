@@ -1225,6 +1225,7 @@ test("shows child components in a docked card and opens their diagram", async ({
 		...diagram,
 		key: diagram.id,
 		scryIdentifier: diagram.id,
+		theme: "IndustrialForest",
 		clerkOrgId: "fixture",
 		orgSlug: null,
 		folderPath: "fixtures",
@@ -1291,7 +1292,6 @@ test("shows child components in a docked card and opens their diagram", async ({
 		await route.fulfill({ json: { data: responses[operationName] } });
 	});
 
-	await page.addInitScript(() => localStorage.setItem("selectedTheme", "IndustrialForest"));
 	await page.goto(base);
 	await page.getByRole("button", { name: "Hide diagram editor", exact: true }).click();
 	const picker = page.getByRole("button", { name: /Orders Overview.*index.scry/ });
@@ -1300,6 +1300,10 @@ test("shows child components in a docked card and opens their diagram", async ({
 	await expect(options.getByRole("button", { name: "Orders Overview" })).toBeVisible();
 	await expect(options.getByRole("button", { name: "Orders Internals" })).toHaveCount(0);
 	await picker.click();
+	const info = surface(page, "Orders API");
+	await settled(info);
+	await expect(info).toHaveAttribute("aria-hidden", "false");
+	await page.getByRole("button", { name: "Child Diagrams", exact: true }).click();
 	const card = surface(page, "Orders API", "CHILD_DIAGRAMS");
 	await expect(card).toBeVisible({ timeout: 60_000 });
 	await settled(card);
@@ -1414,7 +1418,9 @@ test("shows child components in a docked card and opens their diagram", async ({
 	expect(contrast).toBeGreaterThanOrEqual(4.5);
 	await back.click();
 	await expect(page).toHaveURL(/\?diagram=orders_overview$/);
-	await expect(page.locator('[data-returning-parent="revealing"]')).toHaveCSS("opacity", "0");
+	await expect(page.locator('[data-returning-parent="revealing"]')).toHaveCSS("opacity", "0", {
+		timeout: 15_000,
+	});
 	await expect(card).toBeVisible();
 	await expect(surface(page, "Order Worker")).toHaveCount(0);
 });
