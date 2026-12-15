@@ -998,7 +998,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-cli"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "actix-web",
  "assert_cmd",
@@ -1020,7 +1020,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-core"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "async-graphql",
  "chrono",
@@ -1036,7 +1036,7 @@ dependencies = [
 
 [[package]]
 name = "crystal-server"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "actix-cors",
  "actix-web",
