@@ -25,11 +25,10 @@ export default defineConfig({
           { label: 'Case for Scryr', slug: 'case-for-scryr' },
           { label: 'Philosophy of Scryr', slug: 'philosophy-of-scryr' },
           { label: 'Generate with an LLM', slug: 'llm-prompt' },
-          { label: 'Explore the Map', slug: 'explore' },
           { label: 'Explore Northwind Commerce', slug: 'northwind-walkthrough' },
         ] },
         { label: 'Model your architecture', items: [
-          { label: 'Manifest language', slug: 'manifests' },
+          { label: 'Scry language', slug: 'manifests' },
           { label: 'Connections and relationships', slug: 'connections' },
           { label: 'Child diagrams', slug: 'child-diagrams' },
           { label: 'Compare environments', slug: 'environments' },

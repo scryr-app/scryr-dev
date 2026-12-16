@@ -3,7 +3,7 @@ title: Python SDK reference
 description: Choose a typed declaration, resolve a reference and inspect the schema used by your CLI.
 ---
 
-A `.scry` file runs as Python. The CLI supplies the `scryr` package by default. Use [project mode](/manifests/#python-project-mode) when your manifest needs a locked dependency set.
+A [Scry file](/manifests/) runs as Python. The CLI supplies the `scryr` package by default. Use [project mode](/manifests/#python-project-mode) when your manifest needs a locked dependency set.
 
 ## Public declarations
 
@@ -18,11 +18,11 @@ A `.scry` file runs as Python. The CLI supplies the `scryr` package by default. 
 | `LocalService` | Describe a [local process](/runtime/) |
 | `Forge`, `ForgeTool`, `ForgeTask` | Declare [tools and tasks](/forge/) |
 
-Use public variables for objects that Scryr should discover. Prefix helpers with an underscore. For validated values and enums, use types such as `Url` and `ProgrammingLanguage` from `scryr.types`.
+Use public variables for objects that Scryr should discover. Prefix helpers with an underscore. For validated values and enums, use types such as `Url` and `ProgrammingLanguage` from `scryr`.
 
 ## Forward references
 
-Pass the declared object directly when it is available. When the target comes later, choose the reference that matches its identity.
+Pass the declared object directly when it is available. Here the API refers to Postgres before the database is declared. Save this as `index.scry` and run `scryr check` to verify the connection.
 
 ```python
 from scryr import Connection, Diagram, Manifest, ManifestRef

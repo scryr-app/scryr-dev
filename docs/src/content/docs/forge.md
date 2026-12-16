@@ -29,7 +29,7 @@ scryr export devcontainer --forge "Catalog development"
 ```
 
 - **mise** includes tool versions and tasks. Install your project dependencies, including pytest, before running the test task.
-- **Compose** uses supported service tools such as Postgres. Add your application’s own startup configuration separately.
+- **Compose** uses supported service tools such as Postgres. The example publishes port 5432 and uses local development credentials. Review both before starting the service.
 - **Devcontainer** describes a development workspace for compatible editors.
 
 Use `--forge` to select a declaration by variable or identifier when you have several. Reuse `local` in other components that share the same toolchain.

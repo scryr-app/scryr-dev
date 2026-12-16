@@ -1,5 +1,5 @@
 ---
-title: Manifest language
+title: Scry language
 description: Model components, connections, diagrams, and developer environments with typed Python.
 ---
 

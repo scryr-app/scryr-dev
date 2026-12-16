@@ -5,7 +5,7 @@ Scryr is open-source software for investigating the systems humans and AI agents
 Canonical links:
 - Documentation: https://scryr.dev/getting-started/
 - LLM manifest prompt: https://scryr.dev/llm-prompt/
-- Manifest language: https://scryr.dev/manifests/
+- Scry language: https://scryr.dev/manifests/
 - Python SDK: https://scryr.dev/python-sdk/
 - Forge: https://scryr.dev/forge/
 - CLI: https://scryr.dev/cli/

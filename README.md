@@ -4,7 +4,7 @@ Define your architecture in Python `.scry` manifests. Follow a request through
 the Map, compare environments and inspect tests, vulnerabilities, settings
 and live metrics on the services that produced them.
 
-[Get started](https://scryr.dev/getting-started/) · [Explore the Map](https://scryr.dev/explore/) · [Add a collector](https://scryr.dev/collectors/)
+[Get started](https://scryr.dev/getting-started/) · [Explore Northwind Commerce](https://scryr.dev/northwind-walkthrough/) · [Add a collector](https://scryr.dev/collectors/)
 
 [![CI](https://github.com/scryr-app/scryr-dev/actions/workflows/ci.yml/badge.svg)](https://github.com/scryr-app/scryr-dev/actions/workflows/ci.yml)
 
