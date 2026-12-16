@@ -12,6 +12,7 @@ categories = ["web-programming", "development-tools"]
 include = ["Cargo.toml", "README.md", "build.rs", "src/**", "static/**"]
 
 [dependencies]
+jsonwebtoken = { workspace = true }
 reqwest = { workspace = true }
 url = { workspace = true }
 actix-cors = { workspace = true }

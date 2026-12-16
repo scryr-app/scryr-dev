@@ -5,11 +5,20 @@ import {
 	OrganizationAccountControls,
 	SignedOutScreen,
 } from "@/auth";
+import { DemoSession } from "@/auth/DemoSession";
+import { isDemoAuthMode } from "@/auth/env";
 import { OpenSourcePrompt } from "@/components/OpenSourcePrompt";
 import { MapSceneShell } from "@/scene";
 import styles from "./App.module.css";
 
 function App() {
+	if (isDemoAuthMode) {
+		return (
+			<DemoSession>
+				<MapSceneShell />
+			</DemoSession>
+		);
+	}
 	if (isLocalAuthMode) {
 		return <MapSceneShell />;
 	}

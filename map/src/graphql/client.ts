@@ -1,13 +1,20 @@
 import type { TypedDocumentString } from "./generated";
 import { getOperationAST, parse, print, type DocumentNode } from "graphql";
-import { isLocalAuthMode, isScryrLocalAuthMode, runtimeConfig, scryrAuthMode } from "@/auth/env";
+import { demoSession } from "@/auth/demoSessionStore";
+import {
+	isDemoAuthMode,
+	isLocalAuthMode,
+	isScryrLocalAuthMode,
+	runtimeConfig,
+	scryrAuthMode,
+} from "@/auth/env";
 
 // VITE_GRAPHQL_ENDPOINT is baked in at build time.
 // Set via the root `mise.toml` or a local override in untracked `mise.local.toml`.
 const DEFAULT_GRAPHQL_PATH = "/graphql";
 const CONFIGURED_GRAPHQL_ENDPOINT =
 	runtimeConfig?.graphqlEndpoint ?? import.meta.env.VITE_GRAPHQL_ENDPOINT ?? DEFAULT_GRAPHQL_PATH;
-const GRAPHQL_ENDPOINT = resolveGraphqlEndpoint(CONFIGURED_GRAPHQL_ENDPOINT);
+export const GRAPHQL_ENDPOINT = resolveGraphqlEndpoint(CONFIGURED_GRAPHQL_ENDPOINT);
 type ClerkTokenGetter = () => Promise<string | null>;
 
 let clerkTokenGetter: ClerkTokenGetter | null = null;
@@ -66,9 +73,13 @@ export function graphqlFetcher<TData, TVariables>(
 	signal?: AbortSignal,
 ) {
 	return async (): Promise<TData> => {
-		const token = await clerkTokenGetter?.();
+		const token = isDemoAuthMode ? demoSession.get()?.token : await clerkTokenGetter?.();
 		if (!token && !isLocalAuthMode) {
-			throw new Error("Missing Clerk session token. Please sign in.");
+			throw new Error(
+				isDemoAuthMode
+					? "Demo verification required."
+					: "Missing Clerk session token. Please sign in.",
+			);
 		}
 
 		const source = query instanceof String ? query.toString() : query;
@@ -100,6 +111,9 @@ export function graphqlFetcher<TData, TVariables>(
 			response = await fetch(resolveSameOriginGraphqlEndpoint(), request);
 		}
 
+		if (isDemoAuthMode && response.status === 401 && token === demoSession.get()?.token) {
+			demoSession.set(null);
+		}
 		const result = (await response.json().catch(() => null)) as {
 			data?: TData;
 			errors?: { message: string }[];
