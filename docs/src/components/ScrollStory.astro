@@ -1,5 +1,7 @@
 ---
 import { Code } from 'astro:components';
+import { Code as CopyableCode } from '@astrojs/starlight/components';
+import gettingStarted from '../content/docs/getting-started.md?raw';
 import FeatureChapters from './FeatureChapters.astro';
 import MapPortal from './MapPortal.astro';
 import '../styles/story.css';
@@ -22,6 +24,8 @@ commerce = Diagram(
     title="Northwind Commerce",
     manifests=[api, cache],
 )`;
+const quickStartCode = gettingStarted.match(/^```python title="index\.scry"\r?\n([\s\S]*?)^```/m)?.[1];
+if (!quickStartCode) throw new Error("Missing index.scry example in Getting Started");
 ---
 <noscript><style>body:has(.scryr-story) header.header { opacity: 1; visibility: visible; transform: none; }</style></noscript>
 <div class="scryr-story not-content" data-motion="on" data-toolbar="hidden">
@@ -33,25 +37,33 @@ commerce = Diagram(
       <h2 id="quick-start-title">Try it Out</h2>
     </div>
     <div class="quick-start-options">
-      <article class="quick-start-card" aria-labelledby="cloud-start-title">
-        <p class="eyebrow">Cloud</p>
-        <h3 id="cloud-start-title">Log in and start exploring.</h3>
-        <ul>
-          <li>Log in to Scryr with your GitHub account.</li>
-          <li>Open a sample architecture in the hosted app.</li>
-          <li>Edit the sample to make it your own.</li>
-        </ul>
-        <a class="spell-button" href="https://scryr.app" data-start-path="cloud">Log in to Scryr <span aria-hidden="true">↗</span></a>
-      </article>
       <article class="quick-start-card" aria-labelledby="local-start-title">
         <p class="eyebrow">Open source (OSS)</p>
-        <h3 id="local-start-title">Try it locally—no repository needed.</h3>
-        <ul>
-          <li>Install Scryr with Homebrew.</li>
-          <li>Copy the small <code>index.scry</code> example into an empty folder.</li>
-          <li>Run <code>scryr serve</code>, then add Scryr to a repository when you are ready.</li>
-        </ul>
-        <a class="spell-button" href="/getting-started/" data-start-path="local">Start locally <span aria-hidden="true">↗</span></a>
+        <h3 id="local-start-title">Try it with your repository</h3>
+        <ol>
+          <li id="install-with-homebrew">
+            <CopyableCode code="brew install scryr-app/tap/scryr" lang="sh" />
+          </li>
+          <li>
+            <button type="button" class="copy-manifest" data-manifest={quickStartCode}>Copy index.scry</button>
+            <span role="status" class="copy-status"></span>
+            <p>Save the example as <code>index.scry</code> at your repository root.</p>
+          </li>
+          <li>
+            Run this from the same directory to open your diagram.
+            <CopyableCode code="scryr serve" lang="sh" />
+          </li>
+        </ol>
+        <a class="spell-button" href="/getting-started/" data-start-path="local">Read the quick start <span aria-hidden="true">↗</span></a>
+      </article>
+      <article class="quick-start-card" aria-labelledby="cloud-start-title">
+        <p class="eyebrow">Cloud</p>
+        <h3 id="cloud-start-title">Explore the demo</h3>
+        <ol>
+          <li>Log in to Scryr with your GitHub account.</li>
+          <li>Open a sample architecture in the hosted app.</li>
+        </ol>
+        <a class="spell-button spell-button-secondary" href="https://scryr.app" data-start-path="cloud">Log in to Scryr <span aria-hidden="true">↗</span></a>
       </article>
     </div>
   </section>
@@ -60,7 +72,6 @@ commerce = Diagram(
   <section class="story-chapter old-world" id="old-magic" aria-labelledby="old-title">
     <div class="chapter-sticky">
       <div class="chapter-heading" data-reveal><h2 id="old-title">Why do software diagrams<br /><em>Look Like 1995?</em></h2></div>
-      <p class="agent-change" data-reveal>Your agent just changed <strong>twelve services.</strong></p>
       <div class="retro-desktop" data-reveal>
         <div class="retro-window">
           <div class="retro-title"><span>▧ architecture_final_FINAL_v7.mmd</span><span aria-hidden="true">_ □ ×</span></div>
@@ -96,6 +107,23 @@ commerce = Diagram(
 
   <div class="chapter-divider" aria-hidden="true"></div>
 
+  <section class="story-chapter clickable-diagram" aria-labelledby="click-title">
+    <div class="chapter-heading" data-reveal>
+      <h2 id="click-title">Why can’t I click<br /><em>on a diagram?</em></h2>
+      <p>Click the Northwind API to see who owns it, what it runs on, and where its code lives.</p>
+    </div>
+    <figure class="click-example" data-reveal>
+      <button type="button" aria-expanded="false" aria-controls="api-details" class="inspect-api">
+        <img src="/assets/northwind-overview.webp" width="1500" height="950" alt="Northwind Commerce with the nwapi block connected to the storefront, Stripe, PostgreSQL, and Redis" loading="lazy" />
+        <span>Open nwapi ↗</span>
+      </button>
+      <div id="api-details" hidden>
+        <img src="/assets/northwind-info.webp" width="1500" height="950" alt="The expanded nwapi Info card with the API owner, stack, and source links" loading="lazy" />
+        <button type="button" class="return-to-map">← Back to diagram</button>
+      </div>
+    </figure>
+  </section>
+
   <section class="story-chapter spell-chapter" id="the-spell" aria-labelledby="spell-title">
     <div class="chapter-sticky">
       <div class="chapter-heading" data-reveal><h2 id="spell-title">Generate Diagrams from<br /><em>Typed Python Code.</em></h2><p>Ask your coding agent to trace a request through your repository.<br />Review the connections it writes in <code>index.scry</code> alongside the code.</p></div>
@@ -114,7 +142,10 @@ commerce = Diagram(
     <div data-reveal>
       <img src="/favicon.svg" alt="" width="80" height="80" loading="lazy" />
       <h2 id="ending-title">Try the approach on<br /><em>a system you know.</em></h2>
-      <div class="story-actions"><a class="spell-button" href="/getting-started/">Start locally <span aria-hidden="true">↗</span></a><a class="spell-button" href="https://scryr.app">Log in to Scryr <span aria-hidden="true">↗</span></a></div>
+      <div class="story-actions">
+        <a class="spell-button" href="#install-with-homebrew">Try it yourself <span aria-hidden="true">↑</span></a>
+        <a class="spell-button spell-button-secondary" href="https://scryr.app">See the demo <span aria-hidden="true">↗</span></a>
+      </div>
       <p class="ending-license">Open source · MIT licensed · Local-first</p>
       <a class="chapter-link" href="https://github.com/scryr-app/scryr-dev">Explore the source ↗</a>
     </div>
@@ -135,4 +166,31 @@ commerce = Diagram(
 <script>
   import { initStory } from '../scripts/story';
   initStory();
+
+  const copyButton = document.querySelector<HTMLButtonElement>('.copy-manifest');
+  const status = document.querySelector<HTMLElement>('.copy-status');
+  copyButton?.addEventListener('click', async () => {
+    if (!status || !copyButton.dataset.manifest) return;
+    try {
+      await navigator.clipboard.writeText(copyButton.dataset.manifest);
+      status.textContent = 'Copied';
+    } catch {
+      status.innerHTML = '<a href="/getting-started/#2-create-a-simple-first-diagram">Copy from Getting Started</a>';
+    }
+  });
+
+  const openApi = document.querySelector<HTMLButtonElement>('.inspect-api');
+  const details = document.querySelector<HTMLElement>('#api-details');
+  const back = document.querySelector<HTMLButtonElement>('.return-to-map');
+  if (openApi && details && back) {
+    function showDetails(expanded: boolean) {
+      if (!openApi || !details || !back) return;
+      openApi.hidden = expanded;
+      details.hidden = !expanded;
+      openApi.setAttribute('aria-expanded', String(expanded));
+      (expanded ? back : openApi).focus({ preventScroll: true });
+    }
+    openApi.addEventListener('click', () => showDetails(true));
+    back.addEventListener('click', () => showDetails(false));
+  }
 </script>

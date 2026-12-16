@@ -26,6 +26,7 @@ export default defineConfig({
           { label: 'Getting started', slug: 'getting-started' },
           { label: 'Generate with an LLM', slug: 'llm-prompt' },
           { label: 'Explore the Map', slug: 'explore' },
+          { label: 'Explore Northwind Commerce', slug: 'northwind-walkthrough' },
         ] },
         { label: 'Model your architecture', items: [
           { label: 'Manifest language', slug: 'manifests' },

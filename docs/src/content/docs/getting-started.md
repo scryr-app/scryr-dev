@@ -5,8 +5,8 @@ description: Install Scryr and turn your first index.scry into an interactive ar
 
 Choose the path that fits what you want to try:
 
-- **Cloud:** [Log in to Scryr](https://scryr.app), open a sample architecture, and edit it in the hosted app. There is nothing to install.
-- **Open source (OSS):** Install the standalone CLI, create a small local diagram without a repository, and then bring Scryr into your own codebase.
+- **Open source (OSS)** [Install with Homebrew](#1-install-with-homebrew) and open a diagram from an `index.scry` file.
+- **Cloud** [Log in to Scryr](https://scryr.app) with your GitHub account and open a sample architecture.
 
 The open-source CLI embeds the Python manifest SDK, GraphQL server, and interactive diagram, so Homebrew is the only installation step. The first run needs internet access to download managed Python tooling.
 
