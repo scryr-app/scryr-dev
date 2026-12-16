@@ -44,9 +44,9 @@ pub fn revision(value: &impl Serialize) -> String {
         })
 }
 
-/// Stored value rows, including source location and contents.
-pub type DocumentRow = (String, String, String, String, String);
-pub(crate) const ROWS_SQL: &str = "SELECT manifeset_file_name, scry_identifier, folder_path, file_name, content FROM generated_manifests WHERE artifact_kind = 'value' AND clerk_org_id = ? ORDER BY manifeset_file_name, scry_identifier";
+/// Stored value rows, including source location, contents and code revision.
+pub type DocumentRow = (String, String, String, String, String, Option<String>);
+pub(crate) const ROWS_SQL: &str = "SELECT manifeset_file_name, scry_identifier, folder_path, file_name, content, git_commit_sha FROM generated_manifests WHERE artifact_kind = 'value' AND clerk_org_id = ? ORDER BY manifeset_file_name, scry_identifier";
 const ARCHIVE_SQL: &str = "UPDATE generated_manifests SET artifact_kind = 'superseded' WHERE artifact_kind = 'value' AND clerk_org_id = ? AND folder_path = ? AND file_name = ? AND scry_identifier = ?";
 
 /// Read the source of an existing diagram within a single tenant.
@@ -72,7 +72,7 @@ pub async fn read_document(
             && m.file_name == selected.file_name
             && Environment::from_diagram_identifier(&m.scry_identifier) == environment
     }) {
-        let (_, content, _) = read_store::read_by_scry_identifier(pool, org, &map.id)
+        let (_, content, git_commit_sha) = read_store::read_by_scry_identifier(pool, org, &map.id)
             .await?
             .ok_or("Diagram changed while reading source; reload")?;
         if map.id == selected.id {
@@ -89,6 +89,7 @@ pub async fn read_document(
             map.folder_path.clone(),
             map.file_name.clone(),
             content,
+            git_commit_sha,
         ));
     }
     rows.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
@@ -210,7 +211,7 @@ pub async fn save_document(
                 .map_err(|e| e.to_string())?;
             verify_snapshot(&rows, doc, inputs, &context.clerk_org_id)?;
             for input in inputs {
-                let input = preserve_artifact_key(input, &rows);
+                let input = preserve_upload_metadata(input, &rows);
                 let meta = ManifestUploadMetadata::from_input(&input);
                 let write = ManifestWriteRows::build(&input, &meta, context);
                 let id =
@@ -263,12 +264,13 @@ async fn save_turso(
             row.get(2).map_err(|e| e.to_string())?,
             row.get(3).map_err(|e| e.to_string())?,
             row.get(4).map_err(|e| e.to_string())?,
+            row.get(5).map_err(|e| e.to_string())?,
         ));
     }
     drop(query);
     verify_snapshot(&rows, doc, inputs, &context.clerk_org_id)?;
     for input in inputs {
-        let input = preserve_artifact_key(input, &rows);
+        let input = preserve_upload_metadata(input, &rows);
         let meta = ManifestUploadMetadata::from_input(&input);
         let write = ManifestWriteRows::build(&input, &meta, context);
         let id = turso_write::upsert_current_manifest(tx, &write.current, &meta).await?;
@@ -290,16 +292,20 @@ async fn save_turso(
     Ok(())
 }
 
-fn preserve_artifact_key(
+fn preserve_upload_metadata(
     input: &UpsertGeneratedManifestInput,
     rows: &[DocumentRow],
 ) -> UpsertGeneratedManifestInput {
     let mut input = input.clone();
+    // Only an existing diagram can inherit a tested revision. Use the row verified
+    // in this transaction, never a revision supplied by the editor.
+    input.git_commit_sha = None;
     if let Some(row) = rows
         .iter()
         .find(|row| input.scry_identifier.as_ref() == Some(&row.1))
     {
         input.artifact_key.clone_from(&row.0);
+        input.git_commit_sha.clone_from(&row.5);
     }
     input
 }
