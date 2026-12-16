@@ -67,7 +67,8 @@ body:has(.scryr-story) { overflow-x: clip; }
 .scryr-story .block-links { display: flex; gap: 3px; }.scryr-story .block-links b { padding: 1px 3px; color: #a4c5dd; border: 1px solid #7499b066; border-radius: 2px; font-size: 7px; font-weight: 400; }
 .scryr-story .portal-shade { position: absolute; inset: 0; background: linear-gradient(0deg, #080610, transparent 20%, transparent 85%, #080610); pointer-events: none; }
 .scryr-story.is-ready[data-motion='on'] .portal-shade { opacity: calc(1 - var(--camera, 0) * .6); }
-.scryr-story .portal-copy { position: relative; isolation: isolate; grid-column: 1; grid-row: 1; width: 100%; max-width: 36rem; justify-self: center; text-align: center; padding: 2rem 0; z-index: 2; }
+.scryr-story .portal-copy { pointer-events: none; position: relative; isolation: isolate; grid-column: 1; grid-row: 1; width: 100%; max-width: 36rem; justify-self: center; text-align: center; padding: 2rem 0; z-index: 2; }
+.scryr-story .portal-copy:not([inert]) a { pointer-events: auto; }
 /* Feather the backdrop around the branding, leaving the larger map visible at the edges. */
 .scryr-story .portal-copy::before { content: ''; position: absolute; inset: -3rem -5rem; z-index: -1; pointer-events: none; background: radial-gradient(ellipse, #080610f5 15%, #080610d9 38%, #08061080 55%, transparent 73%); }
 .scryr-story .portal-copy .portal-tagline,
