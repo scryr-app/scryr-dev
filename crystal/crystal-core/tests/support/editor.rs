@@ -1,5 +1,6 @@
 //! Editing contract tests run against both storage drivers.
 use crystal_core::manifest::ManifestRequestContext;
+use crystal_core::persistence::DatabaseBackend;
 use crystal_core::persistence::documents::*;
 use crystal_core::persistence::{
     DatabasePool, persist_generated_manifest, read_generated_manifest_json_by_scry_identifier,
@@ -23,14 +24,14 @@ fn envelope(name: &str) -> serde_json::Value {
         "diagrams":[{"name":"Main","variable_name":"main_diagram","manifests":[{"name":name}]},{"name":"Jobs","variable_name":"jobs_diagram","manifests":[{"name":"Worker"}]}]})
 }
 async fn execute(pool: &DatabasePool, sql: &'static str) -> Result<(), String> {
-    match pool {
-        DatabasePool::Sqlite(pool) => {
+    match pool.backend() {
+        DatabaseBackend::Sqlite(pool) => {
             sqlx::query(sql)
                 .execute(pool)
                 .await
                 .map_err(|e| e.to_string())?;
         }
-        DatabasePool::Turso(database) => {
+        DatabaseBackend::Turso(database) => {
             database
                 .connect()
                 .map_err(|e| e.to_string())?

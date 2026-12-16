@@ -3,6 +3,7 @@
 use super::{DatabasePool, schema};
 use crate::action_history::{ActionStatusEvent, GithubActionRun, GithubActionsLog};
 use crate::manifest::ManifestRequestContext;
+use crate::persistence::DatabaseBackend;
 use chrono::{SecondsFormat, Utc};
 use sha2::{Digest, Sha256};
 use std::fmt::Write as _;
@@ -126,8 +127,8 @@ pub async fn record_action_run(
         updated,
     ];
     schema::ensure_table(pool).await?;
-    let affected = match pool {
-        DatabasePool::Sqlite(pool) => {
+    let affected = match pool.backend() {
+        DatabaseBackend::Sqlite(pool) => {
             let mut query = sqlx::query(INSERT_EVENT);
             for value in &parameters {
                 query = query.bind(value);
@@ -138,7 +139,7 @@ pub async fn record_action_run(
                 .map_err(|error| error.to_string())?
                 .rows_affected()
         }
-        DatabasePool::Turso(database) => database
+        DatabaseBackend::Turso(database) => database
             .connect()
             .map_err(|error| error.to_string())?
             .execute(
@@ -178,8 +179,8 @@ pub async fn read_action_history(
         clerk_org_id.into(),
         manifest_id.into(),
     ];
-    let contents: Vec<String> = match pool {
-        DatabasePool::Sqlite(pool) => {
+    let contents: Vec<String> = match pool.backend() {
+        DatabaseBackend::Sqlite(pool) => {
             let mut query = sqlx::query_scalar(READ_EVENTS);
             for value in &parameters {
                 query = query.bind(value);
@@ -189,7 +190,7 @@ pub async fn read_action_history(
                 .await
                 .map_err(|error| error.to_string())?
         }
-        DatabasePool::Turso(database) => {
+        DatabaseBackend::Turso(database) => {
             let connection = database.connect().map_err(|error| error.to_string())?;
             let mut rows = connection
                 .query(

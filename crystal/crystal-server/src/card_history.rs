@@ -345,7 +345,7 @@ mod tests {
             .max_connections(1)
             .connect("sqlite::memory:")
             .await?;
-        let pool = DatabasePool::Sqlite(sqlite);
+        let pool = DatabasePool::sqlite(sqlite);
         let principal = ManifestRequestContext {
             clerk_user_id: "user".into(),
             clerk_org_id: "org".into(),
@@ -407,7 +407,7 @@ mod tests {
             .max_connections(1)
             .connect("sqlite::memory:")
             .await?;
-        let pool = DatabasePool::Sqlite(sqlite);
+        let pool = DatabasePool::sqlite(sqlite);
         let principal = ManifestRequestContext {
             clerk_user_id: "user".into(),
             clerk_org_id: "org".into(),
@@ -494,7 +494,7 @@ mod tests {
             .max_connections(1)
             .connect("sqlite::memory:")
             .await?;
-        let pool = DatabasePool::Sqlite(sqlite);
+        let pool = DatabasePool::sqlite(sqlite);
         let principal = ManifestRequestContext {
             clerk_user_id: "user".into(),
             clerk_org_id: "org".into(),

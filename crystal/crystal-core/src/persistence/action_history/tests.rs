@@ -34,7 +34,7 @@ async fn history_survives_regeneration_and_is_tenant_scoped()
         .max_connections(1)
         .connect("sqlite::memory:")
         .await?;
-    let pool = DatabasePool::Sqlite(sqlite.clone());
+    let pool = DatabasePool::sqlite(sqlite.clone());
     let context = principal("org");
     let completed = run("completed", "2026-09-08T10:02:00Z", 1)?;
     assert!(
@@ -168,7 +168,7 @@ async fn concurrent_deliveries_append_without_lost_updates()
         .max_connections(1)
         .connect("sqlite::memory:")
         .await?;
-    let pool = DatabasePool::Sqlite(sqlite.clone());
+    let pool = DatabasePool::sqlite(sqlite.clone());
     schema::ensure_table(&pool).await?;
     let context = principal("org");
     let queued = run("queued", "2026-09-08T10:00:00Z", 1)?;
@@ -201,7 +201,7 @@ async fn job_snapshot_enriches_a_run_and_retries_are_idempotent()
         .max_connections(1)
         .connect("sqlite::memory:")
         .await?;
-    let pool = DatabasePool::Sqlite(sqlite);
+    let pool = DatabasePool::sqlite(sqlite);
     let context = principal("org");
     let mut completed = run("completed", "2026-09-08T10:02:00Z", 1)?;
     assert!(

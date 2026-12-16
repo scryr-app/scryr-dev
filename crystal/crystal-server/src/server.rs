@@ -168,7 +168,6 @@ fn build_schema<M: async_graphql::ObjectType + 'static>(
         .data(crate::editor::EditorService { local: workspace })
         .data(state.clone())
         .data(state.db_pool.clone())
-        .data(crate::collector_activity::ActivitySchema::default())
         .data(metrics)
         .finish()
 }
@@ -251,7 +250,7 @@ mod tests {
             auth_mode: AuthMode::Local,
             clerk_authorizer: None,
             clerk_client: None,
-            db_pool: DatabasePool::Sqlite(pool.clone()),
+            db_pool: DatabasePool::sqlite(pool.clone()),
         };
         let schema = Schema::build(QueryRoot, MutationRoot::default(), EmptySubscription)
             .data(state.clone())
@@ -326,7 +325,7 @@ mod tests {
             auth_mode: AuthMode::Demo,
             clerk_authorizer: None,
             clerk_client: None,
-            db_pool: DatabasePool::Sqlite(
+            db_pool: DatabasePool::sqlite(
                 sqlx::sqlite::SqlitePoolOptions::new()
                     .max_connections(1)
                     .connect("sqlite::memory:")

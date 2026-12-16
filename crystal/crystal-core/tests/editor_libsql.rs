@@ -13,7 +13,7 @@ async fn libsql_document_round_trip() -> Result<(), String> {
         .build()
         .await
         .map_err(|e| e.to_string())?;
-    contract::exercise(crystal_core::persistence::DatabasePool::Turso(
+    contract::exercise(crystal_core::persistence::DatabasePool::turso(
         std::sync::Arc::new(database),
     ))
     .await

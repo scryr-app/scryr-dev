@@ -11,7 +11,7 @@ async fn libsql_organization_samples_round_trip() -> Result<(), Box<dyn std::err
     )
     .build()
     .await?;
-    contract::exercise(crystal_core::persistence::DatabasePool::Turso(
+    contract::exercise(crystal_core::persistence::DatabasePool::turso(
         std::sync::Arc::new(database),
     ))
     .await

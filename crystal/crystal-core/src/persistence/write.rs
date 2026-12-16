@@ -1,13 +1,14 @@
 //! Write-side cleanup helpers for generated manifest persistence.
 
 use super::models::DatabasePool;
+use crate::persistence::DatabaseBackend;
 
 async fn prune_legacy_value_artifacts(
     pool: &DatabasePool,
     clerk_org_id: &str,
 ) -> Result<(), String> {
-    match pool {
-        DatabasePool::Turso(database) => {
+    match pool.backend() {
+        DatabaseBackend::Turso(database) => {
             let connection = database
                 .connect()
                 .map_err(|error| format!("Failed to open Turso cleanup connection: {error}"))?;
@@ -38,7 +39,7 @@ async fn prune_legacy_value_artifacts(
                 .map(|_| ())
                 .map_err(|error| error.to_string())
         }
-        DatabasePool::Sqlite(pool) => sqlx::query(
+        DatabaseBackend::Sqlite(pool) => sqlx::query(
             r"
                 DELETE FROM generated_manifests
                 WHERE artifact_kind = 'value'

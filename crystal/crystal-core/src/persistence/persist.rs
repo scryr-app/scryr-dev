@@ -3,6 +3,7 @@
 use super::metadata::ManifestUploadMetadata;
 use super::{sqlite_write, turso_write};
 use crate::manifest::{ManifestRequestContext, UpsertGeneratedManifestInput};
+use crate::persistence::DatabaseBackend;
 use crate::persistence::{self, ArtifactKind, DatabasePool};
 use uuid::Uuid;
 
@@ -39,12 +40,12 @@ async fn upsert_generated_manifest_row(
     metadata: &ManifestUploadMetadata,
     request_context: &ManifestRequestContext,
 ) -> Result<String, String> {
-    match pool {
-        DatabasePool::Turso(database) => {
+    match pool.backend() {
+        DatabaseBackend::Turso(database) => {
             turso_write::upsert_generated_manifest_row(database, input, metadata, request_context)
                 .await
         }
-        DatabasePool::Sqlite(pool) => {
+        DatabaseBackend::Sqlite(pool) => {
             sqlite_write::upsert_generated_manifest_row(pool, input, metadata, request_context)
                 .await
         }
@@ -55,7 +56,7 @@ async fn upsert_generated_manifest_row(
 mod tests {
     use super::persist_generated_manifest;
     use crate::manifest::{ManifestRequestContext, UpsertGeneratedManifestInput};
-    use crate::persistence::{ArtifactKind, DatabasePool, connect_sqlite_path};
+    use crate::persistence::{ArtifactKind, DatabaseBackend, connect_sqlite_path};
     use sqlx::Row;
     use uuid::Uuid;
 
@@ -64,7 +65,7 @@ mod tests {
     -> Result<(), String> {
         let path = std::env::temp_dir().join(format!("scryr-test-{}.db", Uuid::new_v4()));
         let pool = connect_sqlite_path(&path).await?;
-        let DatabasePool::Sqlite(sqlite_pool) = &pool else {
+        let DatabaseBackend::Sqlite(sqlite_pool) = pool.backend() else {
             return Err("expected SQLite test pool".to_string());
         };
         let test_run_id = Uuid::new_v4();

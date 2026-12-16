@@ -3,7 +3,7 @@
 use crate::state::AppState;
 use actix_web::{HttpResponse, web};
 use crystal_core::graphql_types::HealthStatus;
-use crystal_core::persistence::DatabasePool;
+use crystal_core::persistence::DatabaseBackend;
 use sqlx::Row;
 
 /// Liveness endpoint — returns 200 OK when the process is serving HTTP.
@@ -31,9 +31,9 @@ pub(crate) async fn readiness_handler(app_state: web::Data<AppState>) -> HttpRes
 /// Runs the shared application health check, including a simple database query.
 pub(crate) async fn run_healthcheck(state: &AppState) -> HealthStatus {
     let backend_name = state.db_pool.backend_name();
-    let result = match &state.db_pool {
-        DatabasePool::Turso(database) => run_turso_healthcheck(database).await,
-        DatabasePool::Sqlite(pool) => sqlx::query("SELECT 1 AS healthcheck")
+    let result = match state.db_pool.backend() {
+        DatabaseBackend::Turso(database) => run_turso_healthcheck(database).await,
+        DatabaseBackend::Sqlite(pool) => sqlx::query("SELECT 1 AS healthcheck")
             .fetch_one(pool)
             .await
             .map(|row| row.try_get::<i32, _>("healthcheck"))

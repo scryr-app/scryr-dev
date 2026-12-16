@@ -1,6 +1,7 @@
 //! Backend-specific query helpers for generated manifest reads.
 
 use super::models::{ArtifactKind, DatabasePool, GeneratedManifestMapRow};
+use crate::persistence::DatabaseBackend;
 
 const LIST_MAPS_SQL: &str = r"
     WITH maps AS (
@@ -75,14 +76,16 @@ pub(super) async fn list_maps(
     pool: &DatabasePool,
     clerk_org_id: &str,
 ) -> Result<Vec<GeneratedManifestMapRow>, String> {
-    match pool {
-        DatabasePool::Turso(database) => query_turso_map_rows(database, clerk_org_id).await,
-        DatabasePool::Sqlite(pool) => sqlx::query_as::<_, GeneratedManifestMapRow>(LIST_MAPS_SQL)
-            .bind(ArtifactKind::Value.as_str())
-            .bind(clerk_org_id)
-            .fetch_all(pool)
-            .await
-            .map_err(|error| error.to_string()),
+    match pool.backend() {
+        DatabaseBackend::Turso(database) => query_turso_map_rows(database, clerk_org_id).await,
+        DatabaseBackend::Sqlite(pool) => {
+            sqlx::query_as::<_, GeneratedManifestMapRow>(LIST_MAPS_SQL)
+                .bind(ArtifactKind::Value.as_str())
+                .bind(clerk_org_id)
+                .fetch_all(pool)
+                .await
+                .map_err(|error| error.to_string())
+        }
     }
 }
 
@@ -92,8 +95,8 @@ pub(super) async fn read_by_scry_identifier(
     clerk_org_id: &str,
     scry_identifier: &str,
 ) -> Result<Option<(String, String, Option<String>)>, String> {
-    match pool {
-        DatabasePool::Turso(database) => {
+    match pool.backend() {
+        DatabaseBackend::Turso(database) => {
             let connection = turso_connection(database)?;
             let mut rows = connection
                 .query(
@@ -117,7 +120,7 @@ pub(super) async fn read_by_scry_identifier(
             let commit = row.get(2).map_err(|error| error.to_string())?;
             Ok(Some((key, content, commit)))
         }
-        DatabasePool::Sqlite(pool) => {
+        DatabaseBackend::Sqlite(pool) => {
             sqlx::query_as::<_, (String, String, Option<String>)>(READ_BY_SCRY_IDENTIFIER_SQL)
                 .bind(ArtifactKind::Value.as_str())
                 .bind(clerk_org_id)
@@ -140,8 +143,8 @@ pub(super) async fn read_sample(
     sample_key: &str,
     legacy_sample_key: &str,
 ) -> Result<Option<(String, String)>, String> {
-    match pool {
-        DatabasePool::Turso(database) => {
+    match pool.backend() {
+        DatabaseBackend::Turso(database) => {
             query_turso_optional_manifest_row(
                 database,
                 READ_SAMPLE_SQL,
@@ -156,7 +159,7 @@ pub(super) async fn read_sample(
             )
             .await
         }
-        DatabasePool::Sqlite(pool) => sqlx::query_as::<_, (String, String)>(READ_SAMPLE_SQL)
+        DatabaseBackend::Sqlite(pool) => sqlx::query_as::<_, (String, String)>(READ_SAMPLE_SQL)
             .bind(ArtifactKind::Value.as_str())
             .bind(clerk_org_id)
             .bind(sample_key)
@@ -174,8 +177,8 @@ pub(super) async fn read_all_value_artifacts(
     pool: &DatabasePool,
     clerk_org_id: &str,
 ) -> Result<Vec<(String, String)>, String> {
-    match pool {
-        DatabasePool::Turso(database) => {
+    match pool.backend() {
+        DatabaseBackend::Turso(database) => {
             query_turso_manifest_rows(
                 database,
                 READ_ALL_VALUE_ARTIFACTS_SQL,
@@ -183,7 +186,7 @@ pub(super) async fn read_all_value_artifacts(
             )
             .await
         }
-        DatabasePool::Sqlite(pool) => {
+        DatabaseBackend::Sqlite(pool) => {
             sqlx::query_as::<_, (String, String)>(READ_ALL_VALUE_ARTIFACTS_SQL)
                 .bind(ArtifactKind::Value.as_str())
                 .bind(clerk_org_id)
