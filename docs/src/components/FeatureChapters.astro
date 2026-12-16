@@ -35,7 +35,6 @@ const diagnosisCards = [
     <figure class="product-vision" data-reveal>
       <video
         class="api-walkthrough"
-        src="/assets/northwind-api.mp4"
         poster="/assets/northwind-api-start.webp"
         width="1500"
         height="950"
@@ -45,7 +44,10 @@ const diagnosisCards = [
         playsinline
         controls
         aria-label="Zoom into nwapi in Northwind Commerce and open Northwind Catalog Internals to see Catalog Endpoint connected to Product Catalog."
-      ></video>
+      >
+        <source media="(max-width: 600px)" src="/assets/northwind-api-mobile.mp4" type="video/mp4" />
+        <source src="/assets/northwind-api.mp4" type="video/mp4" />
+      </video>
       <figcaption>Northwind Catalog Internals<span>Inside the Northwind Commerce API</span></figcaption>
     </figure>
     <div class="feature-side" data-reveal>
