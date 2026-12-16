@@ -8,10 +8,10 @@ from typing import TYPE_CHECKING
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, PrivateAttr, model_validator
 
+from .environment import Environment
+
 if TYPE_CHECKING:
     from pydantic import ModelWrapValidatorHandler
-
-    from .environment import Environment
 
 
 class _Reference(BaseModel):
@@ -98,6 +98,9 @@ class DocumentReferences:
 
     def local_service_identifier(self, identifier: str) -> str:
         """Scope a local runner service identity to the document's deployment."""
+        # Local controls target the services registered by the default workstation runner.
+        if self.environment is Environment.LOCAL:
+            return identifier
         return self._scoped_identifier(identifier, ".environment.", 128)
 
     def _scoped_identifier(self, identifier: str, separator: str, maximum: int) -> str:

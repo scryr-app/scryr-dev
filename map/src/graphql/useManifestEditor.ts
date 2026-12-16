@@ -103,7 +103,14 @@ export function useManifestEditor(isOpen: boolean, themePreview?: { member: stri
 		mounted.current = true;
 		return () => {
 			mounted.current = false;
-			abort.current?.abort();
+			// React can reconnect this same editor during an effect replay.
+			// Only terminate the worker if its session actually went away.
+			const controller = abort.current;
+			if (controller) {
+				queueMicrotask(() => {
+					if (!mounted.current) controller.abort();
+				});
+			}
 		};
 	}, []);
 	useEffect(() => {

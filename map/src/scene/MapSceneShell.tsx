@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useLayoutEffect, useState } from "react";
 import { useCardFocus } from "@/cards/CardFocusContext";
 import { CardFocusView } from "@/cards/CardFocusView";
@@ -64,7 +64,7 @@ function MapSceneContent({ header }: MapSceneShellProps) {
 		active &&
 		JSON.stringify([
 			active.clerkOrgId,
-			active.folderPath.replace(/(?:^|\/)@(dev|staging|qa|prod)$/, ""),
+			active.folderPath.replace(/(?:^|\/)@(local|dev|staging|qa|prod)$/, ""),
 			active.fileName,
 		]);
 	const [comparisonSelection, setComparisonSelection] = useState<{
@@ -79,6 +79,7 @@ function MapSceneContent({ header }: MapSceneShellProps) {
 	);
 	const environment = available?.environment;
 	const [isPyodideOpen, setIsPyodideOpen] = useState(true);
+	const [trayHeight, setTrayHeight] = useState<number>();
 	const editor = useManifestEditor(isPyodideOpen, activePreview);
 	const [pyodidePanelWidth, setPyodidePanelWidth] = useState(() => {
 		if (typeof window === "undefined") {
@@ -100,7 +101,14 @@ function MapSceneContent({ header }: MapSceneShellProps) {
 					background: theme.background,
 				}}
 			>
-				<div style={chromeStyle}>
+				<div
+					style={
+						{
+							...chromeStyle,
+							"--map-tray-height": trayHeight && `${trayHeight}px`,
+						} as CSSProperties
+					}
+				>
 					<ErrorBoundary name="PyodideConsole" fallback={null}>
 						<PyodideConsole
 							editor={editor}
@@ -142,6 +150,7 @@ function MapSceneContent({ header }: MapSceneShellProps) {
 					<div style={chromeStyle}>
 						<ErrorBoundary name="MapTray" fallback={null}>
 							<MapTray
+								onHeightChange={setTrayHeight}
 								themeOptions={{
 									diagram,
 									onSelect: (theme, member) =>

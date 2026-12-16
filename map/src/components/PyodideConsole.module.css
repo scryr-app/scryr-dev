@@ -8,7 +8,7 @@
 	top: var(--editor-start-top);
 	z-index: 920;
 	display: flex;
-	height: calc(100dvh - var(--editor-start-top) - 0.5rem);
+	height: calc(100dvh - var(--editor-start-top) - var(--map-tray-height, 4rem) - 2rem);
 	max-height: 46rem;
 	max-width: calc(100vw - 1.5rem);
 	overflow: hidden;
