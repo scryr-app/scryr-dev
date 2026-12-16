@@ -228,7 +228,7 @@ mise run release:brew vX.Y.Z
 `origin/main`. It verifies every release-managed package version, creates an
 annotated tag, and pushes it. `release:brew` may be started immediately: it waits
 for the tag-triggered Release workflow, requires exactly one draft containing
-the four archives, their four checksums, and `SHA256SUMS`, publishes that draft
+four archives, four checksums, four Homebrew copies, and `SHA256SUMS`, publishes that draft
 by its numeric GitHub release ID, and waits for Homebrew distribution to finish.
 It is safe to rerun after a correctly populated release has been published.
 
@@ -298,6 +298,20 @@ Set `GH_REPO`, GitHub authentication, `HOMEBREW_TAP`, and
 `HOMEBREW_TAP_TOKEN` as shown in `mise.local.toml.example`. Distribution validates
 settings, downloads and verifies the published artifacts, prepares the formula,
 and publishes it to the Homebrew tap. A draft or prerelease is not eligible.
+
+The formula uses byte-identical `homebrew-scryr-*.tar.gz` copies. Release
+verification downloads only the ordinary archives so it does not increment the
+Homebrew counters. Anyone can fetch the public copies directly, and upgrades
+and retries can also count. These totals measure downloads, not installations
+or unique users. Earlier shared archives are excluded.
+
+The Homebrew download counts workflow runs daily at 06:23 UTC or manually.
+It uses the repository variable `PUBLIC_POSTHOG_PROJECT_TOKEN` for PostHog US
+and read-only GitHub access. Each `homebrew_download_snapshot` records a
+cumulative GitHub asset counter, asset ID, release tag and platform with one
+fixed reporting ID and person profiles disabled. Take the maximum per asset ID
+before summing across assets. Rerunning the job will not inflate totals.
+No CLI instrumentation is involved.
 
 `release:distribution:prepare` prepares the formula without publishing.
 `release:distribute:homebrew` is the targeted maintenance operation for updating

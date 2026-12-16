@@ -1477,10 +1477,14 @@ if __name__ == "__main__":
 PYTHON
 '''
 
+[tasks."release:brew-downloads"]
+description = "Report cumulative Homebrew archive downloads to PostHog"
+run = "mise run internal:release:process downloads"
+
 [tasks."internal:release:process"]
 description = "Shared release validation, packaging and publisher operations"
 hide = true
-usage = "arg \"<action>\" { choices \"start\" \"brew\" \"status\" \"validate\" \"package\" \"draft\" \"prepare\" \"homebrew\" \"preflight\" }"
+usage = "arg \"<action>\" { choices \"start\" \"brew\" \"status\" \"validate\" \"package\" \"draft\" \"prepare\" \"homebrew\" \"downloads\" \"preflight\" }"
 run = '''
 python - "$usage_action" <<'PYTHON'
 """Build handoff and distribution of tested, versioned standalone binaries."""
@@ -1547,7 +1551,7 @@ def release_records(tag):
 
 def expected_assets():
     archives = [f"scryr-{target}.tar.gz" for target in PLATFORMS]
-    return {"SHA256SUMS", *archives, *(f"{name}.sha256" for name in archives)}
+    return {"SHA256SUMS", *archives, *("homebrew-" + name for name in archives), *(f"{name}.sha256" for name in archives)}
 
 
 def verified_release(tag, *, draft):
@@ -1730,9 +1734,13 @@ def draft():
         raise SystemExit(
             f"A release already exists for {tag}; do not create one manually before the workflow"
         )
-    assets = sorted(str(path) for path in OUT.glob("*.tar.gz*")) + [
-        str(OUT / "SHA256SUMS")
-    ]
+    with (OUT / "SHA256SUMS").open("a") as sums:
+        for target in PLATFORMS:
+            archive = OUT / f"scryr-{target}.tar.gz"
+            brew_archive = OUT / ("homebrew-" + archive.name)
+            shutil.copyfile(archive, brew_archive)
+            sums.write(f"{hashlib.sha256(brew_archive.read_bytes()).hexdigest()}  {brew_archive.name}\n")
+    assets = sorted(str(OUT / name) for name in expected_assets())
     run(
         "gh",
         "release",
@@ -1791,7 +1799,7 @@ def prepare():
             sha = hashlib.sha256((OUT / name).read_bytes()).hexdigest()
             formula += [
                 f"    {condition} do",
-                f'      url "https://github.com/{repo}/releases/download/{tag}/{name}"',
+                f'      url "https://github.com/{repo}/releases/download/{tag}/homebrew-{name}"',
                 f'      sha256 "{sha}"',
                 "    end",
             ]
@@ -1806,6 +1814,55 @@ def prepare():
         "end",
     ]
     (OUT / "scryr.rb").write_text("\n".join(formula) + "\n")
+
+
+def download_snapshots(releases):
+    targets = {f"homebrew-scryr-{target}.tar.gz": target for target in PLATFORMS}
+    for release in releases:
+        if release["draft"] or release["prerelease"]:
+            continue
+        for asset in release["assets"]:
+            target = targets.get(asset["name"])
+            if target:
+                yield {
+                    "asset_id": str(asset["id"]),
+                    "version": release["tag_name"],
+                    "platform": target,
+                    "downloads": asset["download_count"],
+                }
+
+
+def downloads():
+    from urllib.request import Request, urlopen
+
+    token = require("PUBLIC_POSTHOG_PROJECT_TOKEN")
+    result = run(
+        "gh", "api", "--paginate", "--slurp",
+        f"repos/{require('GH_REPO')}/releases?per_page=100",
+        capture_output=True, text=True,
+    )
+    releases = (release for page in json.loads(result.stdout) for release in page)
+    count = 0
+    for snapshot in download_snapshots(releases):
+        payload = {
+            "api_key": token,
+            "event": "homebrew_download_snapshot",
+            "properties": {
+                "distinct_id": "scryr-homebrew-aggregate",
+                "$process_person_profile": False,
+                **snapshot,
+            },
+        }
+        request = Request(
+            "https://us.i.posthog.com/i/v0/e/",
+            data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        with urlopen(request, timeout=20) as response:
+            if not 200 <= response.status < 300:
+                raise SystemExit("PostHog rejected download snapshot")
+        count += 1
+    print(f"Reported {count} Homebrew archive counters")
 
 
 def homebrew():
@@ -1870,6 +1927,7 @@ if __name__ == "__main__":
             draft,
             prepare,
             homebrew,
+            downloads,
             preflight,
         ]
     }
@@ -2329,7 +2387,54 @@ class AutomationTests(unittest.TestCase):
                 release.prepare()
             formula = (Path(directory) / "scryr.rb").read_text()
             self.assertEqual(formula.count("sha256"), 4)
-            self.assertIn("/releases/download/v1.2.3/", formula)
+            self.assertEqual(formula.count("/releases/download/v1.2.3/homebrew-scryr-"), 4)
+            with patch.object(release, "release_records", return_value=[]), patch.object(
+                release, "run"
+            ), patch.dict(os.environ, {"RELEASE_TAG": "v1.2.3"}):
+                release.draft()
+            for target in release.PLATFORMS:
+                name = f"scryr-{target}.tar.gz"
+                self.assertEqual((release.OUT / name).read_bytes(),
+                                 (release.OUT / ("homebrew-" + name)).read_bytes())
+                self.assertIn("homebrew-" + name, (release.OUT / "SHA256SUMS").read_text())
+
+    def test_download_snapshots_only_count_stable_brew_archives(self):
+        item = {
+            "draft": False, "prerelease": False, "tag_name": "v1.2.3",
+            "assets": [
+                {"name": "scryr-linux-aarch64.tar.gz"},
+                {"name": "homebrew-scryr-linux-aarch64.tar.gz.sha256"},
+                {"name": "homebrew-scryr-linux-aarch64.tar.gz", "id": 42, "download_count": 7},
+            ],
+        }
+        releases = [item, dict(item, draft=True), dict(item, prerelease=True)]
+        self.assertEqual(list(release.download_snapshots(releases)), [{
+            "asset_id": "42", "version": "v1.2.3", "platform": "linux-aarch64", "downloads": 7,
+        }])
+
+    def test_brew_report_sends_only_aggregate_counters(self):
+        snapshot = {"asset_id": "42", "version": "v1.2.3", "platform": "linux-aarch64", "downloads": 7}
+        with (
+            patch.dict(os.environ, {"GH_REPO": "example/scryr", "PUBLIC_POSTHOG_PROJECT_TOKEN": "test"}),
+            patch.object(release, "run") as gh,
+            patch.object(release, "download_snapshots", return_value=[snapshot]),
+            patch("urllib.request.urlopen") as send,
+        ):
+            gh.return_value.stdout = "[[]]"
+            send.return_value.__enter__.return_value.status = 200
+            release.downloads()
+            send.assert_called_once()
+            request = send.call_args.args[0]
+            self.assertEqual(request.full_url, "https://us.i.posthog.com/i/v0/e/")
+            self.assertEqual(json.loads(request.data), {
+                "api_key": "test",
+                "event": "homebrew_download_snapshot",
+                "properties": {
+                    "distinct_id": "scryr-homebrew-aggregate",
+                    "$process_person_profile": False,
+                    **snapshot,
+                },
+            })
 
     def test_release_publish_targets_the_verified_draft_id(self):
         draft = {
