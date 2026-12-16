@@ -74,7 +74,7 @@ const toolbarCards = [
 interface MapTrayProps {
 	onHeightChange?: (height: number) => void;
 	isPyodideOpen: boolean;
-	onTogglePyodide: () => void;
+	onTogglePyodide?: () => void;
 	themeOptions?: ThemeOptionsProps & { diagram: string };
 	comparisonCamera?: SceneCamera;
 	comparison?: {
@@ -427,24 +427,25 @@ export function MapTray({
 				{/* Divider between card selection and the editor */}
 				<div className={styles.divider} />
 
-				{/* Theme section */}
-				<div className={styles.control}>
-					{hoveredControl === "editor" && (
-						<div className={styles.tooltip}>{isPyodideOpen ? "Hide Editor" : "Show Editor"}</div>
-					)}
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon"
-						className={cn(styles.trayButton, isPyodideOpen && styles.selected)}
-						onClick={onTogglePyodide}
-						onMouseEnter={() => setHoveredControl("editor")}
-						onMouseLeave={() => setHoveredControl(null)}
-						aria-label={isPyodideOpen ? "Hide editor" : "Show editor"}
-					>
-						<PencilLine size={18} />
-					</Button>
-				</div>
+				{onTogglePyodide && (
+					<div className={styles.control}>
+						{hoveredControl === "editor" && (
+							<div className={styles.tooltip}>{isPyodideOpen ? "Hide Editor" : "Show Editor"}</div>
+						)}
+						<Button
+							type="button"
+							variant="ghost"
+							size="icon"
+							className={cn(styles.trayButton, isPyodideOpen && styles.selected)}
+							onClick={onTogglePyodide}
+							onMouseEnter={() => setHoveredControl("editor")}
+							onMouseLeave={() => setHoveredControl(null)}
+							aria-label={isPyodideOpen ? "Hide editor" : "Show editor"}
+						>
+							<PencilLine size={18} />
+						</Button>
+					</div>
+				)}
 
 				<div className={styles.control}>
 					{hoveredControl === "theme" && <div className={styles.tooltip}>Style</div>}

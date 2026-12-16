@@ -73,8 +73,16 @@ local development, set `VITE_TANSTACK_DEVTOOLS=true`.
 Set `VITE_SCRYR_AUTH_MODE=clerk` only when building or testing a hosted
 Clerk-backed frontend.
 
-Vercel Production and Preview builds require `VITE_SCRYR_AUTH_MODE=clerk`,
-`VITE_CLERK_PUBLISHABLE_KEY`, and an absolute HTTPS `VITE_GRAPHQL_ENDPOINT`.
+For the read-only demo, set `VITE_SCRYR_AUTH_MODE=demo` and
+`VITE_TURNSTILE_SITE_KEY` to the public site key for the frontend hostname.
+The server must also run in demo mode. The browser exchanges the Turnstile
+challenge for a short-lived session at `/demo/session` on the API host.
+A page reload reuses the session in the same tab until expiry. The demo opens
+Northwind Dev when available and honors diagram links.
+
+Vercel Production and Preview builds require an absolute HTTPS
+`VITE_GRAPHQL_ENDPOINT` and either demo configuration or
+`VITE_SCRYR_AUTH_MODE=clerk` with `VITE_CLERK_PUBLISHABLE_KEY`.
 The prebuild check rejects incomplete hosted configuration instead of silently
 shipping local authentication. Rebuild after changing these variables because
 Vite embeds them in the frontend bundle. The Clerk publishable key must belong

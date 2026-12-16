@@ -1,3 +1,4 @@
+import { isDemoAuthMode } from "@/auth/env";
 import { replaceDiagramUrl } from "./diagramNavigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -39,7 +40,7 @@ export function useManifestEditor(isOpen: boolean, themePreview?: { member: stri
 	const source = useQuery({
 		queryKey: [...documentKey(identifier), scope],
 		queryFn: () => readDocument(identifier),
-		enabled: Boolean(identifier),
+		enabled: !isDemoAuthMode && Boolean(identifier),
 		staleTime: 0,
 		refetchInterval: (query) => {
 			if (!isOpen) return false;

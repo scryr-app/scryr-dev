@@ -8,9 +8,13 @@ import { DiagramButton } from "./DiagramButton";
 
 const state = vi.hoisted(() => ({
 	local: false,
+	demo: false,
 	maps: undefined as GetScryrMapsQuery["scryrMaps"] | undefined,
 }));
 vi.mock("@/auth/env", () => ({
+	get isDemoAuthMode() {
+		return state.demo;
+	},
 	get isLocalAuthMode() {
 		return state.local;
 	},
@@ -67,6 +71,7 @@ vi.mock("@/graphql/generated", () => ({
 }));
 beforeEach(() => {
 	state.local = false;
+	state.demo = false;
 	state.maps = undefined;
 	window.history.replaceState({}, "", "/");
 	mapSelectionStore.set({ id: null, key: "" });
@@ -179,4 +184,18 @@ it("opens the default root for a pasted child URL and restores a child reached t
 	render(<DiagramButton />);
 	expect(mapSelectionStore.get().id).toBe("workers");
 	expect(screen.getByRole("button", { name: "Back to MERN Customer Path" })).toBeDefined();
+});
+
+it("defaults demo sessions to Northwind Dev while honoring selected diagrams", () => {
+	state.demo = true;
+	const northwind = "northwind_commerce_diagram@dev";
+	state.maps = [
+		...maps,
+		{ ...maps[0]!, key: northwind, id: northwind, scryIdentifier: northwind, name: "Northwind" },
+	];
+	render(<DiagramButton />);
+	expect(mapSelectionStore.get().id).toBe(northwind);
+	fireEvent.click(screen.getByRole("button", { name: /Northwind/ }));
+	fireEvent.click(screen.getByRole("button", { name: /My service/ }));
+	expect(mapSelectionStore.get().id).toBe("custom");
 });

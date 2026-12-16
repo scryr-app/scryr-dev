@@ -35,3 +35,15 @@ test("hosted builds require a publishable key and HTTPS API", () => {
 		assert.throws(() => checkHostedConfig({ ...hosted, VITE_GRAPHQL_ENDPOINT: endpoint }), /HTTPS/);
 	}
 });
+
+test("hosted demos require a Turnstile site key and HTTPS API", () => {
+	const demo = {
+		...hosted,
+		VITE_SCRYR_AUTH_MODE: "demo",
+		VITE_CLERK_PUBLISHABLE_KEY: undefined,
+		VITE_TURNSTILE_SITE_KEY: "public-key",
+	};
+	assert.doesNotThrow(() => checkHostedConfig(demo));
+	assert.throws(() => checkHostedConfig({ ...demo, VITE_TURNSTILE_SITE_KEY: " " }), /SITE_KEY/);
+	assert.throws(() => checkHostedConfig({ ...demo, VITE_GRAPHQL_ENDPOINT: "/graphql" }), /HTTPS/);
+});

@@ -19,12 +19,7 @@ import "./styles.css";
 import { applyDocumentTheme, subscribeTheme } from "./theme/theme";
 import App from "./App.tsx";
 import { diagramHistory } from "./graphql/diagramNavigation";
-import { isLocalAuthMode } from "./auth/env.ts";
-
-const match = <Case extends string, Result>(
-	caseKey: Case,
-	cases: Record<Case, () => Result>,
-): Result => cases[caseKey]();
+import { isLocalAuthMode, isDemoAuthMode } from "./auth/env.ts";
 
 // Create a QueryClient instance
 const queryClient = new QueryClient({
@@ -97,12 +92,10 @@ type EnvClerkProviderProps = PropsWithChildren<{
 // published 6.7.2 types still require publishableKey at compile time.
 const EnvClerkProvider = ClerkProvider as unknown as (props: EnvClerkProviderProps) => JSX.Element;
 
-const LocalClerkProvider = ({ children }: EnvClerkProviderProps) => <>{children}</>;
-
-const AppClerkProvider = match(isLocalAuthMode ? "local" : "clerk", {
-	local: () => LocalClerkProvider,
-	clerk: () => EnvClerkProvider,
-});
+function AppClerkProvider({ children }: PropsWithChildren) {
+	if (isLocalAuthMode || isDemoAuthMode) return children;
+	return <EnvClerkProvider afterSignOutUrl="/">{children}</EnvClerkProvider>;
+}
 
 applyDocumentTheme();
 subscribeTheme(applyDocumentTheme);
@@ -112,7 +105,7 @@ if (rootElement && !rootElement.innerHTML) {
 	const root = ReactDOM.createRoot(rootElement);
 	root.render(
 		<StrictMode>
-			<AppClerkProvider afterSignOutUrl="/">
+			<AppClerkProvider>
 				<QueryClientProvider client={queryClient}>
 					<RouterProvider router={router} />
 				</QueryClientProvider>

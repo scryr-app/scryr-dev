@@ -67,6 +67,12 @@ pub(crate) async fn authenticate_request(
                 AuthenticatedPrincipal::local_dev(),
             ));
         }
+        AuthMode::Demo => {
+            return request
+                .app_data::<actix_web::web::Data<super::demo::Demo>>()
+                .and_then(|demo| demo.authenticate(request))
+                .ok_or_else(|| "Demo session required".to_owned());
+        }
         AuthMode::Clerk => {}
     }
 
