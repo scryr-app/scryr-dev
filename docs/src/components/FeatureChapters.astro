@@ -29,18 +29,28 @@ const diagnosisCards = [
 
 <section class="story-chapter feature-chapter" id="the-signal" aria-labelledby="signal-title">
   <div class="chapter-heading" data-reveal>
-    <h2 id="signal-title">What’s inside<br /><em>the catalog API?</em></h2>
+    <h2 id="signal-title">What’s inside<br /><em>the API?</em></h2>
   </div>
   <div class="feature-explore">
     <figure class="product-vision" data-reveal>
-      <a href="/northwind-walkthrough/" aria-label="Follow the Northwind Commerce walkthrough">
-        <img src="/assets/northwind-catalog.webp" alt="Northwind Catalog Internals showing Catalog Endpoint connected to Product Catalog" width="1500" height="950" loading="lazy" />
-      </a>
+      <video
+        class="api-walkthrough"
+        src="/assets/northwind-api.mp4"
+        poster="/assets/northwind-catalog.webp"
+        width="1500"
+        height="950"
+        preload="none"
+        muted
+        loop
+        playsinline
+        controls
+        aria-label="Zoom into nwapi in Northwind Commerce and open Northwind Catalog Internals to see Catalog Endpoint connected to Product Catalog."
+      ></video>
       <figcaption>Northwind Catalog Internals<span>Inside the Northwind Commerce API</span></figcaption>
     </figure>
     <div class="feature-side" data-reveal>
       <h3>Go one layer deeper</h3>
-      <p>Open Info on <code>nwapi</code> to see its owner and source. Then open Child Diagrams and zoom into Northwind Catalog Internals to see how Catalog Endpoint reads from Product Catalog.</p>
+      <p>On <code>nwapi</code>, open Child Diagrams. Select <strong>Enter the Diagram</strong> on Northwind Catalog Internals to see how Catalog Endpoint reads from Product Catalog.</p>
       <a class="chapter-link" href="/northwind-walkthrough/">Follow the Northwind walkthrough <span aria-hidden="true">↗</span></a>
     </div>
   </div>
@@ -48,7 +58,7 @@ const diagnosisCards = [
 
 <section class="story-chapter feature-chapter" id="evidence" aria-labelledby="evidence-title">
   <div class="chapter-heading" data-reveal>
-    <h2 id="evidence-title">Production is down.<br /><em>Where did the request fail?</em></h2>
+    <h2 id="evidence-title">Production is down.<br /><em>Can your diagram help?</em></h2>
     <p>A customer opens the storefront and sees an empty catalog. Follow the request through the Northwind Commerce API using three views from the Local environment.</p>
   </div>
   <div class="diagnosis-cards">
@@ -96,6 +106,7 @@ const diagnosisCards = [
   .scryr-story .feature-chapter h2 { font-size: clamp(2.4rem, 4.5vw, 4.2rem); }
   .scryr-story .feature-chapter .chapter-heading > p { max-width: 760px; margin-inline: auto; font-size: .9rem; }
   .feature-explore, .diagnosis-cards { display: grid; gap: clamp(1.5rem, 4vw, 3rem); margin-top: clamp(3rem, 6vw, 5rem); }
+  .api-walkthrough { display: block; width: 100%; height: auto; }
   .feature-explore { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: center; }
   .comparison-capture { display: block; max-width: 52rem; margin: 2.5rem auto 0; }
   .comparison-capture img { display: block; width: 100%; height: auto; border-radius: .5rem; }
@@ -112,6 +123,7 @@ const diagnosisCards = [
     .diagnosis-cards article { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
   }
   @media (max-width: 760px) {
-    .feature-explore { grid-template-columns: 1fr; }
+    .api-walkthrough { display: block; width: 100%; height: auto; }
+  .feature-explore { grid-template-columns: 1fr; }
   }
 </style>

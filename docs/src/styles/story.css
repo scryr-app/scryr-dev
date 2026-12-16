@@ -377,37 +377,61 @@ body:has(.scryr-story) { overflow-x: clip; }
   border-radius: 50%;
   transform: rotate(1deg);
 }
-.static-flow figcaption span { display: block; margin-top: 1.4rem; color: var(--muted); font-size: .9rem; }
 @media (prefers-reduced-motion: no-preference) {
-  .scryr-story[data-motion='on'] .static-flow.is-visible {
-    .flow-pointer { animation: point-at-api 3.2s ease-in-out both; }
-    .flow-pointer::after { animation: unanswered-click 3.2s ease-out both; }
-    .click-sounds b { animation: click-pop .35s 1.08s both; }
-    .click-sounds b:nth-child(2) { animation-delay: 1.69s; }
-    .click-sounds b:last-child { animation-delay: 2.14s; }
-    figcaption strong { animation: write-caption .75s 2.65s ease-out both; }
-    figcaption strong::after { animation: write-caption .35s 3.35s both; }
-    figcaption span { animation: statement-arrive .55s 3.85s both; }
+  .scryr-story[data-motion='on'] .static-flow {
+    .click-sounds b, figcaption strong { opacity: 0; }
+    &.is-playing {
+      /* Each impact lands at 18%, 32% and 48% of the same cycle. */
+      --cycle: 5.4s;
+      .flow-pointer { animation: point-at-api var(--cycle) ease-in-out infinite; }
+      .flow-pointer::after { animation: unanswered-click var(--cycle) ease-out infinite; }
+      .retro-window { animation: rattle-window var(--cycle) infinite; }
+      .click-sounds b { animation: click-pop var(--cycle) ease-out infinite; }
+      .click-sounds b:nth-child(2) { animation-delay: calc(var(--cycle) * .14); }
+      .click-sounds b:last-child { animation-delay: calc(var(--cycle) * .30); }
+      figcaption strong { animation: stamp-caption var(--cycle) ease-out infinite; }
+      figcaption strong::after { animation: underline-caption var(--cycle) ease-out infinite; }
+    }
   }
 }
 @keyframes point-at-api {
-  0% { transform: translate(340%, 60%); }
-  23%, 30%, 38%, 49%, 57%, 63%, 71%, 100% { transform: none; }
-  34%, 53% { transform: scale(.78); }
-  61% { transform: scale(1.4); }
-  67% { transform: scale(.65); }
+  0%, 100% { transform: translate(300%, 55%); }
+  14%, 22%, 36%, 55%, 89% { transform: none; }
+  18% { transform: scale(.8); }
+  28% { transform: translate(35%, -32%) rotate(-12deg) scale(1.3); }
+  32% { transform: scale(.68); }
+  44% { transform: translate(95%, -95%) rotate(-26deg) scale(1.85); }
+  48% { transform: scale(.55); }
+  51% { transform: translate(15%, -18%) scale(1.2); }
 }
 @keyframes unanswered-click {
-  0%, 30%, 49%, 63% { opacity: 0; transform: scale(.15); }
-  34%, 53%, 67% { opacity: .9; transform: scale(.32); }
-  44%, 62%, 77%, 100% { opacity: 0; transform: scale(1); }
+  0%, 17%, 31%, 47% { opacity: 0; transform: scale(.15); }
+  18%, 32%, 48% { opacity: 1; transform: scale(.35); }
+  26% { opacity: 0; transform: scale(.8); }
+  41% { opacity: 0; transform: scale(1.2); }
+  59%, 100% { opacity: 0; transform: scale(1.8); }
+}
+@keyframes rattle-window {
+  31%, 35%, 47%, 54% { translate: 0; }
+  32% { translate: -2px 2px; }
+  48% { translate: -7px 5px; }
+  49.5% { translate: 5px -3px; }
+  51% { translate: -3px 2px; }
 }
 @keyframes click-pop {
-  from { opacity: 0; scale: .3; }
-  55% { opacity: 1; scale: 1.25; }
-  to { opacity: 1; scale: 1; }
+  0%, 17% { opacity: 0; scale: .3; }
+  20% { opacity: 1; scale: 1.25; }
+  23%, 45% { opacity: 1; scale: 1; }
+  54%, 100% { opacity: 0; scale: 1; }
 }
-@keyframes write-caption {
-  from { clip-path: inset(0 100% 0 0); }
-  to { clip-path: inset(0 0 0 0); }
+@keyframes stamp-caption {
+  0%, 55% { opacity: 0; transform: translateY(-.6em) rotate(-12deg) scale(1.2); }
+  60% { opacity: 1; transform: translateY(.1em) rotate(-2deg) scale(.9); }
+  64% { transform: rotate(-6deg) scale(1.04); }
+  68%, 92% { opacity: 1; transform: rotate(-4deg); }
+  98%, 100% { opacity: 0; transform: rotate(-4deg); }
+}
+@keyframes underline-caption {
+  0%, 66% { clip-path: inset(0 100% 0 0); }
+  76%, 100% { clip-path: inset(0); }
 }

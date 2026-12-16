@@ -89,12 +89,30 @@ export function initStory() {
     schedule();
   }
   function schedule() { if (!frame) frame = requestAnimationFrame(update); }
+  const walkthrough = story.querySelector<HTMLVideoElement>('.api-walkthrough');
+  function syncPlayback() {
+    if (!walkthrough) return;
+    if (motion && walkthrough.classList.contains('is-playing')) {
+      walkthrough.play().catch(() => { /* Native controls remain available if autoplay is blocked. */ });
+    } else {
+      walkthrough.pause();
+    }
+  }
   function setMotion(enabled: boolean) {
     motion = enabled;
     if (!story) return;
     story.dataset.motion = enabled ? 'on' : 'off';
+    syncPlayback();
     schedule();
   }
+  const playbackObserver = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      entry.target.classList.toggle('is-playing', entry.intersectionRatio >= .45);
+      if (entry.target === walkthrough) syncPlayback();
+    }
+  }, { threshold: .45 });
+  story.querySelectorAll('.static-flow, .api-walkthrough').forEach(element => playbackObserver.observe(element));
+
   const observer = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       if (entry.isIntersecting) {
@@ -119,6 +137,7 @@ export function initStory() {
   document.addEventListener('astro:before-swap', () => {
     events.abort();
     observer.disconnect();
+    playbackObserver.disconnect();
     pinObserver.disconnect();
     cancelAnimationFrame(frame);
   }, { once: true });
