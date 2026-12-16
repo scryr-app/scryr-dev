@@ -1,7 +1,5 @@
 ---
 import { Code } from 'astro:components';
-import { Code as CopyableCode } from '@astrojs/starlight/components';
-import gettingStarted from '../content/docs/getting-started.md?raw';
 import FeatureChapters from './FeatureChapters.astro';
 import MapPortal from './MapPortal.astro';
 import '../styles/story.css';
@@ -24,50 +22,11 @@ commerce = Diagram(
     title="Northwind Commerce",
     manifests=[api, cache],
 )`;
-const quickStartCode = gettingStarted.match(/^```python title="index\.scry"\r?\n([\s\S]*?)^```/m)?.[1];
-if (!quickStartCode) throw new Error("Missing index.scry example in Getting Started");
 ---
 <noscript><style>body:has(.scryr-story) header.header { opacity: 1; visibility: visible; transform: none; }</style></noscript>
 <div class="scryr-story not-content" data-motion="on" data-toolbar="hidden">
   <div class="enchanted-sky" aria-hidden="true">{particles.map(p => <span style={`--x:${p.x}%;--y:${p.y}%;--size:${p.size}px;--delay:${p.delay}s;--duration:${p.duration}s`}></span>)}</div>
   <MapPortal />
-
-  <section class="quick-start" id="get-started" aria-labelledby="quick-start-title">
-    <div class="quick-start-heading">
-      <h2 id="quick-start-title">Try it Out</h2>
-    </div>
-    <div class="quick-start-options">
-      <article class="quick-start-card" aria-labelledby="local-start-title">
-        <p class="eyebrow">Open source (OSS)</p>
-        <h3 id="local-start-title">Try it with your repository</h3>
-        <ol>
-          <li id="install-with-homebrew">
-            <CopyableCode code="brew install scryr-app/tap/scryr" lang="sh" />
-          </li>
-          <li>
-            <button type="button" class="copy-manifest" data-manifest={quickStartCode}>Copy index.scry</button>
-            <span role="status" class="copy-status"></span>
-            <p>Save the example as <code>index.scry</code> at your repository root.</p>
-          </li>
-          <li>
-            Run this from the same directory to open your diagram.
-            <CopyableCode code="scryr serve" lang="sh" />
-          </li>
-        </ol>
-        <a class="spell-button" href="/getting-started/" data-start-path="local">Read the quick start <span aria-hidden="true">↗</span></a>
-      </article>
-      <article class="quick-start-card" aria-labelledby="cloud-start-title">
-        <p class="eyebrow">Cloud</p>
-        <h3 id="cloud-start-title">Explore the demo</h3>
-        <ol>
-          <li>Log in to Scryr with your GitHub account.</li>
-          <li>Open a sample architecture in the hosted app.</li>
-        </ol>
-        <a class="spell-button spell-button-secondary" href="https://scryr.app" data-start-path="cloud">Log in to Scryr <span aria-hidden="true">↗</span></a>
-      </article>
-    </div>
-  </section>
-  <div class="section-separator" aria-hidden="true"><span>✦</span></div>
 
   <section class="story-chapter old-world" id="old-magic" aria-labelledby="old-title">
     <div class="chapter-sticky">
@@ -107,10 +66,28 @@ if (!quickStartCode) throw new Error("Missing index.scry example in Getting Star
 
   <div class="chapter-divider" aria-hidden="true"></div>
 
-  <section class="story-chapter clickable-diagram" aria-labelledby="click-title">
+  <section class="story-chapter clickable-diagram" id="static-diagram" aria-labelledby="click-title">
     <div class="chapter-heading" data-reveal>
-      <h2 id="click-title">Why can’t I click<br /><em>on a diagram?</em></h2>
-      <p>Click the Northwind API to see who owns it, what it runs on, and where its code lives.</p>
+      <h2 id="click-title">Why can’t a software diagram<br /><em>actually do something?</em></h2>
+      <p>The catalog is empty. Who owns the API?</p>
+    </div>
+    <figure class="static-flow" data-reveal>
+      <div class="retro-window" role="img" aria-label="A cursor repeatedly clicks the API in a static flowchart connecting the storefront to Postgres. Nothing opens.">
+        <div class="retro-title"><span>▧ catalog.mmd</span><span>_ □ ×</span></div>
+        <div class="flow-canvas">
+          <span>Storefront</span>
+          <i></i>
+          <span>API</span>
+          <i></i>
+          <span>Postgres</span>
+          <div class="flow-pointer"></div>
+        </div>
+        <div class="retro-status">Ready<span>100%</span></div>
+      </div>
+      <figcaption>Still a rectangle.</figcaption>
+    </figure>
+    <div class="chapter-heading" data-reveal>
+      <p>Now open <code>nwapi</code> in Scryr to see who owns it, what it runs on, and where its code lives.</p>
     </div>
     <figure class="click-example" data-reveal>
       <button type="button" aria-expanded="false" aria-controls="api-details" class="inspect-api">
@@ -143,8 +120,8 @@ if (!quickStartCode) throw new Error("Missing index.scry example in Getting Star
       <img src="/favicon.svg" alt="" width="80" height="80" loading="lazy" />
       <h2 id="ending-title">Try the approach on<br /><em>a system you know.</em></h2>
       <div class="story-actions">
-        <a class="spell-button" href="#install-with-homebrew">Try it yourself <span aria-hidden="true">↑</span></a>
-        <a class="spell-button spell-button-secondary" href="https://scryr.app">See the demo <span aria-hidden="true">↗</span></a>
+        <a class="spell-button" href="/getting-started/#1-install-with-homebrew" data-start-path="local">Try it yourself <span aria-hidden="true">↗</span></a>
+        <a class="spell-button spell-button-secondary" href="https://scryr.app" data-start-path="cloud">See the demo <span aria-hidden="true">↗</span></a>
       </div>
       <p class="ending-license">Open source · MIT licensed · Local-first</p>
       <a class="chapter-link" href="https://github.com/scryr-app/scryr-dev">Explore the source ↗</a>
@@ -157,7 +134,7 @@ if (!quickStartCode) throw new Error("Missing index.scry example in Getting Star
     link.addEventListener('click', () => {
       window.posthog?.capture('quick_start_selected', {
         start_path: link.getAttribute('data-start-path'),
-        placement: 'landing_quick_start',
+        placement: link.closest('.map-portal') ? 'landing_hero' : 'landing_ending',
       });
     });
   });
@@ -166,18 +143,6 @@ if (!quickStartCode) throw new Error("Missing index.scry example in Getting Star
 <script>
   import { initStory } from '../scripts/story';
   initStory();
-
-  const copyButton = document.querySelector<HTMLButtonElement>('.copy-manifest');
-  const status = document.querySelector<HTMLElement>('.copy-status');
-  copyButton?.addEventListener('click', async () => {
-    if (!status || !copyButton.dataset.manifest) return;
-    try {
-      await navigator.clipboard.writeText(copyButton.dataset.manifest);
-      status.textContent = 'Copied';
-    } catch {
-      status.innerHTML = '<a href="/getting-started/#2-create-a-simple-first-diagram">Copy from Getting Started</a>';
-    }
-  });
 
   const openApi = document.querySelector<HTMLButtonElement>('.inspect-api');
   const details = document.querySelector<HTMLElement>('#api-details');

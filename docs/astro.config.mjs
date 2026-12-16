@@ -21,9 +21,9 @@ export default defineConfig({
       sidebar: [
         { label: 'Start Here', items: [
           { label: 'Overview', slug: 'index' },
+          { label: 'Getting started', slug: 'getting-started' },
           { label: 'Case for Scryr', slug: 'case-for-scryr' },
           { label: 'Philosophy of Scryr', slug: 'philosophy-of-scryr' },
-          { label: 'Getting started', slug: 'getting-started' },
           { label: 'Generate with an LLM', slug: 'llm-prompt' },
           { label: 'Explore the Map', slug: 'explore' },
           { label: 'Explore Northwind Commerce', slug: 'northwind-walkthrough' },
