@@ -33,6 +33,9 @@ jobs:
           version: 2026.9.5
           install_args: rust python uv node
       - run: mise run release:validate
+      - run: mise run deploy:check-auth
+        env:
+          SCRYR_CLOUD_AUTH_MODE: ${{ vars.SCRYR_CLOUD_AUTH_MODE }}
       - run: mise run deploy:cloud
         env:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
