@@ -56,6 +56,8 @@ pub enum AuthMode {
     Local,
     /// Hosted/cloud authentication through Clerk.
     Clerk,
+    /// Read-only access after Turnstile verification.
+    Demo,
 }
 
 impl AuthMode {
@@ -73,6 +75,7 @@ impl AuthMode {
         match self {
             Self::Local => "local",
             Self::Clerk => "clerk",
+            Self::Demo => "demo",
         }
     }
 }

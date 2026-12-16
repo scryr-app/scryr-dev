@@ -1047,6 +1047,7 @@ dependencies = [
  "clerk-rs",
  "crystal-core",
  "futures-util",
+ "jsonwebtoken",
  "libsql",
  "reqwest",
  "serde",

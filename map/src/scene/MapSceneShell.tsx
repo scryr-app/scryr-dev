@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useLayoutEffect, useState } from "react";
+import { isDemoAuthMode } from "@/auth/env";
 import { useCardFocus } from "@/cards/CardFocusContext";
 import { CardFocusView } from "@/cards/CardFocusView";
 import { MapTray } from "@/cards/MapTray";
@@ -64,7 +65,7 @@ function MapSceneContent({ header }: MapSceneShellProps) {
 		active &&
 		JSON.stringify([
 			active.clerkOrgId,
-			active.folderPath.replace(/(?:^|\/)@(dev|staging|qa|prod)$/, ""),
+			active.folderPath.replace(/(?:^|\/)@(local|dev|staging|qa|prod)$/, ""),
 			active.fileName,
 		]);
 	const [comparisonSelection, setComparisonSelection] = useState<{
@@ -78,7 +79,8 @@ function MapSceneContent({ header }: MapSceneShellProps) {
 		({ environment }) => environment === comparisonEnvironment,
 	);
 	const environment = available?.environment;
-	const [isPyodideOpen, setIsPyodideOpen] = useState(true);
+	const [isPyodideOpen, setIsPyodideOpen] = useState(!isDemoAuthMode);
+	const [trayHeight, setTrayHeight] = useState<number>();
 	const editor = useManifestEditor(isPyodideOpen, activePreview);
 	const [pyodidePanelWidth, setPyodidePanelWidth] = useState(() => {
 		if (typeof window === "undefined") {
@@ -87,9 +89,11 @@ function MapSceneContent({ header }: MapSceneShellProps) {
 		return Math.max(480, Math.round(window.innerWidth * 0.3));
 	});
 
-	const togglePyodide = () => {
-		setIsPyodideOpen((value) => !value);
-	};
+	const togglePyodide = isDemoAuthMode
+		? undefined
+		: () => {
+				setIsPyodideOpen((value) => !value);
+			};
 
 	return (
 		<>
@@ -100,16 +104,25 @@ function MapSceneContent({ header }: MapSceneShellProps) {
 					background: theme.background,
 				}}
 			>
-				<div style={chromeStyle}>
-					<ErrorBoundary name="PyodideConsole" fallback={null}>
-						<PyodideConsole
-							editor={editor}
-							isOpen={isPyodideOpen}
-							panelWidth={pyodidePanelWidth}
-							onOpenChange={setIsPyodideOpen}
-							onPanelWidthChange={setPyodidePanelWidth}
-						/>
-					</ErrorBoundary>
+				<div
+					style={
+						{
+							...chromeStyle,
+							"--map-tray-height": trayHeight && `${trayHeight}px`,
+						} as CSSProperties
+					}
+				>
+					{!isDemoAuthMode && (
+						<ErrorBoundary name="PyodideConsole" fallback={null}>
+							<PyodideConsole
+								editor={editor}
+								isOpen={isPyodideOpen}
+								panelWidth={pyodidePanelWidth}
+								onOpenChange={setIsPyodideOpen}
+								onPanelWidthChange={setPyodidePanelWidth}
+							/>
+						</ErrorBoundary>
+					)}
 				</div>
 				<div className={styles.scene}>
 					<div style={chromeStyle}>{header}</div>
@@ -142,6 +155,7 @@ function MapSceneContent({ header }: MapSceneShellProps) {
 					<div style={chromeStyle}>
 						<ErrorBoundary name="MapTray" fallback={null}>
 							<MapTray
+								onHeightChange={setTrayHeight}
 								themeOptions={{
 									diagram,
 									onSelect: (theme, member) =>

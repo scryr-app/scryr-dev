@@ -1,5 +1,6 @@
 """Exercise deployment-specific source execution and export."""
 
+import sys
 from typing import TYPE_CHECKING, cast
 
 import pytest
@@ -90,6 +91,19 @@ def test_environment_scopes_declarations_and_links(
     assert current_environment() is Environment.STAGING
 
 
+def test_local_environment_targets_workstation_services(
+    deployment_manifest: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Local reports and children have their own scope while the runner uses declared IDs."""
+    monkeypatch.setenv("SCRYR_DEPLOYMENT", "local")
+    records = cast("list[dict]", run_manifest_file(deployment_manifest))
+    values = {record["variable_name"]: record[record["kind"]] for record in records}
+    assert values["orders"]["environment"] == "local"
+    assert values["api"]["manifestId"] == "orders-api:environment:local"
+    assert values["api"]["connections"][0]["target"] == "detail@local"
+    assert values["api"]["localServices"][0]["id"] == "orders-api"
+
+
 def test_unscoped_environment_keeps_existing_wire_identities(
     deployment_manifest: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -111,8 +125,20 @@ def test_invalid_configured_deployment_is_rejected(
 ) -> None:
     """Misspelled deployment names fail before producing any scoped output."""
     monkeypatch.setenv("SCRYR_DEPLOYMENT", "production")
-    with pytest.raises(ValueError, match="SCRYR_DEPLOYMENT must be dev, staging, qa, or prod"):
+    with pytest.raises(
+        ValueError, match="SCRYR_DEPLOYMENT must be local, dev, staging, qa, or prod"
+    ):
         run_manifest_file(deployment_manifest)
+
+
+def test_environment_preserves_non_module_cache_entries(
+    deployment_manifest: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Browser runtimes can register objects without a Python namespace in sys.modules."""
+    proxy = object()
+    monkeypatch.setitem(sys.modules, "browser_proxy", proxy)
+    run_manifest_file(deployment_manifest, environment=Environment.DEV)
+    assert sys.modules["browser_proxy"] is proxy
 
 
 def test_environment_reloads_local_imports(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

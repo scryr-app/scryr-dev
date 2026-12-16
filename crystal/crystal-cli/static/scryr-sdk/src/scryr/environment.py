@@ -6,6 +6,7 @@ from enum import StrEnum
 class Environment(StrEnum):
     """Select the deployment represented by a manifest execution."""
 
+    LOCAL = "local"
     DEV = "dev"
     STAGING = "staging"
     QA = "qa"

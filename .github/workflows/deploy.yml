@@ -33,11 +33,20 @@ jobs:
           version: 2026.9.5
           install_args: rust python uv node
       - run: mise run release:validate
+      - run: mise run deploy:check-auth
+        env:
+          SCRYR_CLOUD_AUTH_MODE: ${{ vars.SCRYR_CLOUD_AUTH_MODE }}
       - run: mise run deploy:cloud
         env:
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
           CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+          SCRYR_CLOUD_AUTH_MODE: ${{ vars.SCRYR_CLOUD_AUTH_MODE }}
+          DEMO_ORG_ID: ${{ vars.DEMO_ORG_ID }}
+          DEMO_SESSION_SECRET: ${{ secrets.DEMO_SESSION_SECRET }}
+          TURNSTILE_HOSTNAME: ${{ vars.TURNSTILE_HOSTNAME }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           FLY_APP: ${{ vars.FLY_APP }}

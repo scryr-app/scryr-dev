@@ -1,3 +1,4 @@
+import { isDemoAuthMode } from "@/auth/env";
 import { replaceDiagramUrl } from "./diagramNavigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -39,7 +40,7 @@ export function useManifestEditor(isOpen: boolean, themePreview?: { member: stri
 	const source = useQuery({
 		queryKey: [...documentKey(identifier), scope],
 		queryFn: () => readDocument(identifier),
-		enabled: Boolean(identifier),
+		enabled: !isDemoAuthMode && Boolean(identifier),
 		staleTime: 0,
 		refetchInterval: (query) => {
 			if (!isOpen) return false;
@@ -103,7 +104,14 @@ export function useManifestEditor(isOpen: boolean, themePreview?: { member: stri
 		mounted.current = true;
 		return () => {
 			mounted.current = false;
-			abort.current?.abort();
+			// React can reconnect this same editor during an effect replay.
+			// Only terminate the worker if its session actually went away.
+			const controller = abort.current;
+			if (controller) {
+				queueMicrotask(() => {
+					if (!mounted.current) controller.abort();
+				});
+			}
 		};
 	}, []);
 	useEffect(() => {

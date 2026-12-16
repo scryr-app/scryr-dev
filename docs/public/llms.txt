@@ -49,7 +49,7 @@ Manifest rules:
 - Use a `title` for display and a stable `identifier` for components that receive operational history.
 - A `Diagram` uses either explicit manifests or a `ManifestQuery`, never both.
 - Use ConnectionType.contains_diagram for a child Diagram. Set theme with Diagram.Theme members.
-- Use current_environment() and SCRYR_DEPLOYMENT for dev, staging, qa or prod.
+- Use current_environment() and SCRYR_DEPLOYMENT for local, dev, staging, qa or prod.
 - Give collectors distinct identifiers and verified inputs. Omit card_types for automatic selection. CardType.HEALTH is labeled Tests and CardType.SETTING is labeled Setting.
 - Only run trusted manifests because they execute Python code.
 

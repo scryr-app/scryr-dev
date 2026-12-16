@@ -8,6 +8,8 @@ use crystal_core::manifest::ManifestRequestContext;
 pub(crate) enum AuthenticatedRequest {
     /// Request was authenticated with the zero-config local development principal.
     Local(AuthenticatedPrincipal),
+    /// Verified visitor scoped to the configured demo organization.
+    Demo(AuthenticatedPrincipal),
     /// Request was authenticated with a Clerk session token.
     Clerk(clerk_rs::validators::authorizer::ClerkJwt),
 }
@@ -16,7 +18,7 @@ impl AuthenticatedRequest {
     /// Returns the normalized authenticated user id.
     pub(crate) const fn user_id(&self) -> &str {
         match self {
-            Self::Local(principal) => principal.user_id.as_str(),
+            Self::Local(principal) | Self::Demo(principal) => principal.user_id.as_str(),
             Self::Clerk(jwt) => jwt.sub.as_str(),
         }
     }
@@ -25,6 +27,7 @@ impl AuthenticatedRequest {
     pub(crate) const fn provider(&self) -> &'static str {
         match self {
             Self::Local(_) => "local",
+            Self::Demo(_) => "demo",
             Self::Clerk(_) => "clerk",
         }
     }
@@ -32,7 +35,7 @@ impl AuthenticatedRequest {
     /// Returns the active organization context for the request.
     pub(crate) fn active_organization(&self) -> Option<AuthOrganizationContext> {
         match self {
-            Self::Local(principal) => Some(principal.organization.clone()),
+            Self::Local(principal) | Self::Demo(principal) => Some(principal.organization.clone()),
             Self::Clerk(jwt) => active_organization_from_jwt(jwt),
         }
     }

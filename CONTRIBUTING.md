@@ -50,7 +50,7 @@ in ignored `mise.local.toml`. Copy
 | Command                                             | Behavior                                                     | Prerequisites                             |
 | --------------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------- |
 | `contribute:oss`                                    | Rust reload and Vite HMR with SQLite and local auth          | Contributor setup                         |
-| `contribute:cloud`                                  | Rust reload and Vite HMR locally with remote Turso and Clerk | Development cloud credentials             |
+| `contribute:cloud`                                  | Rust reload and Vite HMR with Turso and Clerk or demo access | Development cloud credentials             |
 | `contribute:cloud:remote-map`                       | Local Vite HMR against the deployed Fly API                  | Cloud credentials and `CLOUD_GRAPHQL_URL` |
 | `contribute:oss:server` / `contribute:cloud:server` | Watch and restart only the server                            | Corresponding mode's setup                |
 | `contribute:oss:map` / `contribute:cloud:map`       | Run only Vite HMR                                            | Corresponding mode's setup                |
@@ -61,7 +61,7 @@ OSS mode removes cloud database/auth variables and selects local auth even when
 `.cache/oss`. Local auth grants a shared writable identity; the contributor server
 binds to loopback.
 
-Cloud mode requires `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `CLERK_SECRET_KEY`,
+Cloud mode defaults to Clerk and requires `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `CLERK_SECRET_KEY`,
 and `VITE_CLERK_PUBLISHABLE_KEY`. Use a development database and Clerk instance.
 Both application processes run locally; the database is remote. Configure Clerk
 to allow `http://127.0.0.1:3000`.
@@ -228,7 +228,7 @@ mise run release:brew vX.Y.Z
 `origin/main`. It verifies every release-managed package version, creates an
 annotated tag, and pushes it. `release:brew` may be started immediately: it waits
 for the tag-triggered Release workflow, requires exactly one draft containing
-the four archives, their four checksums, and `SHA256SUMS`, publishes that draft
+four archives, four checksums, four Homebrew copies, and `SHA256SUMS`, publishes that draft
 by its numeric GitHub release ID, and waits for Homebrew distribution to finish.
 It is safe to rerun after a correctly populated release has been published.
 
@@ -299,6 +299,20 @@ Set `GH_REPO`, GitHub authentication, `HOMEBREW_TAP`, and
 settings, downloads and verifies the published artifacts, prepares the formula,
 and publishes it to the Homebrew tap. A draft or prerelease is not eligible.
 
+The formula uses byte-identical `homebrew-scryr-*.tar.gz` copies. Release
+verification downloads only the ordinary archives so it does not increment the
+Homebrew counters. Anyone can fetch the public copies directly, and upgrades
+and retries can also count. These totals measure downloads, not installations
+or unique users. Earlier shared archives are excluded.
+
+The Homebrew download counts workflow runs daily at 06:23 UTC or manually.
+It uses the repository variable `PUBLIC_POSTHOG_PROJECT_TOKEN` for PostHog US
+and read-only GitHub access. Each `homebrew_download_snapshot` records a
+cumulative GitHub asset counter, asset ID, release tag and platform with one
+fixed reporting ID and person profiles disabled. Take the maximum per asset ID
+before summing across assets. Rerunning the job will not inflate totals.
+No CLI instrumentation is involved.
+
 `release:distribution:prepare` prepares the formula without publishing.
 `release:distribute:homebrew` is the targeted maintenance operation for updating
 the tap and requires its credentials and prepared input.
@@ -315,6 +329,12 @@ credentials, deployment requires `FLY_API_TOKEN`, `FLY_APP`, `CLOUD_GRAPHQL_URL`
 `CORS_ALLOWED_ORIGINS`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID`.
 CORS must include the exact Vercel frontend origin.
 
+Set `SCRYR_CLOUD_AUTH_MODE` explicitly to `demo` or `clerk` for deployment.
+Set the same variable in GitHub’s `production` environment. Use a release tag
+that includes the `deploy:check-auth` task. Older tags fail before deployment. The Fly configuration deliberately rejects
+startup without the mode override supplied by `deploy:fly`. Keep Vercel’s
+production `VITE_SCRYR_AUTH_MODE` in sync for automatic builds.
+
 In GitHub Actions, run **Deploy cloud** with the versioned release tag. The
 workflow checks out and validates that tag, then deploys using the `production`
 environment. To run the same stages locally, check out the tag, fetch main
@@ -329,9 +349,9 @@ mise run deploy:cloud
 The task checks configuration, builds the CLI and cloud UI, runs `scryr migrate`
 against Turso, stages Fly secrets, deploys from the repository-root Docker
 context, and builds/publishes Vercel production output. Fly uses
-`crystal/Dockerfile`; the Docker Rust version comes from mise. Fly
-uses Clerk auth and embeds a Clerk-enabled UI with a relative API
-endpoint; the primary frontend is served by Vercel and targets the public Fly API.
+`crystal/Dockerfile` and the Docker Rust version from mise. Its embedded UI
+uses a relative API endpoint. Vercel serves the primary frontend and targets
+the public Fly API.
 
 `deploy:database:migrate`, `deploy:fly`, `deploy:vercel`, and `deploy:secrets`
 allow targeted maintenance. Run `deploy:build` before standalone `deploy:fly`.
@@ -347,3 +367,25 @@ samples stay deleted, and later releases do not refresh an already seeded
 organization. Existing identifier or source-location collisions preserve that
 organization's source and skip the conflicting sample source. Local-auth workspaces
 continue to use explicit uploads through `contribute:seed:samples`.
+
+### Temporary read-only demo
+
+While Clerk is active, populate a dedicated organization with the Northwind
+diagrams and reports. Review everything in that organization for public access,
+including raw reports. Demo mode grants anonymous visitors read access to the
+organization after a Cloudflare Turnstile check. Sessions last 30 minutes.
+
+Set these values in `mise.local.toml` for `contribute:cloud` or `deploy:cloud`,
+or in the GitHub `production` environment for the deployment workflow.
+
+- Set `SCRYR_CLOUD_AUTH_MODE=demo` and `DEMO_ORG_ID` to the dedicated Clerk organization ID.
+- Register a Turnstile widget for the Map frontend. Set `VITE_TURNSTILE_SITE_KEY`
+  to its public key and `TURNSTILE_HOSTNAME` to the exact frontend hostname
+  without scheme or port. Only that hostname can start a session.
+- Store `TURNSTILE_SECRET_KEY` and `DEMO_SESSION_SECRET` as secrets. Generate
+  the latter independently with `openssl rand -hex 32`.
+
+The cloud tasks set both server `AUTH_MODE` and frontend `VITE_SCRYR_AUTH_MODE`.
+Restart both development processes or redeploy both services together. To
+restore sign-in, set `SCRYR_CLOUD_AUTH_MODE=clerk` with the Clerk credentials
+and repeat the restart or deployment.

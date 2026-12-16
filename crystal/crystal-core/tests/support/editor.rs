@@ -3,6 +3,7 @@ use crystal_core::manifest::ManifestRequestContext;
 use crystal_core::persistence::documents::*;
 use crystal_core::persistence::{
     DatabasePool, persist_generated_manifest, read_generated_manifest_json_by_scry_identifier,
+    read_generated_manifest_with_revision,
 };
 use serde_json::json;
 
@@ -40,6 +41,19 @@ async fn execute(pool: &DatabasePool, sql: &'static str) -> Result<(), String> {
     }
     Ok(())
 }
+
+async fn assert_revision(
+    pool: &DatabasePool,
+    identifier: &str,
+    expected: Option<&str>,
+) -> Result<(), String> {
+    let (_, saved) = read_generated_manifest_with_revision(pool, "org_a", identifier)
+        .await
+        .map_err(|e| e.to_string())?;
+    assert_eq!(saved.as_deref(), expected);
+    Ok(())
+}
+
 pub(crate) async fn exercise(pool: DatabasePool) -> Result<(), String> {
     let org = context("org_a");
     let original = envelope("Before");
@@ -53,7 +67,9 @@ pub(crate) async fn exercise(pool: DatabasePool) -> Result<(), String> {
         writable: true,
         local: false,
     };
-    for input in prepare_save(&doc, &original)? {
+    let revision = "a".repeat(40);
+    for mut input in prepare_save(&doc, &original)? {
+        input.git_commit_sha = Some(revision.clone());
         persist_generated_manifest(&pool, &input, &org)
             .await
             .map_err(|e| e.to_string())?;
@@ -83,6 +99,8 @@ pub(crate) async fn exercise(pool: DatabasePool) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     assert_eq!(blocks.as_array().map(Vec::len), Some(1));
     assert_eq!(blocks[0]["name"], "After");
+    assert_revision(&pool, "main_diagram", Some(&revision)).await?;
+    assert_revision(&pool, "jobs_diagram", Some(&revision)).await?;
     let sibling = read_document(&pool, "org_a", "jobs_diagram").await?;
     assert!(sibling.files[0].content.contains("After"));
     save_document(&pool, &org, &sibling, &prepare_save(&sibling, &modified)?).await?;
@@ -131,5 +149,5 @@ pub(crate) async fn exercise(pool: DatabasePool) -> Result<(), String> {
     save_document(&pool, &org, &current, &prepare_save(&current, &renamed)?).await?;
     assert!(read_document(&pool, "org_a", "jobs_diagram").await.is_err());
     assert!(read_document(&pool, "org_a", "renamed").await.is_ok());
-    Ok(())
+    assert_revision(&pool, "renamed", None).await
 }

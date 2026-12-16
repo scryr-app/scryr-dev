@@ -1,12 +1,13 @@
 //! Server bootstrap and Actix wiring.
 
+use crate::auth::demo;
 use crate::health::{health_handler, readiness_handler};
 use crate::http_handlers::{graphql_handler, graphql_ws, map_ui_handler, playground_handler};
 use crate::roots::{MutationRoot, QueryRoot};
 use crate::state::{AppState, AuthMode, ServerArgs};
 use actix_cors::Cors;
 use actix_web::{App, HttpServer, guard, web};
-use async_graphql::{EmptySubscription, Schema};
+use async_graphql::{EmptyMutation, EmptySubscription, Schema};
 use clerk_rs::{
     ClerkConfiguration, clerk::Clerk, validators::authorizer::ClerkAuthorizer,
     validators::jwks::MemoryCacheJwksProvider,
@@ -70,15 +71,23 @@ pub async fn start_with_workspace(
         db_pool,
     };
 
-    let schema = Schema::build(QueryRoot, MutationRoot::default(), EmptySubscription)
-        .data(crate::editor::EditorService { local: workspace })
-        .data(app_state.clone())
-        .data(app_state.db_pool.clone())
-        .data(crate::collector_activity::ActivitySchema::default())
-        .data(crate::runtime_metrics::RuntimeMetrics::from_env()?)
-        .finish();
-
-    let schema_data = web::Data::new(schema);
+    let metrics = crate::runtime_metrics::RuntimeMetrics::from_env()?;
+    let routes = if auth_mode == AuthMode::Demo {
+        if workspace.is_some() {
+            return Err(std::io::Error::other("Demo mode requires --server-only"));
+        }
+        GraphqlRoutes::Demo(
+            web::Data::new(demo::Demo::from_env()?),
+            web::Data::new(build_schema(&app_state, EmptyMutation, metrics, None)),
+        )
+    } else {
+        GraphqlRoutes::Standard(web::Data::new(build_schema(
+            &app_state,
+            MutationRoot::default(),
+            metrics,
+            workspace,
+        )))
+    };
     let database_backend = app_state.db_pool.backend_name();
     let auth_backend = app_state.auth_mode.as_str();
     let app_state_data = web::Data::new(app_state);
@@ -97,7 +106,7 @@ pub async fn start_with_workspace(
     let server = HttpServer::new(move || {
         App::new()
             .wrap(cors_for_allowed_origins(allowed_origins.clone()))
-            .app_data(schema_data.clone())
+            .configure(|config| routes.configure(config))
             .app_data(app_state_data.clone())
             .app_data(web::JsonConfig::default().limit(8 * 1024 * 1024))
             .service(
@@ -110,7 +119,6 @@ pub async fn start_with_workspace(
                     .guard(guard::Get())
                     .to(readiness_handler),
             )
-            .service(graphql_resource())
             .service(
                 web::resource("/playground")
                     .guard(guard::Get())
@@ -123,10 +131,52 @@ pub async fn start_with_workspace(
     Ok(server)
 }
 
+#[derive(Clone)]
+enum GraphqlRoutes {
+    Standard(web::Data<Schema<QueryRoot, MutationRoot, EmptySubscription>>),
+    Demo(
+        web::Data<demo::Demo>,
+        web::Data<Schema<QueryRoot, EmptyMutation, EmptySubscription>>,
+    ),
+}
+
+impl GraphqlRoutes {
+    fn configure(&self, config: &mut web::ServiceConfig) {
+        match self {
+            Self::Standard(schema) => {
+                config.app_data(schema.clone()).service(graphql_resource());
+            }
+            Self::Demo(demo, schema) => {
+                config
+                    .app_data(demo.clone())
+                    .app_data(schema.clone())
+                    .service(demo::session_resource())
+                    .route("/graphql", web::post().to(graphql_handler::<EmptyMutation>));
+            }
+        }
+    }
+}
+
+/// The demo uses an empty mutation root so all writes fail schema validation.
+fn build_schema<M: async_graphql::ObjectType + 'static>(
+    state: &AppState,
+    mutation: M,
+    metrics: crate::runtime_metrics::RuntimeMetrics,
+    workspace: Option<crate::editor::LocalWorkspace>,
+) -> Schema<QueryRoot, M, EmptySubscription> {
+    Schema::build(QueryRoot, mutation, EmptySubscription)
+        .data(crate::editor::EditorService { local: workspace })
+        .data(state.clone())
+        .data(state.db_pool.clone())
+        .data(crate::collector_activity::ActivitySchema::default())
+        .data(metrics)
+        .finish()
+}
+
 /// Route browser visits, GraphQL operations, and WebSocket upgrades separately.
 fn graphql_resource() -> actix_web::Resource {
     web::resource("/graphql")
-        .route(web::post().to(graphql_handler))
+        .route(web::post().to(graphql_handler::<MutationRoot>))
         .route(
             web::get()
                 .guard(guard::fn_guard(|context| {
@@ -264,6 +314,74 @@ mod tests {
         );
         drop(response);
         pool.close().await;
+        Ok(())
+    }
+
+    #[actix_web::test]
+    async fn demo_requires_a_session_and_exposes_only_reads()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let (demo, token) = crate::auth::demo::tests::session().await?;
+        let state = AppState {
+            sample: None,
+            auth_mode: AuthMode::Demo,
+            clerk_authorizer: None,
+            clerk_client: None,
+            db_pool: DatabasePool::Sqlite(
+                sqlx::sqlite::SqlitePoolOptions::new()
+                    .max_connections(1)
+                    .connect("sqlite::memory:")
+                    .await?,
+            ),
+        };
+        let schema = super::build_schema(
+            &state,
+            async_graphql::EmptyMutation,
+            crate::runtime_metrics::RuntimeMetrics::from_env()?,
+            None,
+        );
+        let routes = super::GraphqlRoutes::Demo(web::Data::new(demo), web::Data::new(schema));
+        let app = test::init_service(
+            App::new()
+                .app_data(web::Data::new(state))
+                .configure(|config| routes.configure(config)),
+        )
+        .await;
+        let post = |query: &str| {
+            test::TestRequest::post()
+                .uri("/graphql")
+                .set_json(serde_json::json!({"query": query}))
+        };
+        let listing = "{ scryrMaps { scryIdentifier } __schema { mutationType { name } } }";
+        let response = test::call_service(&app, post(listing).to_request()).await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        let authorized = |query: &str| {
+            post(query)
+                .insert_header(("authorization", format!("Bearer {token}")))
+                .to_request()
+        };
+        let json: serde_json::Value =
+            test::call_and_read_body_json(&app, authorized(listing)).await;
+        assert_eq!(
+            json,
+            serde_json::json!({"data":{"scryrMaps":[], "__schema":{"mutationType":null}}})
+        );
+        for query in [
+            r#"mutation { write: recordCollectorActivity(manifestId: "a", runId: "00000000-0000-0000-0000-000000000000", phase: START) }"#,
+            r#"{ manifestDocument(identifier: "test") }"#,
+            r#"{ manifestQuery(name: "custom", source: {}) }"#,
+        ] {
+            let json: serde_json::Value =
+                test::call_and_read_body_json(&app, authorized(query)).await;
+            assert!(json["errors"][0]["message"].is_string(), "{json}");
+        }
+        let empty = test::TestRequest::post()
+            .uri("/demo/session")
+            .set_json(serde_json::json!({"token":""}))
+            .to_request();
+        assert_eq!(
+            test::call_service(&app, empty).await.status(),
+            StatusCode::BAD_REQUEST
+        );
         Ok(())
     }
 }

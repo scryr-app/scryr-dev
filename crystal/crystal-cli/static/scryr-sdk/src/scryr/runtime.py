@@ -65,7 +65,7 @@ def _selected_environment() -> Environment | None:
     try:
         return Environment(configured)
     except ValueError as exc:
-        msg = "SCRYR_DEPLOYMENT must be dev, staging, qa, or prod"
+        msg = "SCRYR_DEPLOYMENT must be local, dev, staging, qa, or prod"
         raise ValueError(msg) from exc
 
 
@@ -189,7 +189,8 @@ def _manifest_local_modules(
     """Find cached source modules importable directly from a manifest's roots."""
     local_modules = {}
     for name, module in sys.modules.copy().items():
-        if module is None or name == entry_module:
+        # Pyodide also caches JavaScript proxies without a module namespace.
+        if name == entry_module or not inspect.ismodule(module):
             continue
         origin = vars(module).get("__file__")
         if not isinstance(origin, str):

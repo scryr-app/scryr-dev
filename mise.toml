@@ -40,7 +40,7 @@ Start contributing (run mise install first):
   mise run contribute:setup       Install locked dependencies
   mise run contribute:oss         Develop with local SQLite and auth
   mise run contribute:oss:runtime Manage local service processes in a browser
-  mise run contribute:cloud       Develop with configured Turso and Clerk
+  mise run contribute:cloud       Develop with Turso and configured cloud auth
   mise run contribute:docs        Develop the documentation site
   mise run pre-commit             Apply fixes, then run all verification
 See CONTRIBUTING.md for credentials, debugging, and targeted tasks.
@@ -149,7 +149,7 @@ exec node map/scripts/local-runtime/server.mjs <<< "$config"
 '''
 
 [tasks."contribute:cloud"]
-description = "Contribute with Rust restart, Vite HMR, Turso and Clerk"
+description = "Contribute with Rust restart, Vite HMR, Turso and cloud auth"
 depends = ["contribute:cloud:server", "contribute:cloud:map"]
 
 [tasks."contribute:docs"]
@@ -881,13 +881,17 @@ For targeted maintenance, see deploy:* tasks and CONTRIBUTING.md.
 GUIDE
 """
 
+[tasks."deploy:check-auth"]
+description = "Require an explicit production auth mode in the selected release"
+run = "mise run internal:deploy:process check-auth"
+
 [tasks."deploy:cloud"]
 description = "Build, migrate Turso, deploy Fly, then Vercel production; requires configured cloud credentials"
 run = "mise run internal:deploy:process deploy"
 tools = { "flyctl" = "0.4.95", "npm:vercel" = "59.11.7" }
 
 [tasks."deploy:build"]
-description = "Build Clerk-enabled map assets and the crystal CLI for Fly; requires cloud UI configuration"
+description = "Build cloud map assets and the crystal CLI for Fly"
 run = [
     "mise run internal:dependencies:manifest",
     "mise run internal:embed:manifest",
@@ -915,7 +919,7 @@ run = "mise run internal:deploy:process vercel"
 tools = { "npm:vercel" = "59.11.7" }
 
 [tasks."deploy:secrets"]
-description = "Stage Clerk and Turso secrets for the next Fly deployment"
+description = "Stage authentication and Turso secrets for the next Fly deployment"
 run = "mise run internal:deploy:process secrets"
 tools = { "flyctl" = "0.4.95" }
 
@@ -1057,7 +1061,7 @@ PYTHON
 tools = { "gh" = "2.92.0" }
 
 [tasks."internal:embed:map:cloud"]
-description = "Embed a Clerk-enabled UI for the Fly server"
+description = "Embed the configured cloud UI for the Fly server"
 hide = true
 run = "mise run internal:deploy:process embed"
 
@@ -1091,6 +1095,11 @@ CLOUD_KEYS = (
     "LIBSQL_AUTH_TOKEN",
     "CLERK_SECRET_KEY",
     "VITE_CLERK_PUBLISHABLE_KEY",
+    "TURNSTILE_SECRET_KEY",
+    "TURNSTILE_HOSTNAME",
+    "VITE_TURNSTILE_SITE_KEY",
+    "DEMO_ORG_ID",
+    "DEMO_SESSION_SECRET",
 )
 
 
@@ -1141,13 +1150,18 @@ def environment(mode):
             SCRYR_API_TOKEN="windrunner",
         )
     else:
-        require(
-            "TURSO_DATABASE_URL",
-            "TURSO_AUTH_TOKEN",
-            "CLERK_SECRET_KEY",
-            "VITE_CLERK_PUBLISHABLE_KEY",
-        )
-        env.update(AUTH_MODE="clerk", VITE_SCRYR_AUTH_MODE="clerk")
+        require("TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN")
+        auth = env.get("SCRYR_CLOUD_AUTH_MODE") or "clerk"
+        if auth == "demo":
+            require(
+                "TURNSTILE_SECRET_KEY", "TURNSTILE_HOSTNAME", "VITE_TURNSTILE_SITE_KEY",
+                "DEMO_ORG_ID", "DEMO_SESSION_SECRET",
+            )
+        elif auth == "clerk":
+            require("CLERK_SECRET_KEY", "VITE_CLERK_PUBLISHABLE_KEY")
+        else:
+            raise SystemExit("SCRYR_CLOUD_AUTH_MODE must be clerk or demo")
+        env.update(AUTH_MODE=auth, VITE_SCRYR_AUTH_MODE=auth)
         env.pop("SCRYR_API_TOKEN", None)
     return env
 
@@ -1206,6 +1220,8 @@ def main():
         path.chmod(0o600)
         return
     if action in ("ui", "remote"):
+        for key in ("TURNSTILE_SECRET_KEY", "DEMO_SESSION_SECRET", "CLERK_SECRET_KEY"):
+            env.pop(key, None)
         if action == "remote":
             require("CLOUD_GRAPHQL_URL")
             env["VITE_GRAPHQL_ENDPOINT"] = os.environ["CLOUD_GRAPHQL_URL"]
@@ -1265,7 +1281,7 @@ PYTHON
 [tasks."internal:deploy:process"]
 description = "Shared provider operations and deployment preflight"
 hide = true
-usage = "arg \"<action>\" { choices \"docker\" \"ui\" \"embed\" \"secrets\" \"turso\" \"fly\" \"vercel\" \"deploy\" }"
+usage = "arg \"<action>\" { choices \"check-auth\" \"docker\" \"ui\" \"embed\" \"secrets\" \"turso\" \"fly\" \"vercel\" \"deploy\" }"
 run = '''
 python - "$usage_action" <<'PYTHON'
 """Cloud deployment uses the same Rust schema as local SQLite."""
@@ -1300,35 +1316,52 @@ def run(*args, **kwargs):
         ) from None
 
 
+def cloud_auth_mode():
+    auth = os.environ.get("SCRYR_CLOUD_AUTH_MODE")
+    if auth not in ("clerk", "demo"):
+        raise SystemExit("SCRYR_CLOUD_AUTH_MODE must be clerk or demo")
+    return auth
+
+
 def cloud_ui_env():
-    require("CLOUD_GRAPHQL_URL", "VITE_CLERK_PUBLISHABLE_KEY")
+    auth = cloud_auth_mode()
+    public_key = "VITE_TURNSTILE_SITE_KEY" if auth == "demo" else "VITE_CLERK_PUBLISHABLE_KEY"
+    require("CLOUD_GRAPHQL_URL", public_key)
     if urlparse(os.environ["CLOUD_GRAPHQL_URL"]).scheme != "https":
         raise SystemExit("CLOUD_GRAPHQL_URL must be the public HTTPS Fly GraphQL URL")
+    env = os.environ.copy()
+    for key in ("TURNSTILE_SECRET_KEY", "DEMO_SESSION_SECRET", "CLERK_SECRET_KEY"):
+        env.pop(key, None)
     return {
-        **os.environ,
+        **env,
         "VITE_GRAPHQL_ENDPOINT": os.environ["CLOUD_GRAPHQL_URL"],
-        "VITE_SCRYR_AUTH_MODE": "clerk",
+        "VITE_SCRYR_AUTH_MODE": auth,
         "VITE_DEBUG": "false",
     }
 
 
-def secrets():
-    require(
-        "FLY_APP",
-        "CLERK_SECRET_KEY",
-        "TURSO_DATABASE_URL",
-        "TURSO_AUTH_TOKEN",
-        "CORS_ALLOWED_ORIGINS",
-    )
-    # stdin keeps credential values out of command lines and task logs.
-    keys = [
-        "CLERK_SECRET_KEY",
-        "TURSO_DATABASE_URL",
-        "TURSO_AUTH_TOKEN",
-        "CORS_ALLOWED_ORIGINS",
-    ]
+def fly_keys():
+    keys = ["TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN", "CORS_ALLOWED_ORIGINS"]
+    if cloud_auth_mode() == "demo":
+        keys.extend([
+            "TURNSTILE_SECRET_KEY", "TURNSTILE_HOSTNAME", "VITE_TURNSTILE_SITE_KEY",
+            "DEMO_ORG_ID", "DEMO_SESSION_SECRET",
+        ])
+    else:
+        keys.append("CLERK_SECRET_KEY")
+    require("FLY_APP", *keys)
+    if "DEMO_SESSION_SECRET" in keys:
+        signing_key = os.environ["DEMO_SESSION_SECRET"].strip()
+        if len(signing_key.encode()) < 32 or signing_key == os.environ["TURNSTILE_SECRET_KEY"].strip():
+            raise SystemExit("Use an independent DEMO_SESSION_SECRET of at least 32 bytes")
     if any("\n" in os.environ[key] for key in keys):
         raise SystemExit("Fly secret values must be single-line")
+    return keys
+
+
+def secrets():
+    # stdin keeps credential values out of command lines and task logs.
+    keys = fly_keys()
     run(
         "flyctl",
         "secrets",
@@ -1343,6 +1376,9 @@ def secrets():
 
 def main(action):
     rust = tomllib.loads((ROOT / "mise.toml").read_text())["tools"]["rust"]["version"]
+    if action == "check-auth":
+        cloud_auth_mode()
+        return
     if action == "docker":
         run(
             "docker",
@@ -1359,7 +1395,7 @@ def main(action):
         env = cloud_ui_env()
         if action == "embed":
             env["VITE_GRAPHQL_ENDPOINT"] = "/graphql"
-        run("npm", "--prefix", "map", "ci")
+        run("npm", "--prefix", "map", "ci", env=env)
         run("npm", "--prefix", "map", "run", "build", env=env)
         if action == "embed":
             destination = ROOT / "crystal/crystal-server/static/map"
@@ -1393,12 +1429,14 @@ def main(action):
             "--app",
             os.environ["FLY_APP"],
             "--remote-only",
+            "--env",
+            f"AUTH_MODE={cloud_auth_mode()}",
             "--build-arg",
             f"RUST_VERSION={rust}",
         )
     elif action == "vercel":
-        require("VERCEL_TOKEN", "VERCEL_ORG_ID", "VERCEL_PROJECT_ID")
         env = cloud_ui_env()
+        require("VERCEL_TOKEN", "VERCEL_ORG_ID", "VERCEL_PROJECT_ID")
         token = os.environ["VERCEL_TOKEN"]
         run(
             "vercel",
@@ -1425,18 +1463,14 @@ def main(action):
         )
     elif action == "deploy":
         # Validate everything before the first remote write.
+        fly_keys()
+        cloud_ui_env()
         require(
             "FLY_API_TOKEN",
-            "FLY_APP",
-            "TURSO_DATABASE_URL",
-            "TURSO_AUTH_TOKEN",
-            "CLERK_SECRET_KEY",
-            "CORS_ALLOWED_ORIGINS",
             "VERCEL_TOKEN",
             "VERCEL_ORG_ID",
             "VERCEL_PROJECT_ID",
         )
-        cloud_ui_env()
         run("mise", "run", "deploy:build")
         main("turso")
         main("fly")
@@ -1450,10 +1484,14 @@ if __name__ == "__main__":
 PYTHON
 '''
 
+[tasks."release:brew-downloads"]
+description = "Report cumulative Homebrew archive downloads to PostHog"
+run = "mise run internal:release:process downloads"
+
 [tasks."internal:release:process"]
 description = "Shared release validation, packaging and publisher operations"
 hide = true
-usage = "arg \"<action>\" { choices \"start\" \"brew\" \"status\" \"validate\" \"package\" \"draft\" \"prepare\" \"homebrew\" \"preflight\" }"
+usage = "arg \"<action>\" { choices \"start\" \"brew\" \"status\" \"validate\" \"package\" \"draft\" \"prepare\" \"homebrew\" \"downloads\" \"preflight\" }"
 run = '''
 python - "$usage_action" <<'PYTHON'
 """Build handoff and distribution of tested, versioned standalone binaries."""
@@ -1520,7 +1558,7 @@ def release_records(tag):
 
 def expected_assets():
     archives = [f"scryr-{target}.tar.gz" for target in PLATFORMS]
-    return {"SHA256SUMS", *archives, *(f"{name}.sha256" for name in archives)}
+    return {"SHA256SUMS", *archives, *("homebrew-" + name for name in archives), *(f"{name}.sha256" for name in archives)}
 
 
 def verified_release(tag, *, draft):
@@ -1703,9 +1741,13 @@ def draft():
         raise SystemExit(
             f"A release already exists for {tag}; do not create one manually before the workflow"
         )
-    assets = sorted(str(path) for path in OUT.glob("*.tar.gz*")) + [
-        str(OUT / "SHA256SUMS")
-    ]
+    with (OUT / "SHA256SUMS").open("a") as sums:
+        for target in PLATFORMS:
+            archive = OUT / f"scryr-{target}.tar.gz"
+            brew_archive = OUT / ("homebrew-" + archive.name)
+            shutil.copyfile(archive, brew_archive)
+            sums.write(f"{hashlib.sha256(brew_archive.read_bytes()).hexdigest()}  {brew_archive.name}\n")
+    assets = sorted(str(OUT / name) for name in expected_assets())
     run(
         "gh",
         "release",
@@ -1764,7 +1806,7 @@ def prepare():
             sha = hashlib.sha256((OUT / name).read_bytes()).hexdigest()
             formula += [
                 f"    {condition} do",
-                f'      url "https://github.com/{repo}/releases/download/{tag}/{name}"',
+                f'      url "https://github.com/{repo}/releases/download/{tag}/homebrew-{name}"',
                 f'      sha256 "{sha}"',
                 "    end",
             ]
@@ -1779,6 +1821,55 @@ def prepare():
         "end",
     ]
     (OUT / "scryr.rb").write_text("\n".join(formula) + "\n")
+
+
+def download_snapshots(releases):
+    targets = {f"homebrew-scryr-{target}.tar.gz": target for target in PLATFORMS}
+    for release in releases:
+        if release["draft"] or release["prerelease"]:
+            continue
+        for asset in release["assets"]:
+            target = targets.get(asset["name"])
+            if target:
+                yield {
+                    "asset_id": str(asset["id"]),
+                    "version": release["tag_name"],
+                    "platform": target,
+                    "downloads": asset["download_count"],
+                }
+
+
+def downloads():
+    from urllib.request import Request, urlopen
+
+    token = require("PUBLIC_POSTHOG_PROJECT_TOKEN")
+    result = run(
+        "gh", "api", "--paginate", "--slurp",
+        f"repos/{require('GH_REPO')}/releases?per_page=100",
+        capture_output=True, text=True,
+    )
+    releases = (release for page in json.loads(result.stdout) for release in page)
+    count = 0
+    for snapshot in download_snapshots(releases):
+        payload = {
+            "api_key": token,
+            "event": "homebrew_download_snapshot",
+            "properties": {
+                "distinct_id": "scryr-homebrew-aggregate",
+                "$process_person_profile": False,
+                **snapshot,
+            },
+        }
+        request = Request(
+            "https://us.i.posthog.com/i/v0/e/",
+            data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        with urlopen(request, timeout=20) as response:
+            if not 200 <= response.status < 300:
+                raise SystemExit("PostHog rejected download snapshot")
+        count += 1
+    print(f"Reported {count} Homebrew archive counters")
 
 
 def homebrew():
@@ -1843,6 +1934,7 @@ if __name__ == "__main__":
             draft,
             prepare,
             homebrew,
+            downloads,
             preflight,
         ]
     }
@@ -2161,12 +2253,46 @@ class AutomationTests(unittest.TestCase):
 
     def test_cloud_uses_clerk_and_remote_storage(self):
         values = {key: "cloud-value" for key in dev.CLOUD_KEYS}
-        with patch.dict(os.environ, values):
+        with patch.dict(os.environ, values, clear=True):
             env = dev.environment("cloud")
         self.assertEqual(env["AUTH_MODE"], "clerk")
         self.assertEqual(env["VITE_SCRYR_AUTH_MODE"], "clerk")
         self.assertEqual(env["TURSO_DATABASE_URL"], values["TURSO_DATABASE_URL"])
         self.assertNotIn("SCRYR_API_TOKEN", env)
+
+    def test_demo_mode_reaches_server_and_ui_without_clerk(self):
+        values = {
+            "SCRYR_CLOUD_AUTH_MODE": "demo",
+            "DEMO_ORG_ID": "org_demo",
+            "DEMO_SESSION_SECRET": "a" * 32,
+            "TURNSTILE_SECRET_KEY": "widget-secret",
+            "VITE_TURNSTILE_SITE_KEY": "widget-public",
+            "TURNSTILE_HOSTNAME": "map.example.com",
+            "TURSO_DATABASE_URL": "libsql://example.turso.io",
+            "TURSO_AUTH_TOKEN": "configured",
+            "CORS_ALLOWED_ORIGINS": "https://map.example.com",
+            "FLY_APP": "example",
+            "CLOUD_GRAPHQL_URL": "https://example.fly.dev/graphql",
+        }
+        with patch.dict(os.environ, values, clear=True), patch.object(cloud, "run") as run:
+            self.assertEqual(dev.environment("cloud")["AUTH_MODE"], "demo")
+            ui = cloud.cloud_ui_env()
+            self.assertEqual(ui["VITE_SCRYR_AUTH_MODE"], "demo")
+            self.assertEqual(ui["VITE_TURNSTILE_SITE_KEY"], "widget-public")
+            self.assertNotIn("DEMO_SESSION_SECRET", ui)
+            self.assertNotIn("TURNSTILE_SECRET_KEY", ui)
+            cloud.main("fly")
+            stage, deploy = run.call_args_list
+            self.assertIn("DEMO_ORG_ID=org_demo\n", stage.kwargs["input"])
+            self.assertIn("AUTH_MODE=demo", deploy.args)
+            run.reset_mock()
+            del os.environ["DEMO_SESSION_SECRET"]
+            with self.assertRaisesRegex(SystemExit, "DEMO_SESSION_SECRET"):
+                cloud.main("fly")
+            os.environ["SCRYR_CLOUD_AUTH_MODE"] = "local"
+            with self.assertRaisesRegex(SystemExit, "SCRYR_CLOUD_AUTH_MODE"):
+                cloud.main("fly")
+            run.assert_not_called()
 
     def test_deployment_error_does_not_echo_token(self):
         with (
@@ -2188,6 +2314,15 @@ class AutomationTests(unittest.TestCase):
                 cloud.main("deploy")
             run.assert_not_called()
 
+    def test_production_requires_explicit_auth_before_remote_calls(self):
+        for mode in (None, "", "local", "typo"):
+            values = {} if mode is None else {"SCRYR_CLOUD_AUTH_MODE": mode}
+            with self.subTest(mode=mode), patch.dict(os.environ, values, clear=True), patch.object(cloud, "run") as run:
+                for action in ("check-auth", "deploy", "fly", "vercel", "secrets", "embed", "ui"):
+                    with self.assertRaisesRegex(SystemExit, "SCRYR_CLOUD_AUTH_MODE"):
+                        cloud.main(action)
+                run.assert_not_called()
+
     def test_cloud_deploy_migrates_before_fly_and_vercel(self):
         keys = [
             "FLY_API_TOKEN",
@@ -2203,10 +2338,11 @@ class AutomationTests(unittest.TestCase):
         ]
         values = {key: "configured" for key in keys}
         values.update(
+            SCRYR_CLOUD_AUTH_MODE="clerk",
             CLOUD_GRAPHQL_URL="https://example.fly.dev/graphql",
             TURSO_DATABASE_URL="libsql://example.turso.io",
         )
-        with patch.dict(os.environ, values), patch.object(cloud, "run") as run:
+        with patch.dict(os.environ, values, clear=True), patch.object(cloud, "run") as run:
             cloud.main("deploy")
         calls = [call.args for call in run.call_args_list]
         self.assertEqual(calls[0], ("mise", "run", "deploy:build"))
@@ -2268,7 +2404,54 @@ class AutomationTests(unittest.TestCase):
                 release.prepare()
             formula = (Path(directory) / "scryr.rb").read_text()
             self.assertEqual(formula.count("sha256"), 4)
-            self.assertIn("/releases/download/v1.2.3/", formula)
+            self.assertEqual(formula.count("/releases/download/v1.2.3/homebrew-scryr-"), 4)
+            with patch.object(release, "release_records", return_value=[]), patch.object(
+                release, "run"
+            ), patch.dict(os.environ, {"RELEASE_TAG": "v1.2.3"}):
+                release.draft()
+            for target in release.PLATFORMS:
+                name = f"scryr-{target}.tar.gz"
+                self.assertEqual((release.OUT / name).read_bytes(),
+                                 (release.OUT / ("homebrew-" + name)).read_bytes())
+                self.assertIn("homebrew-" + name, (release.OUT / "SHA256SUMS").read_text())
+
+    def test_download_snapshots_only_count_stable_brew_archives(self):
+        item = {
+            "draft": False, "prerelease": False, "tag_name": "v1.2.3",
+            "assets": [
+                {"name": "scryr-linux-aarch64.tar.gz"},
+                {"name": "homebrew-scryr-linux-aarch64.tar.gz.sha256"},
+                {"name": "homebrew-scryr-linux-aarch64.tar.gz", "id": 42, "download_count": 7},
+            ],
+        }
+        releases = [item, dict(item, draft=True), dict(item, prerelease=True)]
+        self.assertEqual(list(release.download_snapshots(releases)), [{
+            "asset_id": "42", "version": "v1.2.3", "platform": "linux-aarch64", "downloads": 7,
+        }])
+
+    def test_brew_report_sends_only_aggregate_counters(self):
+        snapshot = {"asset_id": "42", "version": "v1.2.3", "platform": "linux-aarch64", "downloads": 7}
+        with (
+            patch.dict(os.environ, {"GH_REPO": "example/scryr", "PUBLIC_POSTHOG_PROJECT_TOKEN": "test"}),
+            patch.object(release, "run") as gh,
+            patch.object(release, "download_snapshots", return_value=[snapshot]),
+            patch("urllib.request.urlopen") as send,
+        ):
+            gh.return_value.stdout = "[[]]"
+            send.return_value.__enter__.return_value.status = 200
+            release.downloads()
+            send.assert_called_once()
+            request = send.call_args.args[0]
+            self.assertEqual(request.full_url, "https://us.i.posthog.com/i/v0/e/")
+            self.assertEqual(json.loads(request.data), {
+                "api_key": "test",
+                "event": "homebrew_download_snapshot",
+                "properties": {
+                    "distinct_id": "scryr-homebrew-aggregate",
+                    "$process_person_profile": False,
+                    **snapshot,
+                },
+            })
 
     def test_release_publish_targets_the_verified_draft_id(self):
         draft = {

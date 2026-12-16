@@ -335,6 +335,30 @@ test("nested entrypoint preserves project tooling configuration and only writes 
 	expect(source.data.manifestDocument.local).toBe(true);
 });
 
+test("multiline manifest and diagram calls fold without editing the source", async ({
+	page,
+	request,
+}) => {
+	await writeFile(
+		resolve(directory, "index.scry"),
+		'from scryr import Diagram, Manifest\napi = Manifest(\n    title="API",\n)\n' +
+			'overview = Diagram(\n    title="Overview",\n    manifests=[api],\n)\n',
+	);
+	await launch(request);
+	await openEditor(page);
+	const folds = page.locator(".cm-foldGutter [title='Fold line']");
+	await expect(folds).toHaveCount(2);
+	await folds.first().click();
+	await expect(page.locator(".cm-foldPlaceholder")).toHaveCount(1);
+	await folds.first().click();
+	await expect(page.locator(".cm-foldPlaceholder")).toHaveCount(2);
+	await page.locator(".cm-content").press("Control+Alt+]");
+	await expect(page.locator(".cm-foldPlaceholder")).toHaveCount(0);
+	await expect(
+		page.getByRole("region", { name: "Manifest source editor" }).locator("header"),
+	).not.toContainText("*");
+});
+
 test("console controls align and the diagram menu stays above the editor", async ({
 	page,
 	request,
@@ -347,6 +371,12 @@ test("console controls align and the diagram menu stays above the editor", async
 	const reload = footer.getByRole("button", { name: "Reload source" });
 	await expect(runButton).toBeVisible();
 	await expect(reload).toBeVisible();
+	for (const width of [1280, 600]) {
+		await page.setViewportSize({ width, height: 720 });
+		await runButton.click({ trial: true });
+		await reload.click({ trial: true });
+	}
+	await page.setViewportSize({ width: 1600, height: 1000 });
 	expect((await reload.boundingBox())?.y).toBe((await runButton.boundingBox())?.y);
 	await expect(footer.getByRole("checkbox", { name: "Follow selected block" })).toHaveCount(0);
 	const hideEditor = page.getByRole("button", { name: "Hide editor", exact: true });
