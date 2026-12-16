@@ -363,6 +363,9 @@ impl QueryRoot {
     > {
         let context = ctx.data::<crystal_core::manifest::ManifestRequestContext>()?;
         let state = ctx.data::<AppState>()?;
+        if state.auth_mode == crate::state::AuthMode::Demo {
+            return Err(async_graphql::Error::new("Source unavailable in the demo"));
+        }
         crate::samples::ensure_samples(state, context)
             .await
             .map_err(async_graphql::Error::new)?;
@@ -390,6 +393,9 @@ impl QueryRoot {
         name: String,
     ) -> Result<async_graphql::Json<serde_json::Value>, String> {
         let auth = require_authenticated_request(ctx).map_err(|error| error.message)?;
+        if matches!(auth, crate::auth::AuthenticatedRequest::Demo(_)) {
+            return Err("Custom queries unavailable in the demo".into());
+        }
         let context = auth.manifest_request_context()?;
         let metrics = ctx
             .data::<crate::runtime_metrics::RuntimeMetrics>()

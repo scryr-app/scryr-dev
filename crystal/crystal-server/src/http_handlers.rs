@@ -13,18 +13,21 @@ use async_graphql::http::{GraphQLPlaygroundConfig, playground_source};
 use async_graphql_actix_web::{GraphQLRequest, GraphQLResponse, GraphQLSubscription};
 
 /// Handle GraphQL queries and mutations.
-pub(crate) async fn graphql_handler(
+pub(crate) async fn graphql_handler<M: async_graphql::ObjectType + 'static>(
     request: HttpRequest,
-    schema: web::Data<Schema<QueryRoot, MutationRoot, SubscriptionRoot>>,
+    schema: web::Data<Schema<QueryRoot, M, SubscriptionRoot>>,
     app_state: web::Data<AppState>,
     req: GraphQLRequest,
-) -> GraphQLResponse {
+) -> Result<GraphQLResponse> {
     let auth = match authenticate_request(&request, app_state.get_ref()).await {
         Ok(auth) => auth,
+        Err(message) if app_state.auth_mode == crate::state::AuthMode::Demo => {
+            return Err(actix_web::error::ErrorUnauthorized(message));
+        }
         Err(message) => {
-            return GraphQLResponse::from(async_graphql::Response::from_errors(vec![
-                async_graphql::ServerError::new(message, None),
-            ]));
+            return Ok(GraphQLResponse::from(async_graphql::Response::from_errors(
+                vec![async_graphql::ServerError::new(message, None)],
+            )));
         }
     };
 
@@ -56,14 +59,14 @@ pub(crate) async fn graphql_handler(
                 || message.contains("pass --clerk-org-id")
                 || message.contains("not a member of any organization") =>
         {
-            return GraphQLResponse::from(async_graphql::Response::from_errors(vec![
-                async_graphql::ServerError::new(message, None),
-            ]));
+            return Ok(GraphQLResponse::from(async_graphql::Response::from_errors(
+                vec![async_graphql::ServerError::new(message, None)],
+            )));
         }
         Err(_) => {}
     }
 
-    schema.execute(graphql_request).await.into()
+    Ok(schema.execute(graphql_request).await.into())
 }
 
 /// Permit local source access only from this UI or explicitly trusted loopback development UIs.
@@ -143,8 +146,13 @@ pub(crate) async fn map_ui_handler(
 }
 
 fn runtime_index(bytes: &[u8], state: &AppState) -> HttpResponse {
-    let config =
+    let mut config =
         serde_json::json!({ "authMode": state.auth_mode.as_str(), "graphqlEndpoint": "/graphql" });
+    if state.auth_mode == crate::state::AuthMode::Demo {
+        config["turnstileSiteKey"] =
+            serde_json::json!(std::env::var("VITE_TURNSTILE_SITE_KEY").ok());
+    }
+    let config = config.to_string().replace('<', "\\u003c");
     let html = String::from_utf8_lossy(bytes).replacen(
         "<head>",
         &format!("<head><script>window.__SCRYR_RUNTIME__={config};</script>"),

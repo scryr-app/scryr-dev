@@ -4,7 +4,7 @@ import styles from "./TopCornerButtons.module.css";
 
 interface TopCornerButtonsProps {
 	isPyodideOpen: boolean;
-	onTogglePyodide: () => void;
+	onTogglePyodide?: () => void;
 }
 
 export function TopCornerButtons({ isPyodideOpen, onTogglePyodide }: TopCornerButtonsProps) {
@@ -14,16 +14,18 @@ export function TopCornerButtons({ isPyodideOpen, onTogglePyodide }: TopCornerBu
 			<div className={styles.diagramPosition} style={{ pointerEvents: "auto" }}>
 				<div className={styles.diagramControls}>
 					<DiagramButton />
-					<button
-						type="button"
-						onClick={onTogglePyodide}
-						aria-label={isPyodideOpen ? "Hide diagram editor" : "Show diagram editor"}
-						aria-pressed={isPyodideOpen}
-						title={isPyodideOpen ? "Hide diagram editor" : "Show diagram editor"}
-						className={styles.editorButton}
-					>
-						<PencilLine size={18} aria-hidden="true" />
-					</button>
+					{onTogglePyodide && (
+						<button
+							type="button"
+							onClick={onTogglePyodide}
+							aria-label={isPyodideOpen ? "Hide diagram editor" : "Show diagram editor"}
+							aria-pressed={isPyodideOpen}
+							title={isPyodideOpen ? "Hide diagram editor" : "Show diagram editor"}
+							className={styles.editorButton}
+						>
+							<PencilLine size={18} aria-hidden="true" />
+						</button>
+					)}
 				</div>
 			</div>
 

@@ -1,6 +1,6 @@
 import { ArrowLeft, Check, ChevronDown, FileCode2, Search } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { isLocalAuthMode } from "@/auth/env";
+import { isDemoAuthMode, isLocalAuthMode } from "@/auth/env";
 import {
 	currentDiagramParam,
 	diagramDisplayName,
@@ -126,7 +126,10 @@ export function DiagramButton({ className = "" }: Props) {
 			const matchingMap =
 				(currentRoot && defaultEnvironmentMap(currentRoot, maps)) ??
 				rootMaps.find((map) => map.key === current.key) ??
-				(!isLocalAuthMode
+				(isDemoAuthMode
+					? rootMaps.find((map) => map.scryIdentifier === "northwind_commerce_diagram@dev")
+					: undefined) ??
+				(!isLocalAuthMode && !isDemoAuthMode
 					? rootMaps.find((map) => isBundledSample(map) && map.name === "MERN Customer Path")
 					: undefined) ??
 				rootMaps.at(0);

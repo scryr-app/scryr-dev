@@ -15,6 +15,7 @@ clap = { version = "4.5", features = ["derive", "env"] }
 clerk-rs = { version = "0.5.0", features = ["actix"] }
 crystal-core = { version = "0.8.0", path = "crystal-core" }
 crystal-server = { version = "0.8.0", path = "crystal-server" }
+jsonwebtoken = "9.3.1"
 futures-util = "0.3"
 # Local SQLite is provided by sqlx. Enabling libsql's default embedded engine
 # links a second SQLite implementation and causes duplicate symbols on Linux.

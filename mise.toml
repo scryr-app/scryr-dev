@@ -40,7 +40,7 @@ Start contributing (run mise install first):
   mise run contribute:setup       Install locked dependencies
   mise run contribute:oss         Develop with local SQLite and auth
   mise run contribute:oss:runtime Manage local service processes in a browser
-  mise run contribute:cloud       Develop with configured Turso and Clerk
+  mise run contribute:cloud       Develop with Turso and configured cloud auth
   mise run contribute:docs        Develop the documentation site
   mise run pre-commit             Apply fixes, then run all verification
 See CONTRIBUTING.md for credentials, debugging, and targeted tasks.
@@ -149,7 +149,7 @@ exec node map/scripts/local-runtime/server.mjs <<< "$config"
 '''
 
 [tasks."contribute:cloud"]
-description = "Contribute with Rust restart, Vite HMR, Turso and Clerk"
+description = "Contribute with Rust restart, Vite HMR, Turso and cloud auth"
 depends = ["contribute:cloud:server", "contribute:cloud:map"]
 
 [tasks."contribute:docs"]
@@ -887,7 +887,7 @@ run = "mise run internal:deploy:process deploy"
 tools = { "flyctl" = "0.4.95", "npm:vercel" = "59.11.7" }
 
 [tasks."deploy:build"]
-description = "Build Clerk-enabled map assets and the crystal CLI for Fly; requires cloud UI configuration"
+description = "Build cloud map assets and the crystal CLI for Fly"
 run = [
     "mise run internal:dependencies:manifest",
     "mise run internal:embed:manifest",
@@ -915,7 +915,7 @@ run = "mise run internal:deploy:process vercel"
 tools = { "npm:vercel" = "59.11.7" }
 
 [tasks."deploy:secrets"]
-description = "Stage Clerk and Turso secrets for the next Fly deployment"
+description = "Stage authentication and Turso secrets for the next Fly deployment"
 run = "mise run internal:deploy:process secrets"
 tools = { "flyctl" = "0.4.95" }
 
@@ -1057,7 +1057,7 @@ PYTHON
 tools = { "gh" = "2.92.0" }
 
 [tasks."internal:embed:map:cloud"]
-description = "Embed a Clerk-enabled UI for the Fly server"
+description = "Embed the configured cloud UI for the Fly server"
 hide = true
 run = "mise run internal:deploy:process embed"
 
@@ -1091,6 +1091,11 @@ CLOUD_KEYS = (
     "LIBSQL_AUTH_TOKEN",
     "CLERK_SECRET_KEY",
     "VITE_CLERK_PUBLISHABLE_KEY",
+    "TURNSTILE_SECRET_KEY",
+    "TURNSTILE_HOSTNAME",
+    "VITE_TURNSTILE_SITE_KEY",
+    "DEMO_ORG_ID",
+    "DEMO_SESSION_SECRET",
 )
 
 
@@ -1141,13 +1146,18 @@ def environment(mode):
             SCRYR_API_TOKEN="windrunner",
         )
     else:
-        require(
-            "TURSO_DATABASE_URL",
-            "TURSO_AUTH_TOKEN",
-            "CLERK_SECRET_KEY",
-            "VITE_CLERK_PUBLISHABLE_KEY",
-        )
-        env.update(AUTH_MODE="clerk", VITE_SCRYR_AUTH_MODE="clerk")
+        require("TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN")
+        auth = env.get("SCRYR_CLOUD_AUTH_MODE") or "clerk"
+        if auth == "demo":
+            require(
+                "TURNSTILE_SECRET_KEY", "TURNSTILE_HOSTNAME", "VITE_TURNSTILE_SITE_KEY",
+                "DEMO_ORG_ID", "DEMO_SESSION_SECRET",
+            )
+        elif auth == "clerk":
+            require("CLERK_SECRET_KEY", "VITE_CLERK_PUBLISHABLE_KEY")
+        else:
+            raise SystemExit("SCRYR_CLOUD_AUTH_MODE must be clerk or demo")
+        env.update(AUTH_MODE=auth, VITE_SCRYR_AUTH_MODE=auth)
         env.pop("SCRYR_API_TOKEN", None)
     return env
 
@@ -1206,6 +1216,8 @@ def main():
         path.chmod(0o600)
         return
     if action in ("ui", "remote"):
+        for key in ("TURNSTILE_SECRET_KEY", "DEMO_SESSION_SECRET", "CLERK_SECRET_KEY"):
+            env.pop(key, None)
         if action == "remote":
             require("CLOUD_GRAPHQL_URL")
             env["VITE_GRAPHQL_ENDPOINT"] = os.environ["CLOUD_GRAPHQL_URL"]
@@ -1300,35 +1312,52 @@ def run(*args, **kwargs):
         ) from None
 
 
+def cloud_auth_mode():
+    auth = os.environ.get("SCRYR_CLOUD_AUTH_MODE") or "clerk"
+    if auth not in ("clerk", "demo"):
+        raise SystemExit("SCRYR_CLOUD_AUTH_MODE must be clerk or demo")
+    return auth
+
+
 def cloud_ui_env():
-    require("CLOUD_GRAPHQL_URL", "VITE_CLERK_PUBLISHABLE_KEY")
+    auth = cloud_auth_mode()
+    public_key = "VITE_TURNSTILE_SITE_KEY" if auth == "demo" else "VITE_CLERK_PUBLISHABLE_KEY"
+    require("CLOUD_GRAPHQL_URL", public_key)
     if urlparse(os.environ["CLOUD_GRAPHQL_URL"]).scheme != "https":
         raise SystemExit("CLOUD_GRAPHQL_URL must be the public HTTPS Fly GraphQL URL")
+    env = os.environ.copy()
+    for key in ("TURNSTILE_SECRET_KEY", "DEMO_SESSION_SECRET", "CLERK_SECRET_KEY"):
+        env.pop(key, None)
     return {
-        **os.environ,
+        **env,
         "VITE_GRAPHQL_ENDPOINT": os.environ["CLOUD_GRAPHQL_URL"],
-        "VITE_SCRYR_AUTH_MODE": "clerk",
+        "VITE_SCRYR_AUTH_MODE": auth,
         "VITE_DEBUG": "false",
     }
 
 
-def secrets():
-    require(
-        "FLY_APP",
-        "CLERK_SECRET_KEY",
-        "TURSO_DATABASE_URL",
-        "TURSO_AUTH_TOKEN",
-        "CORS_ALLOWED_ORIGINS",
-    )
-    # stdin keeps credential values out of command lines and task logs.
-    keys = [
-        "CLERK_SECRET_KEY",
-        "TURSO_DATABASE_URL",
-        "TURSO_AUTH_TOKEN",
-        "CORS_ALLOWED_ORIGINS",
-    ]
+def fly_keys():
+    keys = ["TURSO_DATABASE_URL", "TURSO_AUTH_TOKEN", "CORS_ALLOWED_ORIGINS"]
+    if cloud_auth_mode() == "demo":
+        keys.extend([
+            "TURNSTILE_SECRET_KEY", "TURNSTILE_HOSTNAME", "VITE_TURNSTILE_SITE_KEY",
+            "DEMO_ORG_ID", "DEMO_SESSION_SECRET",
+        ])
+    else:
+        keys.append("CLERK_SECRET_KEY")
+    require("FLY_APP", *keys)
+    if "DEMO_SESSION_SECRET" in keys:
+        signing_key = os.environ["DEMO_SESSION_SECRET"].strip()
+        if len(signing_key.encode()) < 32 or signing_key == os.environ["TURNSTILE_SECRET_KEY"].strip():
+            raise SystemExit("Use an independent DEMO_SESSION_SECRET of at least 32 bytes")
     if any("\n" in os.environ[key] for key in keys):
         raise SystemExit("Fly secret values must be single-line")
+    return keys
+
+
+def secrets():
+    # stdin keeps credential values out of command lines and task logs.
+    keys = fly_keys()
     run(
         "flyctl",
         "secrets",
@@ -1359,7 +1388,7 @@ def main(action):
         env = cloud_ui_env()
         if action == "embed":
             env["VITE_GRAPHQL_ENDPOINT"] = "/graphql"
-        run("npm", "--prefix", "map", "ci")
+        run("npm", "--prefix", "map", "ci", env=env)
         run("npm", "--prefix", "map", "run", "build", env=env)
         if action == "embed":
             destination = ROOT / "crystal/crystal-server/static/map"
@@ -1393,6 +1422,8 @@ def main(action):
             "--app",
             os.environ["FLY_APP"],
             "--remote-only",
+            "--env",
+            f"AUTH_MODE={cloud_auth_mode()}",
             "--build-arg",
             f"RUST_VERSION={rust}",
         )
@@ -1427,15 +1458,11 @@ def main(action):
         # Validate everything before the first remote write.
         require(
             "FLY_API_TOKEN",
-            "FLY_APP",
-            "TURSO_DATABASE_URL",
-            "TURSO_AUTH_TOKEN",
-            "CLERK_SECRET_KEY",
-            "CORS_ALLOWED_ORIGINS",
             "VERCEL_TOKEN",
             "VERCEL_ORG_ID",
             "VERCEL_PROJECT_ID",
         )
+        fly_keys()
         cloud_ui_env()
         run("mise", "run", "deploy:build")
         main("turso")
@@ -2219,12 +2246,46 @@ class AutomationTests(unittest.TestCase):
 
     def test_cloud_uses_clerk_and_remote_storage(self):
         values = {key: "cloud-value" for key in dev.CLOUD_KEYS}
-        with patch.dict(os.environ, values):
+        with patch.dict(os.environ, values, clear=True):
             env = dev.environment("cloud")
         self.assertEqual(env["AUTH_MODE"], "clerk")
         self.assertEqual(env["VITE_SCRYR_AUTH_MODE"], "clerk")
         self.assertEqual(env["TURSO_DATABASE_URL"], values["TURSO_DATABASE_URL"])
         self.assertNotIn("SCRYR_API_TOKEN", env)
+
+    def test_demo_mode_reaches_server_and_ui_without_clerk(self):
+        values = {
+            "SCRYR_CLOUD_AUTH_MODE": "demo",
+            "DEMO_ORG_ID": "org_demo",
+            "DEMO_SESSION_SECRET": "a" * 32,
+            "TURNSTILE_SECRET_KEY": "widget-secret",
+            "VITE_TURNSTILE_SITE_KEY": "widget-public",
+            "TURNSTILE_HOSTNAME": "map.example.com",
+            "TURSO_DATABASE_URL": "libsql://example.turso.io",
+            "TURSO_AUTH_TOKEN": "configured",
+            "CORS_ALLOWED_ORIGINS": "https://map.example.com",
+            "FLY_APP": "example",
+            "CLOUD_GRAPHQL_URL": "https://example.fly.dev/graphql",
+        }
+        with patch.dict(os.environ, values, clear=True), patch.object(cloud, "run") as run:
+            self.assertEqual(dev.environment("cloud")["AUTH_MODE"], "demo")
+            ui = cloud.cloud_ui_env()
+            self.assertEqual(ui["VITE_SCRYR_AUTH_MODE"], "demo")
+            self.assertEqual(ui["VITE_TURNSTILE_SITE_KEY"], "widget-public")
+            self.assertNotIn("DEMO_SESSION_SECRET", ui)
+            self.assertNotIn("TURNSTILE_SECRET_KEY", ui)
+            cloud.main("fly")
+            stage, deploy = run.call_args_list
+            self.assertIn("DEMO_ORG_ID=org_demo\n", stage.kwargs["input"])
+            self.assertIn("AUTH_MODE=demo", deploy.args)
+            run.reset_mock()
+            del os.environ["DEMO_SESSION_SECRET"]
+            with self.assertRaisesRegex(SystemExit, "DEMO_SESSION_SECRET"):
+                cloud.main("fly")
+            os.environ["SCRYR_CLOUD_AUTH_MODE"] = "local"
+            with self.assertRaisesRegex(SystemExit, "SCRYR_CLOUD_AUTH_MODE"):
+                cloud.main("fly")
+            run.assert_not_called()
 
     def test_deployment_error_does_not_echo_token(self):
         with (
@@ -2264,7 +2325,7 @@ class AutomationTests(unittest.TestCase):
             CLOUD_GRAPHQL_URL="https://example.fly.dev/graphql",
             TURSO_DATABASE_URL="libsql://example.turso.io",
         )
-        with patch.dict(os.environ, values), patch.object(cloud, "run") as run:
+        with patch.dict(os.environ, values, clear=True), patch.object(cloud, "run") as run:
             cloud.main("deploy")
         calls = [call.args for call in run.call_args_list]
         self.assertEqual(calls[0], ("mise", "run", "deploy:build"))
