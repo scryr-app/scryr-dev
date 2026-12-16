@@ -11,8 +11,8 @@ const { siteTitleHref } = Astro.locals.starlightRoute;
   <div class="toolbar-search"><Search /></div>
   <nav aria-label="Main navigation">
     <a href="/getting-started/" data-nav-label="Getting Started">Getting Started</a>
-    <a class="github" href="https://github.com/scryr-app/scryr-dev" data-nav-label="GitHub">
-      <Icon name="github" size="1.15rem" /> GitHub
+    <a class="github" href="https://github.com/scryr-app/scryr-dev" data-nav-label="GitHub" aria-label="GitHub">
+      <Icon name="github" size="1.6rem" />
     </a>
   </nav>
 </div>
@@ -40,8 +40,8 @@ const { siteTitleHref } = Astro.locals.starlightRoute;
   nav { display: flex; align-items: center; gap: 1.25rem; margin-left: auto; }
   nav a { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.35rem; color: #eadff5; font-size: var(--sl-text-sm); font-weight: 500; text-decoration: none; }
   nav a:hover { color: white; }
-  nav .github { background: #e7c77c; color: #150d20; border-radius: .35rem; padding-inline: .9rem; font-weight: 650; }
-  nav .github:hover { background: #f5da9b; color: #150d20; }
+  nav .github { justify-content: center; width: 2.35rem; color: white; }
+  nav .github:hover { color: #d5b7f5; }
   a:focus-visible { outline: 2px solid #e7c77c; outline-offset: 4px; }
   @media (max-width: 1040px) {
     .toolbar-search { position: static; flex: none; transform: none; }
@@ -55,13 +55,10 @@ const { siteTitleHref } = Astro.locals.starlightRoute;
     .scryr-toolbar { gap: .2rem; }
     nav { gap: .75rem; }
     nav a { font-size: .8rem; }
-    nav .github { padding-inline: .6rem; }
   }
   @media (max-width: 380px) {
     .toolbar-mark { --mark-size: 23px; }
     nav { gap: .5rem; }
     nav a { font-size: .73rem; }
-    nav .github { padding-inline: .4rem; gap: .25rem; }
   }
-  @media (max-width: 350px) { nav .github :global(svg) { display: none; } }
 </style>

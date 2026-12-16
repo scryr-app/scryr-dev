@@ -4,7 +4,7 @@ const diagnosisCards = [
     title: 'Which tests failed?',
     image: 'tests',
     alt: 'Northwind API Tests card with 40 passed, 2 failed, 3 errors and 3 skipped. The inventory mismatch and checkout total mismatch are listed under Needs attention.',
-    description: 'The API suite flags an inventory mismatch and a catalog setup error. Open each case to see whether the request failed or the test never reached the API.',
+    description: 'Scan JUnit reports for failures, errors and skipped tests. Open a failing test to read its message and output.',
     href: '/tests/',
     link: 'Collect JUnit results',
   },
@@ -36,10 +36,10 @@ const diagnosisCards = [
       <video
         class="api-walkthrough"
         src="/assets/northwind-api.mp4"
-        poster="/assets/northwind-catalog.webp"
+        poster="/assets/northwind-api-start.webp"
         width="1500"
         height="950"
-        preload="none"
+        preload="metadata"
         muted
         loop
         playsinline
@@ -50,7 +50,7 @@ const diagnosisCards = [
     </figure>
     <div class="feature-side" data-reveal>
       <h3>Go one layer deeper</h3>
-      <p>On <code>nwapi</code>, open Child Diagrams. Select <strong>Enter the Diagram</strong> on Northwind Catalog Internals to see how Catalog Endpoint reads from Product Catalog.</p>
+      <p>Open Child Diagrams. Select <strong>Enter the Diagram</strong> on Northwind Catalog Internals to see how Catalog Endpoint reads from Product Catalog.</p>
       <a class="chapter-link" href="/northwind-walkthrough/">Follow the Northwind walkthrough <span aria-hidden="true">↗</span></a>
     </div>
   </div>
@@ -59,7 +59,6 @@ const diagnosisCards = [
 <section class="story-chapter feature-chapter" id="evidence" aria-labelledby="evidence-title">
   <div class="chapter-heading" data-reveal>
     <h2 id="evidence-title">Production is down.<br /><em>Can your diagram help?</em></h2>
-    <p>A customer opens the storefront and sees an empty catalog. Follow the request through the Northwind Commerce API using three views from the Local environment.</p>
   </div>
   <div class="diagnosis-cards">
     {diagnosisCards.map(({ title, image, alt, description, href, link }) => (
