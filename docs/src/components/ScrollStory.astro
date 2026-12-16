@@ -28,39 +28,9 @@ commerce = Diagram(
   <div class="enchanted-sky" aria-hidden="true">{particles.map(p => <span style={`--x:${p.x}%;--y:${p.y}%;--size:${p.size}px;--delay:${p.delay}s;--duration:${p.duration}s`}></span>)}</div>
   <MapPortal />
 
-  <section class="quick-start" id="get-started" aria-labelledby="quick-start-title">
-    <div class="quick-start-heading">
-      <h2 id="quick-start-title">Try it Out</h2>
-    </div>
-    <div class="quick-start-options">
-      <article class="quick-start-card" aria-labelledby="cloud-start-title">
-        <p class="eyebrow">Cloud</p>
-        <h3 id="cloud-start-title">Log in and start exploring.</h3>
-        <ul>
-          <li>Log in to Scryr with your GitHub account.</li>
-          <li>Open a sample architecture in the hosted app.</li>
-          <li>Edit the sample to make it your own.</li>
-        </ul>
-        <a class="spell-button" href="https://scryr.app" data-start-path="cloud">Log in to Scryr <span aria-hidden="true">↗</span></a>
-      </article>
-      <article class="quick-start-card" aria-labelledby="local-start-title">
-        <p class="eyebrow">Open source (OSS)</p>
-        <h3 id="local-start-title">Try it locally—no repository needed.</h3>
-        <ul>
-          <li>Install Scryr with Homebrew.</li>
-          <li>Copy the small <code>index.scry</code> example into an empty folder.</li>
-          <li>Run <code>scryr serve</code>, then add Scryr to a repository when you are ready.</li>
-        </ul>
-        <a class="spell-button" href="/getting-started/" data-start-path="local">Start locally <span aria-hidden="true">↗</span></a>
-      </article>
-    </div>
-  </section>
-  <div class="section-separator" aria-hidden="true"><span>✦</span></div>
-
   <section class="story-chapter old-world" id="old-magic" aria-labelledby="old-title">
     <div class="chapter-sticky">
       <div class="chapter-heading" data-reveal><h2 id="old-title">Why do software diagrams<br /><em>Look Like 1995?</em></h2></div>
-      <p class="agent-change" data-reveal>Your agent just changed <strong>twelve services.</strong></p>
       <div class="retro-desktop" data-reveal>
         <div class="retro-window">
           <div class="retro-title"><span>▧ architecture_final_FINAL_v7.mmd</span><span aria-hidden="true">_ □ ×</span></div>
@@ -90,8 +60,47 @@ commerce = Diagram(
         <svg class="yay-circle" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M510 578 C270 590 65 570 35 495 C8 410 12 175 38 91 C61 10 238 17 491 20 C746 11 946 15 970 104 C992 197 988 428 963 505 C935 583 706 587 492 576" /></svg>
         <p class="yay-caption">Yay?</p>
       </div>
-      <h2 class="architecture-statement" data-reveal><span>Your architecture diagram</span> <span>should <em>do things</em></span> <span>for you and your agents.</span></h2>
+      <h2 class="architecture-statement" data-reveal><span>Your architecture diagram</span> <span>should <em>do things.</em></span></h2>
     </div>
+  </section>
+
+  <div class="chapter-divider" aria-hidden="true"></div>
+
+  <section class="story-chapter clickable-diagram" id="static-diagram" aria-labelledby="click-title">
+    <div class="chapter-heading" data-reveal>
+      <h2 id="click-title">Have you tried<br /><em>clicking <strong>harder?</strong></em></h2>
+    </div>
+    <figure class="static-flow" data-reveal>
+      <div class="retro-window" role="img" aria-label="A cursor repeatedly clicks the API in a static flowchart connecting the storefront to Postgres. Nothing opens.">
+        <div class="retro-title"><span>▧ catalog.mmd</span><span>_ □ ×</span></div>
+        <div class="flow-canvas">
+          <span>Storefront</span>
+          <i></i>
+          <span>API</span>
+          <i></i>
+          <span>Postgres</span>
+          <div class="flow-pointer"></div>
+          <div class="click-sounds" aria-hidden="true">
+            <b>click</b><b>click</b><b>CLICK!</b>
+          </div>
+        </div>
+        <div class="retro-status">Ready<span>100%</span></div>
+      </div>
+      <figcaption><strong>Still a rectangle.</strong></figcaption>
+    </figure>
+  </section>
+
+  <section class="story-chapter" id="step-into-3d" aria-labelledby="dimension-title">
+    <div class="chapter-heading" data-reveal>
+      <h2 id="dimension-title">Step into <em>3D.</em></h2>
+    </div>
+    <figure class="product-vision isometric-view" data-reveal>
+      <a href="/northwind-walkthrough/">
+        <img src="/assets/northwind-overview.webp" width="3000" height="1900" loading="lazy"
+          alt="Explore Northwind Commerce in Scryr’s isometric view. The storefront connects to nwapi, which connects to Postgres, Redis and Stripe." />
+      </a>
+      <figcaption>Northwind Commerce <span>Local · Isometric view</span></figcaption>
+    </figure>
   </section>
 
   <div class="chapter-divider" aria-hidden="true"></div>
@@ -114,7 +123,10 @@ commerce = Diagram(
     <div data-reveal>
       <img src="/favicon.svg" alt="" width="80" height="80" loading="lazy" />
       <h2 id="ending-title">Try the approach on<br /><em>a system you know.</em></h2>
-      <div class="story-actions"><a class="spell-button" href="/getting-started/">Start locally <span aria-hidden="true">↗</span></a><a class="spell-button" href="https://scryr.app">Log in to Scryr <span aria-hidden="true">↗</span></a></div>
+      <div class="story-actions">
+        <a class="spell-button" href="/getting-started/#1-install-with-homebrew" data-start-path="local">Try it yourself <span aria-hidden="true">↗</span></a>
+        <a class="spell-button spell-button-secondary" href="https://scryr.app" data-start-path="cloud">See the demo <span aria-hidden="true">↗</span></a>
+      </div>
       <p class="ending-license">Open source · MIT licensed · Local-first</p>
       <a class="chapter-link" href="https://github.com/scryr-app/scryr-dev">Explore the source ↗</a>
     </div>
@@ -126,7 +138,7 @@ commerce = Diagram(
     link.addEventListener('click', () => {
       window.posthog?.capture('quick_start_selected', {
         start_path: link.getAttribute('data-start-path'),
-        placement: 'landing_quick_start',
+        placement: link.closest('.map-portal') ? 'landing_hero' : 'landing_ending',
       });
     });
   });

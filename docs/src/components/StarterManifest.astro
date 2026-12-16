@@ -1,0 +1,58 @@
+---
+import { Code } from '@astrojs/starlight/components';
+
+const example = `from scryr import Connection, Diagram, Info, Manifest
+from scryr.types import ProgrammingLanguage, WebFramework
+
+database = Manifest(title="Postgres")
+api = Manifest(
+    identifier="northwind-commerce/api",
+    title="Catalog API",
+    connections=[Connection(target=database)],
+    info=Info(
+        description="Reads product names and prices from Postgres.",
+        languages=[ProgrammingLanguage.python],
+        frameworks=[WebFramework.fastapi],
+        owners="Platform",
+    ),
+)
+
+architecture = Diagram(title="Northwind Commerce", manifests=[api, database])
+`;
+---
+
+<button type="button" class="copy-manifest" data-manifest={example}>Copy index.scry</button>
+<span role="status"></span>
+<details>
+  <summary>View the example</summary>
+  <Code code={example} lang="python" title="index.scry" />
+</details>
+
+<script>
+  const button = document.querySelector<HTMLButtonElement>('.copy-manifest');
+  button?.addEventListener('click', async () => {
+    const status = button.nextElementSibling;
+    if (!status || !button.dataset.manifest) return;
+    try {
+      await navigator.clipboard.writeText(button.dataset.manifest);
+      status.textContent = 'Copied';
+    } catch {
+      status.textContent = 'Select and copy the example below.';
+      status.nextElementSibling?.setAttribute('open', '');
+    }
+  });
+</script>
+
+<style>
+  .copy-manifest {
+    cursor: pointer;
+    padding: .55rem .9rem;
+    border: 1px solid #ba8aff88;
+    border-radius: .35rem;
+    background: #35214e;
+    color: #f4ecff;
+    font: inherit;
+  }
+  .copy-manifest:hover { background: #543076; }
+  [role="status"] { color: var(--sl-color-text-accent); }
+</style>

@@ -18,9 +18,11 @@ export function initStory() {
   const annotationTargets = [...story.querySelectorAll<SVGRectElement>('[data-rectangle-target]')];
   const annotationArrows = [...story.querySelectorAll<SVGPathElement>('.annotation-arrow')];
   const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const compact = window.matchMedia('(max-width: 900px)');
   const events = new AbortController();
   let frame = 0;
   let motion = !preference.matches;
+  let storyRate = 1;
   const clamp = (value: number) => Math.min(1, Math.max(0, value));
   const setProgress = (element: HTMLElement, name: string, value: number) => element.style.setProperty(name, value.toFixed(4));
 
@@ -55,13 +57,14 @@ export function initStory() {
       }
     }
     if (rectanglePunchline && annotationStage) {
+      const drawingDistance = height * .72 / storyRate;
       const stage = annotationStage.getBoundingClientRect();
       const top = rectanglePunchline.getBoundingClientRect().top;
-      const celebration = motion ? clamp(((height * .95 - stage.top) / (height * .72) - .9) / .4) : 1;
+      const celebration = motion ? clamp(((height * .95 - stage.top) / drawingDistance - .9) / .4) : 1;
       setProgress(annotationStage, '--celebration', celebration);
       setProgress(annotationStage, '--yay-writing', clamp(celebration * 2));
       rectangles.forEach((caption, index) => {
-        const progress = motion ? clamp((height * .95 - top) / (height * .72) - index * .22) : 1;
+        const progress = motion ? clamp((height * .95 - top) / drawingDistance - index * .22) : 1;
         const arrival = clamp(progress / .55);
         setProgress(caption, '--arrival', 1 - Math.pow(1 - arrival, 3));
         const writing = clamp(progress / .7);
@@ -89,12 +92,36 @@ export function initStory() {
     schedule();
   }
   function schedule() { if (!frame) frame = requestAnimationFrame(update); }
+  const walkthrough = story.querySelector<HTMLVideoElement>('.api-walkthrough');
+  function updateStoryRate() {
+    storyRate = motion && compact.matches ? 1.2 : 1;
+    story?.style.setProperty('--story-rate', String(storyRate));
+    if (walkthrough) walkthrough.playbackRate = storyRate;
+    schedule();
+  }
+  function syncPlayback() {
+    if (!walkthrough) return;
+    if (motion && walkthrough.classList.contains('is-playing')) {
+      walkthrough.play().catch(() => { /* Native controls remain available if autoplay is blocked. */ });
+    } else {
+      walkthrough.pause();
+    }
+  }
   function setMotion(enabled: boolean) {
     motion = enabled;
     if (!story) return;
     story.dataset.motion = enabled ? 'on' : 'off';
-    schedule();
+    updateStoryRate();
+    syncPlayback();
   }
+  const playbackObserver = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      entry.target.classList.toggle('is-playing', entry.intersectionRatio >= .45);
+      if (entry.target === walkthrough) syncPlayback();
+    }
+  }, { threshold: .45 });
+  story.querySelectorAll('.static-flow, .api-walkthrough').forEach(element => playbackObserver.observe(element));
+
   const observer = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       if (entry.isIntersecting) {
@@ -113,12 +140,14 @@ export function initStory() {
   update();
   const pinObserver = new MutationObserver(() => { fitMap(); update(); });
   pinObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-pages-pinned'] });
+  compact.addEventListener('change', updateStoryRate, { signal: events.signal });
   preference.addEventListener('change', event => setMotion(!event.matches), { signal: events.signal });
   window.addEventListener('scroll', schedule, { passive: true, signal: events.signal });
   window.addEventListener('resize', fitMap, { signal: events.signal });
   document.addEventListener('astro:before-swap', () => {
     events.abort();
     observer.disconnect();
+    playbackObserver.disconnect();
     pinObserver.disconnect();
     cancelAnimationFrame(frame);
   }, { once: true });

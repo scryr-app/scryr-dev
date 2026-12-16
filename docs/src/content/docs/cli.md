@@ -3,17 +3,18 @@ title: CLI reference
 description: Check, format, serve, push, collect, report, query, inspect, and export Scryr manifests.
 ---
 
-Run commands from the repository containing `index.scry`.
+Run these examples from the directory containing a trusted `index.scry`. Start with the [Getting started example](/getting-started/) if you need a file.
 
-## Primary workflows
+## Check and preview local changes
 
 ```sh
-scryr check
 scryr format
 scryr lint --fix
-scryr push
+scryr check
 scryr serve --watch
 ```
+
+The first two commands can change files. Review the diff before committing. Stop the local server with Ctrl+C.
 
 ## Check, format, and lint
 
@@ -33,17 +34,19 @@ Reports lint errors. `scryr lint --fix` applies safe fixes. Existing Ruff config
 
 ## Serve locally
 
+Choose one command. Each starts a server and runs until you stop it.
+
 ```sh
 scryr serve
 scryr serve --watch --port 9000
 scryr serve --no-format --no-open
-scryr serve --server-only --sample mern
+scryr serve --server-only
 ```
 
 `serve` starts the embedded diagram and GraphQL server, waits for readiness, formats and checks the source, uploads the artifact, and opens the browser.
 
 - `--watch`: repeat after source changes.
-- `--server-only`: do not read, format, execute, or upload a local manifest.
+- `--server-only`: start the server without opening a browser or loading a manifest. Use this flag alone, without `--watch`, `--no-format` or `--no-open`.
 - `--no-format`: verify formatting without changing files.
 - `--no-open`: do not launch a browser.
 - `--host`: bind interface; default `127.0.0.1`.
@@ -99,7 +102,7 @@ scryr report tests --manifest api --file test-results/junit.xml \
 scryr report actions --manifest api --event-file workflow-run.json
 ```
 
-Provide a stable run ID and the actual completion timestamp for the suite. The Actions example reads a GitHub `workflow_run` event. Choose the component by public variable, title or identifier. Reporting leaves the diagram unchanged.
+Provide a stable run ID and the actual completion timestamp for the suite. Set `RESULTS_COMPLETED_AT` to an RFC 3339 timestamp. The Actions example reads a GitHub `workflow_run` event. Choose the component by public variable, title or identifier. Reporting leaves the diagram unchanged.
 
 Other report commands accept coverage, dependency snapshots and deployments. Use `scryr report coverage --help`, `scryr report dependencies --help` or `scryr report deployment --help` for their inputs. Each supports `--json` and `--dry-run`.
 
@@ -123,12 +126,12 @@ scryr inspect schema --path index.scry
 
 ## Export
 
-Use `scryr export json` for the generated diagram artifact. For development files, select a [Forge](/forge/).
+Use `scryr export json` for the generated diagram artifact. The following commands use the [Forge example](/forge/) and print the generated files to standard output.
 
 ```sh
-scryr export mise --forge "Developer environment"
-scryr export compose --forge "Developer environment"
-scryr export devcontainer --forge "Developer environment"
+scryr export mise --forge "Catalog development"
+scryr export compose --forge "Catalog development"
+scryr export devcontainer --forge "Catalog development"
 ```
 
 Compose export currently supports PostgreSQL, MongoDB, Redis, MySQL, and MariaDB service tools declared in a `Forge`.

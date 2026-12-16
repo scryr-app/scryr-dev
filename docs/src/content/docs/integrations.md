@@ -21,10 +21,10 @@ A GitHub delivery snapshot records what the workflow reported. Check a service p
 
 ## Source and documentation links
 
-Add the canonical repository and useful documentation or operational links to a manifest:
+Save this as `index.scry` and replace the example URLs with your own. Run `scryr check`, then `scryr serve` and open the API’s Info card.
 
 ```python
-from scryr import Info, Link, Manifest
+from scryr import Diagram, Info, Link, Manifest
 
 api = Manifest(
     title="Public API",
@@ -36,6 +36,7 @@ api = Manifest(
         ],
     ),
 )
+architecture = Diagram(title="Northwind Commerce", manifests=[api])
 ```
 
 These links appear with the block, keeping navigation from architecture to implementation and operations direct.
@@ -53,12 +54,4 @@ The Map reads blocks, child diagrams and source documents through Scryr's GraphQ
 
 ## mise, Docker Compose, and devcontainers
 
-Follow the [Forge guide](/forge/) to declare a developer environment. Review each export before redirecting it to a file. These commands overwrite existing files.
-
-```sh
-scryr export mise --forge "Developer environment" > mise.toml
-scryr export compose --forge "Developer environment" > compose.yaml
-scryr export devcontainer --forge "Developer environment" > devcontainer.json
-```
-
-The outputs are generated from the same typed declaration that components reference on the diagram.
+The [Forge guide](/forge/#inspect-the-outputs) shows how to add a toolchain to the API and preview the three generated files. A manifest with only Info links has no Forge to export.

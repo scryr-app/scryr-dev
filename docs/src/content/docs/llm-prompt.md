@@ -76,4 +76,4 @@ scryr serve --watch
 
 ## Review the result
 
-[Explore the Map](/explore/) and trace one request you know well. Check the direction of each connection against the implementation. Then [add a report](/collectors/) to the component you change most often.
+In the diagram, trace one request you know well. Check the direction of each connection against the implementation. Then [add a report](/collectors/) to the component you change most often.

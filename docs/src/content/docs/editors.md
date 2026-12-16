@@ -3,7 +3,7 @@ title: Editor highlighting
 description: Treat .scry files as Python in VS Code, Zed, Neovim, JetBrains IDEs, and Ruff.
 ---
 
-Because `.scry` uses Python syntax, associate the extension with Python in your editor.
+Associate `*.scry` with Python for syntax highlighting. Merge the settings below into your existing configuration. Run [`scryr check`](/cli/#scryr-check) from the project root to validate imports, types and diagram references.
 
 ## VS Code
 
@@ -17,7 +17,7 @@ Add a workspace setting:
 }
 ```
 
-Install or enable the official Python extension for syntax highlighting, language services, and completions.
+For completions, enable the Python extension and select an interpreter with the Scryr SDK installed. The CLI manages its own Python environment by default.
 
 ## Zed
 

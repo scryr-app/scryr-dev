@@ -17,8 +17,8 @@ const connections = [
 <section class="map-portal" id="the-map" aria-labelledby="product-title">
   <div class="portal-stage">
     <div class="portal-nebula" aria-hidden="true"></div>
-    <div class="map-camera" aria-hidden="true">
-      <div class="map-world">
+    <div class="map-camera">
+      <a class="map-world" href="https://scryr.app" aria-label="Open the interactive Scryr demo" data-cloud-entry="hero">
         <div class="map-region"></div>
         <svg class="map-connections" viewBox="0 0 1100 700" fill="none">
           <defs><marker id="portal-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M2 1 L8 5 L2 9" fill="none" stroke="#dab0ff" stroke-width="1.6" stroke-linejoin="round" /></marker></defs>
@@ -43,14 +43,18 @@ const connections = [
             <footer><span class="block-tools">{block.tools}</span><span class="block-links"><b>Docs</b><b>Source</b></span></footer>
           </div>
         </div>)}
-      </div>
+      </a>
     </div>
     <div class="portal-shade" aria-hidden="true"></div>
     <div class="portal-copy">
       <div class="scryr-sigil"><ScryrLogo /></div>
       <h1 id="product-title" tabindex="-1">Scryr</h1>
       <p class="portal-tagline">Actionable Architecture</p>
-      <div class="story-actions"><a class="spell-button" href="https://scryr.app" data-cloud-entry="hero">Enter the World <span aria-hidden="true">↗</span></a><a class="quiet-link" href="#old-magic">Discover why <span aria-hidden="true">↓</span></a></div>
+      <div class="story-actions">
+        <a class="spell-button" href="/getting-started/#1-install-with-homebrew" data-start-path="local">Try it yourself <span aria-hidden="true">↗</span></a>
+        <a class="spell-button spell-button-secondary" href="https://scryr.app" data-start-path="cloud" data-cloud-entry="hero">See the demo <span aria-hidden="true">↗</span></a>
+        <a class="quiet-link" href="#old-magic">Discover why <span aria-hidden="true">↓</span></a>
+      </div>
     </div>
     <div class="portal-discovery"><h2>Add a dimension<br />to <em>diagnose</em></h2></div>
     <div class="portal-caption"><span>Scroll to change your perspective <b aria-hidden="true">↓</b></span></div>
@@ -58,10 +62,12 @@ const connections = [
 </section>
 
 <script is:inline>
-  document.querySelector('[data-cloud-entry="hero"]')?.addEventListener('click', () => {
-    window.posthog?.capture('cloud_app_opened', {
-      placement: 'landing_hero',
-      destination_type: 'hosted_app',
+  document.querySelectorAll('[data-cloud-entry="hero"]').forEach((link) => {
+    link.addEventListener('click', () => {
+      window.posthog?.capture('cloud_app_opened', {
+        placement: 'landing_hero',
+        destination_type: 'hosted_app',
+      });
     });
   });
 </script>

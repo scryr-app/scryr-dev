@@ -1,111 +1,92 @@
 ---
-import { Code } from 'astro:components';
-import SchemaLanguages from './SchemaLanguages.astro';
-const forgeCode = `from scryr import Forge
-
-local = Forge(
-    identifier="Developer environment",
-    tools={"python": "3.14", "postgres": "17"},
-    tasks={"test": "pytest"},
-)`;
+const diagnosisCards = [
+  {
+    title: 'Which tests failed?',
+    image: 'tests',
+    alt: 'Northwind API Tests card with 40 passed, 2 failed, 3 errors and 3 skipped. The inventory mismatch and checkout total mismatch are listed under Needs attention.',
+    description: 'Scan JUnit reports for failures, errors and skipped tests. Open a failing test to read its message and output.',
+    href: '/tests/',
+    link: 'Collect JUnit results',
+  },
+  {
+    title: 'Is traffic reaching the API?',
+    image: 'metrics',
+    alt: 'Northwind API Metrics card with Prometheus charts for request rate, latency, observed requests and HTTP errors.',
+    description: 'The Metrics card shows 122 catalog requests and no HTTP 5xx responses. Check the response body next. A successful request can still return an empty list.',
+    href: '/metrics/',
+    link: 'Connect metrics',
+  },
+  {
+    title: 'Can you reproduce it locally?',
+    image: 'runtime',
+    alt: 'Runtime shows the local Northwind API and storefront side by side, both returning HTTP 200.',
+    description: 'Both local probes return HTTP 200. Open the storefront and repeat the catalog request to see whether the empty result also occurs locally.',
+    href: '/runtime/',
+    link: 'Use Runtime',
+  },
+];
 ---
 
 <section class="story-chapter feature-chapter" id="the-signal" aria-labelledby="signal-title">
   <div class="chapter-heading" data-reveal>
-    <h2 id="signal-title">Find the service.<br /><em>Follow the context.</em></h2>
-    <p>Follow a request from the storefront to the API. Open Info to find the owner and source,<br />then enter a child diagram to see how the catalog works.</p>
+    <h2 id="signal-title">What’s inside<br /><em>the API?</em></h2>
   </div>
   <div class="feature-explore">
     <figure class="product-vision" data-reveal>
-      <a href="https://scryr.app" aria-label="Open Scryr"><img src="/assets/scryr-product-map.png" alt="Scryr’s Northwind Commerce diagram: API connected to Redis, Stripe, and the web app, with Info cards and Docs and Source links" width="1440" height="900" loading="lazy" /></a>
-      <figcaption>Northwind Commerce in Scryr<span>Connected services with their Info cards visible.</span></figcaption>
+      <video
+        class="api-walkthrough"
+        poster="/assets/northwind-api-start.webp"
+        width="1500"
+        height="950"
+        preload="metadata"
+        muted
+        loop
+        playsinline
+        controls
+        aria-label="Zoom into nwapi in Northwind Commerce and open Northwind Catalog Internals to see Catalog Endpoint connected to Product Catalog."
+      >
+        <source media="(max-width: 600px)" src="/assets/northwind-api-mobile.mp4" type="video/mp4" />
+        <source src="/assets/northwind-api.mp4" type="video/mp4" />
+      </video>
+      <figcaption>Northwind Catalog Internals<span>Inside the Northwind Commerce API</span></figcaption>
     </figure>
     <div class="feature-side" data-reveal>
-      <h3>Review the model as you edit.</h3>
-      <p>Check types and diagram references, then open the local diagram. Watch mode rebuilds it when your manifest changes.</p>
-      <div class="terminal-spell">
-        <div class="panel-label"><span>Local development</span><span>terminal</span></div>
-        <pre><code><span>$</span> scryr check
-<span>$</span> scryr serve --watch</code></pre>
-      </div>
-      <a class="chapter-link" href="/explore/">Explore the Map <span aria-hidden="true">↗</span></a>
+      <h3>Go one layer deeper</h3>
+      <p>Open Child Diagrams. Select <strong>Enter the Diagram</strong> on Northwind Catalog Internals to see how Catalog Endpoint reads from Product Catalog.</p>
+      <a class="chapter-link" href="/northwind-walkthrough/">Follow the Northwind walkthrough <span aria-hidden="true">↗</span></a>
     </div>
   </div>
 </section>
 
 <section class="story-chapter feature-chapter" id="evidence" aria-labelledby="evidence-title">
   <div class="chapter-heading" data-reveal>
-    <h2 id="evidence-title">A catalog test failed.<br /><em>Where do you look?</em></h2>
-    <p>Open Tests on the API. Check the revision, find the failing case and read its output without leaving the diagram.</p>
+    <h2 id="evidence-title">Production is down.<br /><em>Can your diagram help?</em></h2>
   </div>
-  <div class="feature-evidence">
-    <article>
-      <div class="feature-evidence-copy" data-reveal>
-        <h3>Bring a result into the Map.</h3>
-        <p>Point a JUnit collector at the XML your test runner already writes. Collect it after each run, even when the suite fails.</p>
-        <a class="chapter-link" href="/tests/">Try the failing test <span aria-hidden="true">↗</span></a>
-      </div>
-      <figure class="catalog-result" data-reveal>
-        <figcaption>Catalog API <span>Example report</span></figcaption>
-        <div class="catalog-counts"><strong>1 passed</strong><strong>1 failed</strong></div>
-        <div class="catalog-track" aria-hidden="true"></div>
-        <p><code>find_product</code></p>
-        <p>Expected product 42. Received an empty list.</p>
-      </figure>
-    </article>
-  </div>
-  <div class="feature-outputs">
-    <p data-reveal><strong>Is staging different?</strong>Compare the same diagram across deployments.<br /><a class="chapter-link" href="/environments/">Compare environments ↗</a></p>
-    <p data-reveal><strong>Is traffic reaching the API?</strong>Read request rates and latency from Prometheus.<br /><a class="chapter-link" href="/metrics/">Connect metrics ↗</a></p>
-    <p data-reveal><strong>Can I reproduce it locally?</strong>Start a service, probe it and inspect its logs.<br /><a class="chapter-link" href="/runtime/">Use Runtime ↗</a></p>
+  <div class="diagnosis-cards">
+    {diagnosisCards.map(({ title, image, alt, description, href, link }) => (
+      <article data-reveal>
+        <div class="diagnosis-copy">
+          <h3>{title}</h3>
+          <p>{description}</p>
+          <a class="chapter-link" href={href}>{link} <span aria-hidden="true">↗</span></a>
+        </div>
+        <a class="diagnosis-capture" href={`/assets/northwind-${image}.webp`} aria-label={`Enlarge the Northwind ${image} screenshot`}>
+          <img src={`/assets/northwind-${image}.webp`} alt={alt} width="1500" height="950" loading="lazy" />
+        </a>
+      </article>
+    ))}
   </div>
 </section>
 
-<section class="story-chapter feature-chapter" id="the-revelation" aria-labelledby="revelation-title">
+<section class="story-chapter feature-chapter environment-chapter" id="compare-environments" aria-labelledby="compare-title">
   <div class="chapter-heading" data-reveal>
-    <h2 id="revelation-title">A service is more<br />than <em>its name.</em></h2>
-    <p>Describe each service with typed metadata.<br />Reuse the same architecture model in your own tools.</p>
+    <h2 id="compare-title">It passed in staging.<br /><em>What did production test?</em></h2>
+    <p>Northwind’s Staging suite passed all 36 API tests. Prod passed five smoke tests. Compare the two to see which behaviors still need a closer look.</p>
+    <a class="comparison-capture" href="/assets/northwind-comparison.webp">
+      <img src="/assets/northwind-comparison.webp" width="1500" height="1200" loading="lazy" alt="Scryr compares five passing Northwind production smoke tests with 36 passing staging tests, including domain and observability suites." />
+    </a>
+    <a class="chapter-link" href="/northwind-walkthrough/#compare-deployments">Compare Northwind deployments <span aria-hidden="true">↗</span></a>
   </div>
-  <div class="feature-evidence">
-    <article>
-      <div class="feature-evidence-copy" data-reveal>
-        <h3>What can your tools build from it?</h3>
-        <p>One schema. Seven languages. Bring Scryr’s typed model into your own tools.</p>
-        <a class="chapter-link" href="/code-generation/">Generate code from the model <span aria-hidden="true">↗</span></a>
-      </div>
-      <div class="feature-example" data-reveal>
-        <SchemaLanguages overview />
-      </div>
-    </article>
-  </div>
-</section>
-
-<section class="story-chapter feature-chapter" id="the-forge" aria-labelledby="forge-title">
-  <div class="chapter-heading" data-reveal>
-    <h2 id="forge-title">Declare the tools.<br /><em>Export the setup.</em></h2>
-    <p>A Forge keeps tool versions and tasks in your architecture manifest.<br />Generate the files a developer needs to work on the system.</p>
-  </div>
-  <div class="feature-forge">
-    <div class="grimoire" data-reveal>
-      <div class="panel-label"><span>Developer environment</span><span>index.scry</span></div>
-      <Code code={forgeCode} lang="python" theme="github-dark" />
-    </div>
-    <div class="terminal-spell" data-reveal>
-      <div class="panel-label"><span>From the same Forge</span><span>terminal</span></div>
-      <pre><code><span>$</span> scryr export mise \
-    --forge "Developer environment" &gt; mise.toml
-<span>$</span> scryr export compose \
-    --forge "Developer environment" &gt; compose.yaml
-<span>$</span> scryr export devcontainer \
-    --forge "Developer environment" &gt; devcontainer.json</code></pre>
-    </div>
-  </div>
-  <div class="feature-outputs">
-    <p data-reveal><strong>mise.toml</strong>Tool versions and runnable tasks.</p>
-    <p data-reveal><strong>compose.yaml</strong>Local services, including PostgreSQL and Redis.</p>
-    <p data-reveal><strong>devcontainer.json</strong>A container workspace with editor extensions.</p>
-  </div>
-  <a class="chapter-link" href="/integrations/#mise-docker-compose-and-devcontainers">Build your development environment <span aria-hidden="true">↗</span></a>
 </section>
 
 <div class="chapter-divider" aria-hidden="true"></div>
@@ -122,64 +103,28 @@ local = Forge(
 </script>
 
 <style is:global>
-  .scryr-story .feature-chapter { padding-block: clamp(7rem, 14vw, 12rem); border-top: 1px solid #b889d922; background: radial-gradient(ellipse at 65% 45%, #66438518, transparent 70%); }
-  .scryr-story .feature-chapter .chapter-heading::after { content: ''; display: block; width: 7rem; height: 1px; margin: 2.5rem auto 0; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
-  .scryr-story #the-signal .chapter-heading::after,
-  .scryr-story #the-forge .chapter-heading::after { content: none; }
+  .scryr-story .feature-chapter { padding-block: clamp(5rem, 10vw, 9rem); border-top: 1px solid #b889d922; background: radial-gradient(ellipse at 65% 45%, #66438518, transparent 70%); }
   .scryr-story .feature-chapter h2 { font-size: clamp(2.4rem, 4.5vw, 4.2rem); }
-  .scryr-story .feature-chapter .chapter-heading > p:not(.eyebrow) { max-width: 760px; margin-inline: auto; font-size: .9rem; }
-  .feature-explore, .feature-forge, .feature-evidence { display: grid; gap: clamp(3rem, 6vw, 5rem); margin-top: clamp(4rem, 7vw, 6rem); }
-  .feature-explore { grid-template-columns: 1.6fr 1fr; align-items: center; }
-  .feature-forge { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .feature-evidence { gap: clamp(5rem, 10vw, 9rem); }
-  .feature-side, .feature-example, .feature-evidence-copy { min-width: 0; }
+  .scryr-story .feature-chapter .chapter-heading > p { max-width: 760px; margin-inline: auto; font-size: .9rem; }
+  .feature-explore, .diagnosis-cards { display: grid; gap: clamp(1.5rem, 4vw, 3rem); margin-top: clamp(3rem, 6vw, 5rem); }
+  .api-walkthrough { display: block; width: 100%; height: auto; }
+  .feature-explore { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: center; }
+  .comparison-capture { display: block; max-width: 52rem; margin: 2.5rem auto 0; }
+  .comparison-capture img { display: block; width: 100%; height: auto; border-radius: .5rem; }
+  .diagnosis-cards { gap: clamp(4rem, 8vw, 7rem); }
+  .diagnosis-cards article { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: center; gap: clamp(2rem, 5vw, 4rem); }
   .scryr-story .feature-chapter h3 { font-size: 1.15rem; line-height: 1.5; }
-  .scryr-story .feature-side > p, .scryr-story .feature-evidence-copy > p { color: #c4b6d2; font-size: .9rem; line-height: 1.9; margin-top: 1rem; }
-  .scryr-story .feature-chapter .terminal-spell { position: relative; min-width: 0; margin-top: 2rem; }
-  .scryr-story .feature-chapter pre { font-size: .78rem; line-height: 1.9; padding: 1.25rem; }
-  .scryr-story .feature-evidence article { display: grid; grid-template-columns: .85fr 1.15fr; align-items: center; gap: clamp(3rem, 6vw, 5rem); }
-  .scryr-story .feature-evidence article + article { padding-top: clamp(5rem, 10vw, 9rem); }
-  .scryr-story .feature-example .terminal-spell { margin-top: 0; }
-  .scryr-story .feature-evidence .feature-note { margin-top: 1.25rem; font-size: .72rem; color: var(--muted); }
-  .scryr-story .feature-forge .terminal-spell { margin-top: 0; }
-  .scryr-story .feature-forge :is(.grimoire, .terminal-spell) { border: 1px solid #ba974a44; border-radius: 8px; }
-  .scryr-story .feature-forge .grimoire { border-color: #ba974a44; background: #0c0a12; box-shadow: none; }
-  .scryr-story .feature-forge :is(.grimoire, .terminal-spell)::before { content: ''; position: absolute; top: 0; left: 15%; right: 15%; height: 1px; background: linear-gradient(90deg, transparent, #e7c77c, transparent); box-shadow: 0 0 18px #e7c77c55; }
-  .scryr-story .feature-forge .grimoire .panel-label { border-color: #ba974a33; color: var(--gold); }
-  .scryr-story .catalog-result { margin: 0; padding: clamp(1.25rem, 4vw, 2.5rem); border: 1px solid #b58cda55; border-radius: .7rem; background: linear-gradient(135deg, #251a33, #100e1b); text-align: left; }
-  .scryr-story .catalog-result figcaption, .catalog-counts { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .5rem; }
-  .scryr-story .catalog-result figcaption { color: var(--gold); font-size: 1.1rem; }
-  .scryr-story .catalog-result figcaption span { color: var(--muted); font-size: .75rem; }
-  .catalog-counts { margin-top: 2rem; color: #8ee5c6; }
-  .catalog-counts strong:last-child { color: #ffa396; }
-  .catalog-track { margin: .7rem 0 1.6rem; height: .55rem; border-radius: 1rem; background: linear-gradient(to right, #8ee5c6 49.5%, transparent 49.5% 50.5%, #ffa396 50.5%); }
-  .scryr-story .catalog-result p { font-size: .9rem; line-height: 1.8; }
-  .feature-outputs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3rem; margin-top: 3rem; }
-  .scryr-story .feature-outputs p { font-size: .78rem; color: var(--muted); line-height: 1.8; }
-  .feature-outputs strong { display: block; margin-bottom: .3rem; color: var(--gold); font-weight: 500; }
-  @media (prefers-reduced-motion: no-preference) {
-    .scryr-story.is-ready[data-motion='on'] .feature-chapter .chapter-heading.is-visible::after { animation: feature-rule-arrive 1.3s ease both; }
-    .scryr-story.is-ready[data-motion='on'] .feature-chapter [data-reveal].is-visible .terminal-spell pre,
-    .scryr-story.is-ready[data-motion='on'] .feature-chapter .terminal-spell.is-visible pre { animation: feature-terminal-arrive 1.2s .2s cubic-bezier(.2,.7,.2,1) both; }
-    .scryr-story.is-ready[data-motion='on'] .feature-chapter [data-reveal].is-visible .terminal-spell::after,
-    .scryr-story.is-ready[data-motion='on'] .feature-chapter .terminal-spell.is-visible::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(110deg, transparent 35%, #e7c77c0d 50%, transparent 65%); animation: feature-terminal-sheen 1.8s .25s ease-out both; }
-    .scryr-story.is-ready[data-motion='on'] .feature-outputs p.is-visible { animation: feature-output-arrive .8s var(--stagger, 0ms) ease-out both; }
-    @media (min-width: 901px) {
-      .scryr-story.is-ready[data-motion='on'] .feature-explore .product-vision { transform: perspective(1400px) rotateY(calc((.5 - var(--progress, .5)) * -9deg)) translateY(calc((.5 - var(--progress, .5)) * -35px)); }
-      .scryr-story.is-ready[data-motion='on'] .feature-forge .grimoire { transform: perspective(1400px) rotateY(calc((.5 - var(--progress, .5)) * 8deg)); }
-    }
+  .scryr-story .feature-side > p, .scryr-story .diagnosis-cards p { color: #c4b6d2; font-size: .9rem; line-height: 1.8; }
+  .scryr-story .feature-side > p { margin-top: 1rem; }
+  .diagnosis-capture { display: grid; place-items: center; width: 100%; grid-area: 1 / 1; aspect-ratio: 1500 / 950; background: #1b2e36; border: 1px solid #b58cda55; border-radius: .5rem; overflow: hidden; }
+  .diagnosis-capture img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .scryr-story .diagnosis-copy p { margin-top: 1rem; }
+  .scryr-story .diagnosis-cards .chapter-link { margin-top: 1rem; }
+  @media (max-width: 950px) {
+    .diagnosis-cards article { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
   }
-  @keyframes feature-rule-arrive { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
-  @keyframes feature-terminal-arrive { from { clip-path: inset(0 0 100% 0); opacity: .3; } to { clip-path: inset(0); opacity: 1; } }
-  @keyframes feature-terminal-sheen { from { transform: translateX(-100%); opacity: 0; } 30% { opacity: 1; } to { transform: translateX(100%); opacity: 0; } }
-  @keyframes feature-output-arrive { from { transform: translateY(15px); } to { transform: translateY(0); } }
-  @media (max-width: 1000px) {
-    .feature-explore { grid-template-columns: 1fr; }
-  }
-  @media (max-width: 720px) {
-    .scryr-story .feature-chapter { padding-block: 5rem; }
-    .feature-explore, .feature-forge, .feature-evidence { margin-top: 3rem; }
-    .feature-forge, .feature-outputs, .scryr-story .feature-evidence article { grid-template-columns: 1fr; gap: 2.5rem; }
-    .scryr-story .feature-chapter pre { font-size: .72rem; }
+  @media (max-width: 760px) {
+    .api-walkthrough { display: block; width: 100%; height: auto; }
+  .feature-explore { grid-template-columns: 1fr; }
   }
 </style>
