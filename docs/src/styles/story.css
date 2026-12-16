@@ -312,6 +312,30 @@ body:has(.scryr-story) { overflow-x: clip; }
   .scryr-story .yay-caption { clip-path: none !important; }
 }
 
+.scryr-story .isometric-view {
+  max-width: 1060px;
+  margin: clamp(2rem, 5vw, 4rem) auto 0;
+  transform-origin: center 65%;
+}
+.scryr-story .isometric-view figcaption { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+@media (prefers-reduced-motion: no-preference) {
+  .scryr-story.is-ready[data-motion='on'] .isometric-view.is-visible {
+    animation: lift-map 1.6s cubic-bezier(.2,.7,.2,1) both;
+  }
+  .scryr-story.is-ready[data-motion='on'] .is-visible #dimension-title em {
+    display: inline-block;
+    animation: lift-type 1.1s .25s cubic-bezier(.2,.75,.25,1.25) both;
+  }
+}
+@keyframes lift-map {
+  from { transform: perspective(1400px) rotateX(48deg) rotateZ(-5deg) scale(.78); }
+  to { transform: perspective(1400px) rotateX(0) rotateZ(0) scale(1); }
+}
+@keyframes lift-type {
+  from { transform: perspective(8em) rotateX(80deg) translateY(.3em); }
+  to { transform: none; text-shadow: 0 .03em #bf8d4b, 0 .06em #89552f, 0 .09em #583249, 0 .15em .4em #dba65255; }
+}
+
 .scryr-story .static-flow { max-width: 780px; margin: 3rem auto 4rem; text-align: center; }
 .static-flow .flow-canvas {
   position: relative;
