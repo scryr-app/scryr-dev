@@ -881,6 +881,10 @@ For targeted maintenance, see deploy:* tasks and CONTRIBUTING.md.
 GUIDE
 """
 
+[tasks."deploy:check-auth"]
+description = "Require an explicit production auth mode in the selected release"
+run = "mise run internal:deploy:process check-auth"
+
 [tasks."deploy:cloud"]
 description = "Build, migrate Turso, deploy Fly, then Vercel production; requires configured cloud credentials"
 run = "mise run internal:deploy:process deploy"
@@ -1277,7 +1281,7 @@ PYTHON
 [tasks."internal:deploy:process"]
 description = "Shared provider operations and deployment preflight"
 hide = true
-usage = "arg \"<action>\" { choices \"docker\" \"ui\" \"embed\" \"secrets\" \"turso\" \"fly\" \"vercel\" \"deploy\" }"
+usage = "arg \"<action>\" { choices \"check-auth\" \"docker\" \"ui\" \"embed\" \"secrets\" \"turso\" \"fly\" \"vercel\" \"deploy\" }"
 run = '''
 python - "$usage_action" <<'PYTHON'
 """Cloud deployment uses the same Rust schema as local SQLite."""
@@ -1313,7 +1317,7 @@ def run(*args, **kwargs):
 
 
 def cloud_auth_mode():
-    auth = os.environ.get("SCRYR_CLOUD_AUTH_MODE") or "clerk"
+    auth = os.environ.get("SCRYR_CLOUD_AUTH_MODE")
     if auth not in ("clerk", "demo"):
         raise SystemExit("SCRYR_CLOUD_AUTH_MODE must be clerk or demo")
     return auth
@@ -1372,6 +1376,9 @@ def secrets():
 
 def main(action):
     rust = tomllib.loads((ROOT / "mise.toml").read_text())["tools"]["rust"]["version"]
+    if action == "check-auth":
+        cloud_auth_mode()
+        return
     if action == "docker":
         run(
             "docker",
@@ -1428,8 +1435,8 @@ def main(action):
             f"RUST_VERSION={rust}",
         )
     elif action == "vercel":
-        require("VERCEL_TOKEN", "VERCEL_ORG_ID", "VERCEL_PROJECT_ID")
         env = cloud_ui_env()
+        require("VERCEL_TOKEN", "VERCEL_ORG_ID", "VERCEL_PROJECT_ID")
         token = os.environ["VERCEL_TOKEN"]
         run(
             "vercel",
@@ -1456,14 +1463,14 @@ def main(action):
         )
     elif action == "deploy":
         # Validate everything before the first remote write.
+        fly_keys()
+        cloud_ui_env()
         require(
             "FLY_API_TOKEN",
             "VERCEL_TOKEN",
             "VERCEL_ORG_ID",
             "VERCEL_PROJECT_ID",
         )
-        fly_keys()
-        cloud_ui_env()
         run("mise", "run", "deploy:build")
         main("turso")
         main("fly")
@@ -2307,6 +2314,15 @@ class AutomationTests(unittest.TestCase):
                 cloud.main("deploy")
             run.assert_not_called()
 
+    def test_production_requires_explicit_auth_before_remote_calls(self):
+        for mode in (None, "", "local", "typo"):
+            values = {} if mode is None else {"SCRYR_CLOUD_AUTH_MODE": mode}
+            with self.subTest(mode=mode), patch.dict(os.environ, values, clear=True), patch.object(cloud, "run") as run:
+                for action in ("check-auth", "deploy", "fly", "vercel", "secrets", "embed", "ui"):
+                    with self.assertRaisesRegex(SystemExit, "SCRYR_CLOUD_AUTH_MODE"):
+                        cloud.main(action)
+                run.assert_not_called()
+
     def test_cloud_deploy_migrates_before_fly_and_vercel(self):
         keys = [
             "FLY_API_TOKEN",
@@ -2322,6 +2338,7 @@ class AutomationTests(unittest.TestCase):
         ]
         values = {key: "configured" for key in keys}
         values.update(
+            SCRYR_CLOUD_AUTH_MODE="clerk",
             CLOUD_GRAPHQL_URL="https://example.fly.dev/graphql",
             TURSO_DATABASE_URL="libsql://example.turso.io",
         )

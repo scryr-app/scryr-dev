@@ -329,6 +329,12 @@ credentials, deployment requires `FLY_API_TOKEN`, `FLY_APP`, `CLOUD_GRAPHQL_URL`
 `CORS_ALLOWED_ORIGINS`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID`.
 CORS must include the exact Vercel frontend origin.
 
+Set `SCRYR_CLOUD_AUTH_MODE` explicitly to `demo` or `clerk` for deployment.
+Set the same variable in GitHub’s `production` environment. Use a release tag
+that includes the `deploy:check-auth` task. Older tags fail before deployment. The Fly configuration deliberately rejects
+startup without the mode override supplied by `deploy:fly`. Keep Vercel’s
+production `VITE_SCRYR_AUTH_MODE` in sync for automatic builds.
+
 In GitHub Actions, run **Deploy cloud** with the versioned release tag. The
 workflow checks out and validates that tag, then deploys using the `production`
 environment. To run the same stages locally, check out the tag, fetch main

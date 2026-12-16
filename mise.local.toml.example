@@ -5,7 +5,7 @@ TURSO_AUTH_TOKEN = ""
 CLERK_SECRET_KEY = ""
 VITE_CLERK_PUBLISHABLE_KEY = ""
 # Set to "demo" to serve only the designated public organization in read-only mode.
-SCRYR_CLOUD_AUTH_MODE = "clerk"
+SCRYR_CLOUD_AUTH_MODE = "" # Required for deployment: "demo" or "clerk"
 DEMO_ORG_ID = ""
 DEMO_SESSION_SECRET = "" # Generate independently with openssl rand -hex 32
 TURNSTILE_HOSTNAME = "" # Hostname of the Map frontend, without scheme or port
