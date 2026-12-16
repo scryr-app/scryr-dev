@@ -15,7 +15,7 @@ Canonical links:
 - Source: https://github.com/scryr-app/scryr-dev
 
 Choose a quick start:
-- Cloud: log in at https://scryr.app, open a sample architecture, and edit it in the hosted app. No installation is required.
+- Cloud: explore the demo at https://scryr.app without signing in.
 - Open source (OSS): install with Homebrew, try a small diagram in an empty folder, and then add `index.scry` to your own repository.
 
 Install the open-source CLI:

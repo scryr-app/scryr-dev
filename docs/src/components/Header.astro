@@ -9,12 +9,9 @@ const { siteTitleHref } = Astro.locals.starlightRoute;
   <PageMenu />
   <a class="toolbar-brand" href={siteTitleHref} aria-label="Scryr home"><span class="toolbar-mark"><ScryrLogo /></span><span class="toolbar-wordmark">Scryr</span></a>
   <div class="toolbar-search"><Search /></div>
-  <nav aria-label="Main navigation">
-    <a href="/getting-started/" data-nav-label="Getting Started">Getting Started</a>
-    <a class="github" href="https://github.com/scryr-app/scryr-dev" data-nav-label="GitHub" aria-label="GitHub">
-      <Icon name="github" size="1.6rem" />
-    </a>
-  </nav>
+  <a class="github" href="https://github.com/scryr-app/scryr-dev" data-nav-label="GitHub" aria-label="GitHub">
+    <Icon name="github" size="1.6rem" />
+  </a>
 </div>
 
 <script is:inline>
@@ -37,11 +34,8 @@ const { siteTitleHref } = Astro.locals.starlightRoute;
   .toolbar-search { position: absolute; left: 50%; top: 50%; display: flex; transform: translate(-50%, -50%); }
   .toolbar-search :global(site-search) { display: block; width: clamp(13rem, 20vw, 20rem); }
   .toolbar-search :global(button[data-open-modal]) { width: 100%; max-width: none; }
-  nav { display: flex; align-items: center; gap: 1.25rem; margin-left: auto; }
-  nav a { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.35rem; color: #eadff5; font-size: var(--sl-text-sm); font-weight: 500; text-decoration: none; }
-  nav a:hover { color: white; }
-  nav .github { justify-content: center; width: 2.35rem; color: white; }
-  nav .github:hover { color: #d5b7f5; }
+  .github { display: grid; place-items: center; margin-left: auto; width: 2.35rem; height: 2.35rem; color: white; }
+  .github:hover { color: #d5b7f5; }
   a:focus-visible { outline: 2px solid #e7c77c; outline-offset: 4px; }
   @media (max-width: 1040px) {
     .toolbar-search { position: static; flex: none; transform: none; }
@@ -53,12 +47,8 @@ const { siteTitleHref } = Astro.locals.starlightRoute;
   @media (max-width: 560px) {
     .toolbar-wordmark { display: none; }
     .scryr-toolbar { gap: .2rem; }
-    nav { gap: .75rem; }
-    nav a { font-size: .8rem; }
   }
   @media (max-width: 380px) {
     .toolbar-mark { --mark-size: 23px; }
-    nav { gap: .5rem; }
-    nav a { font-size: .73rem; }
   }
 </style>
