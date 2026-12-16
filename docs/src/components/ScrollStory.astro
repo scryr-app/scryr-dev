@@ -60,7 +60,7 @@ commerce = Diagram(
         <svg class="yay-circle" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M510 578 C270 590 65 570 35 495 C8 410 12 175 38 91 C61 10 238 17 491 20 C746 11 946 15 970 104 C992 197 988 428 963 505 C935 583 706 587 492 576" /></svg>
         <p class="yay-caption">Yay?</p>
       </div>
-      <h2 class="architecture-statement" data-reveal><span>Your architecture diagram</span> <span>should <em>do things</em></span> <span>for you and your agents.</span></h2>
+      <h2 class="architecture-statement" data-reveal><span>Your architecture diagram</span> <span>should <em>do things.</em></span></h2>
     </div>
   </section>
 
@@ -68,8 +68,7 @@ commerce = Diagram(
 
   <section class="story-chapter clickable-diagram" id="static-diagram" aria-labelledby="click-title">
     <div class="chapter-heading" data-reveal>
-      <h2 id="click-title">Why can’t a software diagram<br /><em>actually do something?</em></h2>
-      <p>The catalog is empty. Who owns the API?</p>
+      <h2 id="click-title">Have you tried<br /><em>clicking <strong>harder?</strong></em></h2>
     </div>
     <figure class="static-flow" data-reveal>
       <div class="retro-window" role="img" aria-label="A cursor repeatedly clicks the API in a static flowchart connecting the storefront to Postgres. Nothing opens.">
@@ -81,25 +80,20 @@ commerce = Diagram(
           <i></i>
           <span>Postgres</span>
           <div class="flow-pointer"></div>
+          <div class="click-sounds" aria-hidden="true">
+            <b>click</b><b>click</b><b>CLICK!</b>
+          </div>
         </div>
         <div class="retro-status">Ready<span>100%</span></div>
       </div>
-      <figcaption>Still a rectangle.</figcaption>
-    </figure>
-    <div class="chapter-heading" data-reveal>
-      <p>Now open <code>nwapi</code> in Scryr to see who owns it, what it runs on, and where its code lives.</p>
-    </div>
-    <figure class="click-example" data-reveal>
-      <button type="button" aria-expanded="false" aria-controls="api-details" class="inspect-api">
-        <img src="/assets/northwind-overview.webp" width="1500" height="950" alt="Northwind Commerce with the nwapi block connected to the storefront, Stripe, PostgreSQL, and Redis" loading="lazy" />
-        <span>Open nwapi ↗</span>
-      </button>
-      <div id="api-details" hidden>
-        <img src="/assets/northwind-info.webp" width="1500" height="950" alt="The expanded nwapi Info card with the API owner, stack, and source links" loading="lazy" />
-        <button type="button" class="return-to-map">← Back to diagram</button>
-      </div>
+      <figcaption>
+        <strong>Still a rectangle.</strong>
+        <span>Please contact your diagram administrator.</span>
+      </figcaption>
     </figure>
   </section>
+
+  <div class="chapter-divider" aria-hidden="true"></div>
 
   <section class="story-chapter spell-chapter" id="the-spell" aria-labelledby="spell-title">
     <div class="chapter-sticky">
@@ -143,19 +137,4 @@ commerce = Diagram(
 <script>
   import { initStory } from '../scripts/story';
   initStory();
-
-  const openApi = document.querySelector<HTMLButtonElement>('.inspect-api');
-  const details = document.querySelector<HTMLElement>('#api-details');
-  const back = document.querySelector<HTMLButtonElement>('.return-to-map');
-  if (openApi && details && back) {
-    function showDetails(expanded: boolean) {
-      if (!openApi || !details || !back) return;
-      openApi.hidden = expanded;
-      details.hidden = !expanded;
-      openApi.setAttribute('aria-expanded', String(expanded));
-      (expanded ? back : openApi).focus({ preventScroll: true });
-    }
-    openApi.addEventListener('click', () => showDetails(true));
-    back.addEventListener('click', () => showDetails(false));
-  }
 </script>

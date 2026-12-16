@@ -92,7 +92,7 @@ body:has(.scryr-story) { overflow-x: clip; }
 .scryr-story .chapter-heading > p:not(.eyebrow) { max-width: 700px; margin: 1.6rem auto 0; color: var(--muted); font-size: .92rem; }
 .scryr-story .chapter-turn { text-align: center; color: #a499b4; margin-top: 3rem; font-size: 1rem; }
 .scryr-story .chapter-turn strong { font-weight: 400; color: #e9d7ff; }
-.scryr-story .old-world { background: radial-gradient(ellipse at 50% 60%, #38314430, transparent 70%); }
+.scryr-story .old-world { overflow-x: clip; background: radial-gradient(ellipse at 50% 60%, #38314430, transparent 70%); }
 .scryr-story .retro-desktop { max-width: 940px; margin: 3.5rem auto 0; perspective: 1300px; }
 .scryr-story .retro-window { padding: 4px; background: #c0c0c0; color: #000; font-family: Arial, sans-serif; border: 2px outset #e7e7e7; box-shadow: 12px 16px 0 #0005, 0 25px 80px #0008; transform: rotate(-2deg); }
 .scryr-story.is-ready[data-motion='on'] .retro-window { transform: rotate(calc(-3deg + var(--progress, 0) * 5deg)) rotateX(calc(var(--progress, 0) * 9deg)); }
@@ -294,7 +294,6 @@ body:has(.scryr-story) { overflow-x: clip; }
 .scryr-story .architecture-statement > span { display: block; }
 .scryr-story.is-ready[data-motion='on'] .architecture-statement.is-visible > span { animation: statement-arrive .9s cubic-bezier(.2,.7,.2,1) both; }
 .scryr-story.is-ready[data-motion='on'] .architecture-statement.is-visible > span:nth-child(2) { animation-delay: .2s; }
-.scryr-story.is-ready[data-motion='on'] .architecture-statement.is-visible > span:nth-child(3) { animation-delay: .4s; }
 @keyframes statement-arrive { from { opacity: 0; transform: translateY(30px) scale(.96); filter: blur(5px); } to { opacity: 1; transform: none; filter: none; } }
 @media (max-width: 720px) {
   .scryr-story .pencil-caption { left: 5%; top: 32%; }
@@ -319,7 +318,7 @@ body:has(.scryr-story) { overflow-x: clip; }
   display: grid;
   grid-template-columns: 1fr .55fr 1fr .55fr 1fr;
   align-items: center;
-  padding: 12% 6%;
+  padding: max(3.5rem, 12%) 6%;
   background: white;
   border: 2px inset #ddd;
   font-size: clamp(.65rem, 2vw, 1.2rem);
@@ -344,29 +343,71 @@ body:has(.scryr-story) { overflow-x: clip; }
   clip-path: polygon(0 0, 100% 68%, 57% 68%, 78% 95%, 59% 100%, 36% 73%, 0 98%);
 }
 .flow-pointer::after { content: ''; position: absolute; inset: -100% auto auto -140%; width: 280%; aspect-ratio: 1; border: 2px solid #7551b3; border-radius: 50%; opacity: 0; }
-.static-flow figcaption { margin-top: 2.5rem; color: var(--gold); }
+.scryr-story #click-title strong {
+  display: inline-block;
+  padding-inline: .08em;
+  transform: rotate(-5deg);
+  font: bold italic 1.25em/1 'Segoe Print', 'Bradley Hand', cursive;
+}
+.click-sounds {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #7030a1;
+  font: bold italic clamp(1rem, 3vw, 2rem)/1 'Segoe Print', 'Bradley Hand', cursive;
+}
+.click-sounds b { position: absolute; left: 34%; top: 9%; transform: rotate(-13deg); }
+.click-sounds b:nth-child(2) { left: 49%; top: 7%; color: #087767; transform: rotate(9deg); }
+.click-sounds b:last-child { left: 62%; top: 75%; color: #a02749; font-size: 1.35em; transform: rotate(-7deg); }
+.static-flow figcaption { margin-top: 3rem; }
+.static-flow figcaption strong {
+  display: inline-block;
+  position: relative;
+  padding: 0 .16em .24em;
+  color: var(--gold);
+  font: bold italic clamp(1.8rem, 4vw, 3.6rem)/1.25 'Segoe Print', 'Bradley Hand', cursive;
+  transform: rotate(-4deg);
+}
+.static-flow figcaption strong::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: .22em;
+  border-top: .07em solid currentColor;
+  border-radius: 50%;
+  transform: rotate(1deg);
+}
+.static-flow figcaption span { display: block; margin-top: 1.4rem; color: var(--muted); font-size: .9rem; }
 @media (prefers-reduced-motion: no-preference) {
-  .scryr-story[data-motion='on'] .static-flow.is-visible .flow-pointer { animation: point-at-api 4.8s ease-in-out infinite; }
-  .scryr-story[data-motion='on'] .static-flow.is-visible .flow-pointer::after { animation: unanswered-click 4.8s ease-out infinite; }
+  .scryr-story[data-motion='on'] .static-flow.is-visible {
+    .flow-pointer { animation: point-at-api 3.2s ease-in-out both; }
+    .flow-pointer::after { animation: unanswered-click 3.2s ease-out both; }
+    .click-sounds b { animation: click-pop .35s 1.08s both; }
+    .click-sounds b:nth-child(2) { animation-delay: 1.69s; }
+    .click-sounds b:last-child { animation-delay: 2.14s; }
+    figcaption strong { animation: write-caption .75s 2.65s ease-out both; }
+    figcaption strong::after { animation: write-caption .35s 3.35s both; }
+    figcaption span { animation: statement-arrive .55s 3.85s both; }
+  }
 }
 @keyframes point-at-api {
-  0%, 100% { transform: translate(340%, 60%); }
-  23%, 30%, 38%, 49%, 57%, 63%, 71%, 84% { transform: none; }
-  34%, 53%, 67% { transform: scale(.78); }
+  0% { transform: translate(340%, 60%); }
+  23%, 30%, 38%, 49%, 57%, 63%, 71%, 100% { transform: none; }
+  34%, 53% { transform: scale(.78); }
+  61% { transform: scale(1.4); }
+  67% { transform: scale(.65); }
 }
 @keyframes unanswered-click {
   0%, 30%, 49%, 63% { opacity: 0; transform: scale(.15); }
   34%, 53%, 67% { opacity: .9; transform: scale(.32); }
   44%, 62%, 77%, 100% { opacity: 0; transform: scale(1); }
 }
-.scryr-story .click-example button { cursor: pointer; color: var(--ink); font: inherit; }
-.inspect-api span, .return-to-map { border: 1px solid #ba8aff88; border-radius: .35rem; padding: .55rem .9rem; background: #35214e; }
-.inspect-api:hover span, .return-to-map:hover { background: #543076; }
-.scryr-story .click-example { position: relative; max-width: 1000px; margin: 3rem auto 0; font-size: .85rem; }
-.scryr-story .click-example img { display: block; width: 100%; height: auto; border: 1px solid #ba8aff55; border-radius: .6rem; }
-.scryr-story .inspect-api { width: 100%; padding: 0; border: 0; background: none; }
-.scryr-story .inspect-api span, .scryr-story .return-to-map { position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%); white-space: nowrap; }
-@media (max-width: 600px) {
-  .scryr-story .click-example { font-size: .75rem; }
-  .scryr-story .inspect-api span, .scryr-story .return-to-map { position: static; display: block; width: fit-content; margin: .8rem auto; transform: none; }
+@keyframes click-pop {
+  from { opacity: 0; scale: .3; }
+  55% { opacity: 1; scale: 1.25; }
+  to { opacity: 1; scale: 1; }
+}
+@keyframes write-caption {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
 }
