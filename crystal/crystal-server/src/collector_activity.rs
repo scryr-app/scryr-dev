@@ -2,18 +2,11 @@
 
 use async_graphql::{Context, Error, Result};
 use crystal_core::persistence::{DatabasePool, ensure_collector_activity_table};
-use tokio::sync::OnceCell;
-
-/// Initialize the lease table once per server. The lease rows are shared across servers.
-#[derive(Default)]
-pub(crate) struct ActivitySchema(OnceCell<()>);
 
 /// Return the persistence backend after preparing its activity schema.
 pub(crate) async fn pool<'a>(ctx: &'a Context<'_>) -> Result<&'a DatabasePool> {
     let pool = ctx.data::<DatabasePool>()?;
-    ctx.data::<ActivitySchema>()?
-        .0
-        .get_or_try_init(|| ensure_collector_activity_table(pool))
+    ensure_collector_activity_table(pool)
         .await
         .map_err(Error::new)?;
     Ok(pool)
@@ -21,7 +14,6 @@ pub(crate) async fn pool<'a>(ctx: &'a Context<'_>) -> Result<&'a DatabasePool> {
 
 #[cfg(test)]
 mod tests {
-    use super::ActivitySchema;
     use crate::roots::{MutationRoot, QueryRoot, SubscriptionRoot};
     use async_graphql::{Request, Schema};
     use crystal_core::{manifest::ManifestRequestContext, persistence::DatabasePool};
@@ -47,8 +39,7 @@ mod tests {
             MutationRoot::default(),
             SubscriptionRoot::default(),
         )
-        .data(DatabasePool::Sqlite(sqlite))
-        .data(ActivitySchema::default())
+        .data(DatabasePool::sqlite(sqlite))
         .finish();
         let org = organization("org_a", "org:admin");
         let other_org = organization("org_b", "org:admin");

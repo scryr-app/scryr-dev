@@ -165,7 +165,7 @@ pub(crate) async fn connect_sqlite_path(path: &Path) -> Result<DatabasePool, Str
             )
         })?;
 
-    Ok(DatabasePool::Sqlite(pool))
+    Ok(DatabasePool::sqlite(pool))
 }
 
 /// Connect to a remote Turso/libSQL database.
@@ -179,7 +179,7 @@ async fn connect_turso_url(database_url: &str, auth_token: &str) -> Result<Datab
         .await
         .map_err(|error| format!("Failed to connect to Turso database: {error}"))?;
 
-    Ok(DatabasePool::Turso(Arc::new(database)))
+    Ok(DatabasePool::turso(Arc::new(database)))
 }
 
 /// Read the configured Turso auth token from environment.
@@ -240,7 +240,7 @@ pub(crate) async fn connect_from_env() -> Result<DatabasePool, String> {
             .connect_with(options)
             .await
             .map_err(|error| format!("Failed to connect to SQLite DATABASE_URL: {error}"))?;
-        return Ok(DatabasePool::Sqlite(pool));
+        return Ok(DatabasePool::sqlite(pool));
     }
 
     connect_sqlite_path(Path::new(&database_url)).await

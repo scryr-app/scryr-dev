@@ -45,6 +45,18 @@ export default defineConfig({
 				enabled: false,
 			},
 		}),
+		{
+			name: "preload-main",
+			apply: "build",
+			transformIndexHtml(_html, { bundle }) {
+				// Keep the main download discoverable before the demo bootstrap executes.
+				for (const chunk of Object.values(bundle ?? {})) {
+					if (chunk.type === "chunk" && chunk.facadeModuleId?.endsWith("/src/main.tsx")) {
+						return [{ tag: "link", attrs: { rel: "modulepreload", href: "/" + chunk.fileName } }];
+					}
+				}
+			},
+		},
 		viteReact(),
 		babel({
 			// Vite serves optimized dependencies from .cache/vite, outside node_modules.

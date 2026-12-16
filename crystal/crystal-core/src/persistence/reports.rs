@@ -1,5 +1,6 @@
 //! Organization-scoped operational report storage.
 use super::{DatabasePool, schema};
+use crate::persistence::DatabaseBackend;
 use crate::{manifest::ManifestRequestContext, reports::Report};
 use sha2::{Digest, Sha256};
 use std::fmt::Write as _;
@@ -54,8 +55,8 @@ pub async fn record_report(
     ];
     schema::ensure_table(pool).await?;
     let sql = "INSERT INTO manifest_reports (clerk_org_id,manifest_id,fingerprint,kind,scope,observed_at,content) VALUES (?,?,?,?,?,?,?) ON CONFLICT DO NOTHING";
-    let count = match pool {
-        DatabasePool::Sqlite(p) => {
+    let count = match pool.backend() {
+        DatabaseBackend::Sqlite(p) => {
             let mut q = sqlx::query(sql);
             for v in &params {
                 q = q.bind(v);
@@ -65,7 +66,7 @@ pub async fn record_report(
                 .map_err(|e| e.to_string())?
                 .rows_affected()
         }
-        DatabasePool::Turso(db) => db
+        DatabaseBackend::Turso(db) => db
             .connect()
             .map_err(|e| e.to_string())?
             .execute(
@@ -87,15 +88,15 @@ async fn query_strings(
     params: Vec<String>,
 ) -> Result<Vec<String>, String> {
     schema::ensure_table(pool).await?;
-    let contents: Vec<String> = match pool {
-        DatabasePool::Sqlite(p) => {
+    let contents: Vec<String> = match pool.backend() {
+        DatabaseBackend::Sqlite(p) => {
             let mut q = sqlx::query_scalar(sql);
             for v in &params {
                 q = q.bind(v);
             }
             q.fetch_all(p).await.map_err(|e| e.to_string())?
         }
-        DatabasePool::Turso(db) => {
+        DatabaseBackend::Turso(db) => {
             let c = db.connect().map_err(|e| e.to_string())?;
             let mut rows = c
                 .query(

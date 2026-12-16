@@ -39,7 +39,7 @@ pub use samples::seed_organization_samples;
 mod write;
 
 pub use connection::sqlite_path_from_env;
-pub use models::{ArtifactKind, DatabasePool, GeneratedManifestMap};
+pub use models::{ArtifactKind, DatabaseBackend, DatabasePool, GeneratedManifestMap};
 
 /// Persist a generated manifest artifact using the shared SQL layer.
 ///
@@ -170,13 +170,13 @@ pub async fn cleanup_legacy_value_artifacts(
 #[cfg(test)]
 mod tests {
     use super::ArtifactKind;
-    use super::DatabasePool;
     use super::connect_sqlite_path;
     use super::connection::sqlite_path_from_url;
     use super::ensure_table;
     use super::manifest_envelope::parse_manifest_blocks_value;
     use super::read::is_modern_manifest_artifact_key;
     use super::read_generated_manifest_json;
+    use super::{DatabaseBackend, DatabasePool};
     use sqlx::Row;
 
     async fn test_sqlite_pool() -> Result<DatabasePool, String> {
@@ -194,7 +194,7 @@ mod tests {
             .max_connections(1)
             .connect("sqlite::memory:")
             .await?;
-        let pool = DatabasePool::Sqlite(sqlite.clone());
+        let pool = DatabasePool::sqlite(sqlite.clone());
         let context = ManifestRequestContext {
             clerk_user_id: "user".into(),
             clerk_org_id: "org".into(),
@@ -343,7 +343,7 @@ mod tests {
         use serde_json::json;
         let pool = test_sqlite_pool().await?;
         ensure_table(&pool).await?;
-        let DatabasePool::Sqlite(sqlite) = &pool else {
+        let DatabaseBackend::Sqlite(sqlite) = pool.backend() else {
             return Err("expected SQLite fixture".into());
         };
         let link = |target: &str| json!({"kind":"contains_diagram","target":target});
@@ -421,7 +421,7 @@ mod tests {
             "generated_manifests table should be available: {ensure_result:?}"
         );
 
-        let DatabasePool::Sqlite(sqlite_pool) = &pool else {
+        let DatabaseBackend::Sqlite(sqlite_pool) = pool.backend() else {
             return Err("expected SQLite test pool".to_string());
         };
         sqlx::query(
@@ -501,7 +501,7 @@ mod tests {
             "manifests": [{"name":"Sample","line_number":1}]
         }"#;
 
-        let DatabasePool::Sqlite(sqlite_pool) = &pool else {
+        let DatabaseBackend::Sqlite(sqlite_pool) = pool.backend() else {
             return Err("expected SQLite test pool".to_string());
         };
         sqlx::query(

@@ -10,7 +10,7 @@ async fn organization_samples_round_trip() -> Result<(), Box<dyn std::error::Err
         .max_connections(1)
         .connect("sqlite::memory:")
         .await?;
-    contract::exercise(DatabasePool::Sqlite(pool)).await
+    contract::exercise(DatabasePool::sqlite(pool)).await
 }
 
 #[tokio::test]
@@ -45,7 +45,7 @@ async fn concurrent_requests_seed_once() -> Result<(), Box<dyn std::error::Error
 async fn existing_sample_filename_preserves_the_entire_source()
 -> Result<(), Box<dyn std::error::Error>> {
     let sqlite = sqlx::SqlitePool::connect("sqlite::memory:").await?;
-    let pool = DatabasePool::Sqlite(sqlite);
+    let pool = DatabasePool::sqlite(sqlite);
     let context = contract::context("existing_source");
     let samples = contract::samples()?;
     let mut existing = samples[0].clone();

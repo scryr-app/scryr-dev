@@ -17,7 +17,7 @@ async fn shared_upload_input_preserves_graphql_and_storage_contract()
         .connect("sqlite::memory:")
         .await?;
     let schema = Schema::build(QueryRoot, GeneratedManifestMutationRoot, EmptySubscription)
-        .data(DatabasePool::Sqlite(sqlite.clone()))
+        .data(DatabasePool::sqlite(sqlite.clone()))
         .finish();
     let input = UpsertGeneratedManifestInput {
         artifact_kind: ArtifactKind::Schema,
@@ -93,7 +93,7 @@ async fn action_history_graphql_contract() -> Result<(), Box<dyn std::error::Err
         .connect("sqlite::memory:")
         .await?;
     let schema = Schema::build(QueryRoot, GeneratedManifestMutationRoot, EmptySubscription)
-        .data(DatabasePool::Sqlite(sqlite.clone()))
+        .data(DatabasePool::sqlite(sqlite.clone()))
         .finish();
     let run = serde_json::json!({
         "host": "github.com", "repositoryId": 123, "repository": "example/api",
@@ -169,7 +169,7 @@ async fn operational_report_graphql_contract() -> Result<(), Box<dyn std::error:
         .connect("sqlite::memory:")
         .await?;
     let schema = Schema::build(QueryRoot, GeneratedManifestMutationRoot, EmptySubscription)
-        .data(DatabasePool::Sqlite(sqlite))
+        .data(DatabasePool::sqlite(sqlite))
         .finish();
     let report = serde_json::json!({"schemaVersion":1,"source":"junit","scope":"unit","runId":"1","attempt":1,"observedAt":"2026-09-08T10:00:00Z","data":{"kind":"tests","passing":2,"failing":1,"errors":0,"skipped":0,"duration":2.0}});
     let request = || {

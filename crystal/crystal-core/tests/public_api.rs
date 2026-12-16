@@ -14,7 +14,7 @@ fn invalid_generation_input_returns_validation_error() {
 async fn unavailable_storage_returns_storage_error() -> Result<(), Box<dyn std::error::Error>> {
     let sqlite = sqlx::SqlitePool::connect("sqlite::memory:").await?;
     sqlite.close().await;
-    let result = persistence::ensure_table(&persistence::DatabasePool::Sqlite(sqlite)).await;
+    let result = persistence::ensure_table(&persistence::DatabasePool::sqlite(sqlite)).await;
     assert!(matches!(result, Err(Error::Storage(_))));
     Ok(())
 }

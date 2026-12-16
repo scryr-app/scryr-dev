@@ -1,4 +1,5 @@
 //! Seeding contract shared by `SQLite` and the optional remote Turso test.
+use crystal_core::persistence::DatabaseBackend;
 use crystal_core::{
     manifest::{ManifestRequestContext, UpsertGeneratedManifestInput},
     persistence::{
@@ -46,11 +47,11 @@ pub(crate) fn samples() -> Result<Vec<UpsertGeneratedManifestInput>, String> {
 }
 
 async fn execute(pool: &DatabasePool, sql: &'static str) -> Result<(), Box<dyn std::error::Error>> {
-    match pool {
-        DatabasePool::Sqlite(pool) => {
+    match pool.backend() {
+        DatabaseBackend::Sqlite(pool) => {
             sqlx::query(sql).execute(pool).await?;
         }
-        DatabasePool::Turso(database) => {
+        DatabaseBackend::Turso(database) => {
             database.connect()?.execute(sql, ()).await?;
         }
     }
@@ -67,9 +68,9 @@ pub(crate) async fn count(
         "organization_sample_seeds" => "SELECT COUNT(*) FROM organization_sample_seeds",
         _ => return Err("unknown sample test table".into()),
     };
-    match pool {
-        DatabasePool::Sqlite(pool) => Ok(sqlx::query_scalar(sql).fetch_one(pool).await?),
-        DatabasePool::Turso(database) => Ok(database
+    match pool.backend() {
+        DatabaseBackend::Sqlite(pool) => Ok(sqlx::query_scalar(sql).fetch_one(pool).await?),
+        DatabaseBackend::Turso(database) => Ok(database
             .connect()?
             .query(sql, ())
             .await?

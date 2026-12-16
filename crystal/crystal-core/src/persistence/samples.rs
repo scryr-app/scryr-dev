@@ -5,6 +5,7 @@ use super::{
     write_rows::ManifestWriteRows,
 };
 use crate::manifest::{ManifestRequestContext, UpsertGeneratedManifestInput};
+use crate::persistence::DatabaseBackend;
 
 /// A durable marker also preserves deliberate deletion of starter diagrams.
 const SEEDED: &str = "SELECT 1 FROM organization_sample_seeds WHERE clerk_org_id = ?";
@@ -33,9 +34,9 @@ pub async fn seed_organization_samples(
     schema::ensure_table(pool).await?;
     let mut system_context = context.clone();
     system_context.clerk_user_id = "scryr-samples".into();
-    match pool {
-        DatabasePool::Sqlite(pool) => seed_sqlite(pool, &system_context, samples).await,
-        DatabasePool::Turso(database) => seed_turso(database, &system_context, samples).await,
+    match pool.backend() {
+        DatabaseBackend::Sqlite(pool) => seed_sqlite(pool, &system_context, samples).await,
+        DatabaseBackend::Turso(database) => seed_turso(database, &system_context, samples).await,
     }
 }
 

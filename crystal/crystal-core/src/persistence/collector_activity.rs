@@ -2,6 +2,7 @@
 #![allow(clippy::unused_async_trait_impl)] // async-graphql derives async enum resolvers.
 
 use super::DatabasePool;
+use crate::persistence::DatabaseBackend;
 use crate::{manifest::ManifestRequestContext, reports::validate_manifest_id};
 use async_graphql::Enum;
 use uuid::Uuid;
@@ -50,8 +51,7 @@ pub enum CollectorActivityPhase {
 /// # Errors
 /// Returns an error if the storage backend cannot create the table.
 pub async fn ensure_collector_activity_table(pool: &DatabasePool) -> Result<(), String> {
-    execute(pool, CREATE_TABLE, []).await?;
-    Ok(())
+    super::schema::ensure_table(pool).await
 }
 
 /// Update a collector's 30-second lease using the shared database clock.
@@ -102,13 +102,13 @@ pub async fn active_collector_manifest_ids(
     if organization.is_empty() {
         return Err("active organization required".into());
     }
-    match pool {
-        DatabasePool::Sqlite(pool) => sqlx::query_scalar(ACTIVE)
+    match pool.backend() {
+        DatabaseBackend::Sqlite(pool) => sqlx::query_scalar(ACTIVE)
             .bind(organization)
             .fetch_all(pool)
             .await
             .map_err(|error| error.to_string()),
-        DatabasePool::Turso(database) => {
+        DatabaseBackend::Turso(database) => {
             let connection = database.connect().map_err(|error| error.to_string())?;
             let mut rows = connection
                 .query(ACTIVE, [organization])
@@ -129,8 +129,8 @@ async fn execute<const N: usize>(
     statement: &'static str,
     params: [&str; N],
 ) -> Result<u64, String> {
-    match pool {
-        DatabasePool::Sqlite(pool) => {
+    match pool.backend() {
+        DatabaseBackend::Sqlite(pool) => {
             let mut query = sqlx::query(statement);
             for param in params {
                 query = query.bind(param);
@@ -141,7 +141,7 @@ async fn execute<const N: usize>(
                 .map(|result| result.rows_affected())
                 .map_err(|error| error.to_string())
         }
-        DatabasePool::Turso(database) => database
+        DatabaseBackend::Turso(database) => database
             .connect()
             .map_err(|error| error.to_string())?
             .execute(statement, params)
@@ -153,7 +153,7 @@ async fn execute<const N: usize>(
 #[cfg(test)]
 mod tests {
     use super::{
-        CollectorActivityPhase, DatabasePool, ManifestRequestContext, Uuid,
+        CollectorActivityPhase, DatabaseBackend, ManifestRequestContext, Uuid,
         active_collector_manifest_ids, ensure_collector_activity_table, record_collector_activity,
     };
 
@@ -188,7 +188,7 @@ mod tests {
             active_collector_manifest_ids(&reader, "org").await?,
             [manifest_id]
         );
-        let DatabasePool::Sqlite(sqlite) = &writer else {
+        let DatabaseBackend::Sqlite(sqlite) = writer.backend() else {
             return Err("expected a local SQLite pool".into());
         };
         sqlx::query("UPDATE collector_activity SET expires_at = unixepoch()")

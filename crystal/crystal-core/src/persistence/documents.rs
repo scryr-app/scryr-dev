@@ -3,6 +3,7 @@ use super::{
     DatabasePool, metadata::ManifestUploadMetadata, read_store, schema, sqlite_write, turso_write,
     write_rows::ManifestWriteRows,
 };
+use crate::persistence::DatabaseBackend;
 use crate::{
     generated_manifest_envelope::{Environment, ManifestSourceFile},
     manifest::{ArtifactKind, ManifestRequestContext, UpsertGeneratedManifestInput},
@@ -201,8 +202,8 @@ pub async fn save_document(
     if !context.can_write_generated_manifests() {
         return Err("Active organization role cannot edit manifests".into());
     }
-    match pool {
-        DatabasePool::Sqlite(pool) => {
+    match pool.backend() {
+        DatabaseBackend::Sqlite(pool) => {
             let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
             let rows = sqlx::query_as::<_, DocumentRow>(ROWS_SQL)
                 .bind(&context.clerk_org_id)
@@ -230,7 +231,7 @@ pub async fn save_document(
             }
             tx.commit().await.map_err(|e| e.to_string())
         }
-        DatabasePool::Turso(database) => {
+        DatabaseBackend::Turso(database) => {
             let connection = database.connect().map_err(|e| e.to_string())?;
             let tx = connection
                 .transaction_with_behavior(libsql::TransactionBehavior::Immediate)

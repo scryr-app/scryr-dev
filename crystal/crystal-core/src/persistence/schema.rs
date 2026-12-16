@@ -1,6 +1,7 @@
 //! Schema bootstrap and migrations for generated manifest persistence.
 
 use super::models::DatabasePool;
+use crate::persistence::DatabaseBackend;
 use sqlx::SqlitePool;
 
 const CREATE_GENERATED_MANIFESTS_SQL: &str = r"
@@ -132,8 +133,58 @@ async fn ensure_turso_table(database: &libsql::Database) -> Result<(), String> {
 ///
 /// Returns an error if any schema bootstrap or migration step fails.
 pub(crate) async fn ensure_table(pool: &DatabasePool) -> Result<(), String> {
-    match pool {
-        DatabasePool::Turso(database) => ensure_turso_table(database).await,
-        DatabasePool::Sqlite(pool) => ensure_sqlite_table(pool).await,
+    pool.schema_ready
+        .get_or_try_init(|| async {
+            match pool.backend() {
+                DatabaseBackend::Turso(database) => ensure_turso_table(database).await,
+                DatabaseBackend::Sqlite(pool) => ensure_sqlite_table(pool).await,
+            }
+        })
+        .await?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sqlx::sqlite::SqlitePoolOptions;
+
+    #[tokio::test]
+    async fn schema_is_shared_across_clones_and_retries_after_failure()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let sqlite = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await?;
+        let pool = DatabasePool::sqlite(sqlite.clone());
+        let clone = pool.clone();
+        sqlx::query("CREATE TABLE generated_manifests (id TEXT)")
+            .execute(&sqlite)
+            .await?;
+        assert!(ensure_table(&pool).await.is_err());
+        sqlx::query("DROP TABLE generated_manifests")
+            .execute(&sqlite)
+            .await?;
+        tokio::try_join!(ensure_table(&pool), ensure_table(&clone))?;
+
+        // A second bootstrap would recreate the dropped index.
+        sqlx::query("DROP INDEX generated_manifest_uploads_current_idx")
+            .execute(&sqlite)
+            .await?;
+        ensure_table(&clone).await?;
+        ensure_table(&pool).await?;
+        let count: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM sqlite_master WHERE name = 'generated_manifest_uploads_current_idx'",
+        )
+        .fetch_one(&sqlite)
+        .await?;
+        assert_eq!(count, 0);
+
+        let other = SqlitePool::connect("sqlite::memory:").await?;
+        ensure_table(&DatabasePool::sqlite(other.clone())).await?;
+        sqlx::query("SELECT 1 FROM generated_manifests")
+            .execute(&other)
+            .await?;
+        Ok(())
     }
 }
