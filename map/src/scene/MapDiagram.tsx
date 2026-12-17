@@ -4,6 +4,7 @@ import { OrbitControls } from "@react-three/drei/core/OrbitControls";
 import { PerspectiveCamera } from "@react-three/drei/core/PerspectiveCamera";
 import { Canvas as DiagramSurface, useFrame } from "@react-three/fiber";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { trackDemo } from "@/demoAnalytics";
 import type {
 	DirectionalLight as DirectionalLightType,
 	PerspectiveCamera as PerspectiveCameraType,
@@ -73,6 +74,7 @@ export function MapDiagram() {
 		setLoadingChild((target) => (target === id ? null : target));
 	}, []);
 	const { lighting, view } = currentTheme.appearance;
+	const interacting = useRef(false);
 	const cameraRef = useRef<PerspectiveCameraType>(null);
 
 	const handleControlsMount = useCallback(
@@ -155,6 +157,16 @@ export function MapDiagram() {
 					/>
 				</CardFocusScene>
 				<OrbitControls
+					onStart={() => {
+						interacting.current = true;
+					}}
+					onEnd={() => {
+						interacting.current = false;
+					}}
+					onChange={() => {
+						if (interacting.current && readyMap === selected && !isLoading)
+							trackDemo("demo_camera_moved");
+					}}
 					enabled={!isFocused}
 					makeDefault
 					ref={handleControlsMount}

@@ -6,6 +6,9 @@ import { graphqlFetcher } from "@/graphql/client";
 import { DemoSession } from "./DemoSession";
 import { demoSession } from "./demoSessionStore";
 
+const trackDemo = vi.hoisted(() => vi.fn());
+vi.mock("@/demoAnalytics", () => ({ trackDemo }));
+
 vi.mock("./env", () => ({
 	isDemoAuthMode: true,
 	isLocalAuthMode: false,
@@ -53,6 +56,8 @@ it("verifies before showing maps, retries failed verification and rechecks rejec
 	expect(screen.queryByText("Map")).toBeNull();
 	expect(demoSession.get()).toBeNull();
 	expect(widget).toHaveBeenCalledTimes(3);
+	expect(trackDemo).toHaveBeenCalledWith("demo_verification_failed");
+	expect(trackDemo).toHaveBeenCalledWith("demo_access_granted");
 });
 
 it("expires a demo even if the visitor is idle", async () => {

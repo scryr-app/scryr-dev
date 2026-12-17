@@ -1,3 +1,4 @@
+import { trackDemo } from "@/demoAnalytics";
 import {
 	ArrowDown,
 	ArrowLeft,
@@ -101,6 +102,7 @@ export function MapTray({
 	const [viewMenuOpen, setViewMenuOpen] = useState(false);
 	const [viewMode, setViewMode] = useState<"top-down" | "isometric" | null>("isometric");
 	const moveCameras = (action: (camera: SceneCamera) => void) => {
+		trackDemo("demo_camera_moved");
 		action(cameraStore);
 		if (comparisonCamera) action(comparisonCamera);
 	};

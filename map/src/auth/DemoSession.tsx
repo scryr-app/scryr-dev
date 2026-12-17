@@ -1,4 +1,5 @@
 import { type PropsWithChildren, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { trackDemo } from "@/demoAnalytics";
 import { GRAPHQL_ENDPOINT } from "@/graphql/client";
 import { demoSession } from "./demoSessionStore";
 import { loadTurnstile, turnstileSiteKey as sitekey } from "./turnstile";
@@ -13,7 +14,9 @@ function Challenge({ sitekey }: { sitekey: string }) {
 		const { signal } = controller;
 		let widget: string | undefined;
 		function fail() {
-			if (!signal.aborted) setFailed(true);
+			if (signal.aborted) return;
+			trackDemo("demo_verification_failed");
+			setFailed(true);
 		}
 		async function verify(token: string) {
 			try {
@@ -79,6 +82,10 @@ function Challenge({ sitekey }: { sitekey: string }) {
 
 export function DemoSession({ children }: PropsWithChildren) {
 	const session = useSyncExternalStore(demoSession.subscribe, demoSession.get);
+	useEffect(() => {
+		if (session) trackDemo("demo_access_granted");
+		else if (!sitekey) trackDemo("demo_verification_failed");
+	}, [session]);
 	useEffect(() => {
 		if (!session) return;
 		const timer = window.setTimeout(() => {

@@ -1,6 +1,7 @@
 import { SceneText } from "@/scene/SceneText";
 import { useThree } from "@react-three/fiber";
 import { useContext, useEffect, useMemo, useState } from "react";
+import { trackDemo } from "@/demoAnalytics";
 import { Block } from "@/block";
 import { CameraController } from "@/camera";
 import { identifyCards, matchesDiagramCommit } from "@/cards/cardTypes";
@@ -266,7 +267,7 @@ export function MapDisplay({
 		connection: Connection;
 	}>();
 	// The diagram picker fetches the catalog for this organization.
-	const { data } = useGetScryrMapsQuery(undefined, { enabled: false });
+	const { data, error: catalogError } = useGetScryrMapsQuery(undefined, { enabled: false });
 	const diagrams = data?.scryrMaps;
 	const {
 		blocks: requestedBlocks,
@@ -340,6 +341,14 @@ export function MapDisplay({
 	useEffect(() => onLoadingChange(loading), [loading, onLoadingChange]);
 
 	const empty = !isLoading && requestedBlocks.length === 0;
+	useEffect(() => {
+		if (catalogError || error || layoutError) {
+			trackDemo("demo_map_failed");
+		} else if (!isLoading && !empty && ready?.map === requestedMap) {
+			trackDemo("demo_map_ready");
+			if (ready.diagram?.isChildDiagram) trackDemo("demo_child_opened");
+		}
+	}, [catalogError, error, layoutError, isLoading, empty, ready, requestedMap]);
 	useEffect(() => {
 		if (ready?.map === requestedMap || error || layoutError || empty) {
 			onDiagramReady(requestedMap);

@@ -282,3 +282,22 @@ explicit empty list creates a block with no cards. For the Python declarations, 
   the scanned target and image digest when available.
 - **Setting** connects each public environment variable to its sources. Each
   source shows the value it sets in that environment. The Secrets section lists names.
+
+## Anonymous demo engagement
+
+The cloud deploy workflow passes the existing GitHub variable
+`PUBLIC_POSTHOG_PROJECT_TOKEN` to Vite as `VITE_POSTHOG_PROJECT_TOKEN`.
+Only demo mode on scryr.app sends events to PostHog US. Missing tokens and
+Do Not Track disable collection. No analytics cookies, session replay, person
+profiles, diagram content, URLs or credentials are sent by this integration.
+
+In PostHog, build a funnel from `demo_arrived` to `demo_access_granted` to
+`demo_map_ready` (a nonempty layout). For the final step use any of
+`demo_camera_moved`, `demo_card_selected` or `demo_child_opened`. Inspect
+`demo_verification_failed` and `demo_map_failed` separately because retries
+can succeed. Each event is sent at most once per page load, with a new random
+distinct ID on reload. Count unique IDs, not the sum of interaction counts.
+
+Filter by `from_docs = true` for visits with a scryr.dev referrer. Compare
+against docs clicks in aggregate. Browsers can suppress referrers or block
+events, and the two domains do not share visitor IDs.
