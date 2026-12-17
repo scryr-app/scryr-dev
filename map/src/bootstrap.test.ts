@@ -2,6 +2,8 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 vi.mock("./main.tsx", () => ({}));
+const trackDemo = vi.hoisted(() => vi.fn());
+vi.mock("./demoAnalytics", () => ({ trackDemo }));
 
 afterEach(() => {
 	vi.resetModules();
@@ -15,6 +17,7 @@ it("shares the in-flight Turnstile request with the demo challenge", async () =>
 	vi.stubEnv("VITE_SCRYR_AUTH_MODE", "demo");
 	vi.stubEnv("VITE_TURNSTILE_SITE_KEY", "site");
 	await import("./bootstrap");
+	expect(trackDemo).toHaveBeenCalledWith("demo_arrived");
 	const script = document.head.querySelector<HTMLScriptElement>(
 		'script[src^="https://challenges.cloudflare.com/turnstile/"]',
 	);

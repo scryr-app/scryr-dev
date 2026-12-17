@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext, useState } from "react";
+import { trackDemo } from "@/demoAnalytics";
 import { CardType } from "@/graphql/schema.generated";
 import type { MapCardType } from "./cardTypes";
 import { CardFocusProvider } from "./CardFocusContext";
@@ -54,6 +55,7 @@ export function MapTrayProvider({ children }: { children: ReactNode }) {
 		CardType.Info;
 
 	const toggleCard = (type: MapCardType) => {
+		trackDemo("demo_card_selected");
 		setSharedCardType(activeCardType === type ? CardType.Info : type);
 		setBlockCardTypes(new Map());
 		setHoveredCard(null);
@@ -63,6 +65,7 @@ export function MapTrayProvider({ children }: { children: ReactNode }) {
 		blockCardTypes.get(blockId)?.key ?? sharedCardType ?? defaultType;
 
 	const selectCardForBlock = (blockId: string, type: MapCardType, key: string = type) => {
+		trackDemo("demo_card_selected");
 		setBlockCardTypes((previous) => new Map(previous).set(blockId, { type, key }));
 		setActiveBlockId(blockId);
 	};
