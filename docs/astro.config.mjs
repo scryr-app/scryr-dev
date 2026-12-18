@@ -6,11 +6,12 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'Scryr',
-      description: 'Open-source architecture tooling for humans investigating AI-generated software.',
+      description: 'Build interactive 3D architecture diagrams with Python. Explore service connections, inspect test results and live metrics, and compare environments.',
       favicon: '/favicon.svg',
       logo: { src: './public/favicon.svg', alt: 'Scryr' },
       components: {
         Header: './src/components/Header.astro',
+        TwoColumnContent: './src/components/TwoColumnContent.astro',
         PageFrame: './src/components/PageFrame.astro',
         ThemeProvider: './src/components/DarkTheme.astro',
         ThemeSelect: './src/components/NoThemeSelect.astro',
