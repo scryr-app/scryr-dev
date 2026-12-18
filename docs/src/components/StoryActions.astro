@@ -1,0 +1,17 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+
+interface Props { hero?: boolean }
+const { hero = false } = Astro.props;
+---
+<div class="story-actions">
+  <a class="spell-button" href={hero ? '/getting-started/#1-install-with-homebrew' : '/getting-started/'} data-start-path="local">
+    {hero ? 'Try it yourself' : 'Getting started'}
+    <Icon name="right-arrow" size="1.3em" />
+  </a>
+  <a class="spell-button spell-button-secondary" href="https://scryr.app" data-start-path="cloud" data-cloud-entry={hero ? 'hero' : undefined}>
+    See the demo
+    <Icon name="external" size="1.15em" />
+  </a>
+  {hero && <a class="quiet-link" href="#old-magic">Discover why <Icon name="down-arrow" /></a>}
+</div>

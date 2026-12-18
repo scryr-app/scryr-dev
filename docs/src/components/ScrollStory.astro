@@ -1,9 +1,10 @@
 ---
+import StoryActions from './StoryActions.astro';
 import { Code } from 'astro:components';
+import EnchantedSky from './EnchantedSky.astro';
 import FeatureChapters from './FeatureChapters.astro';
 import MapPortal from './MapPortal.astro';
 import '../styles/story.css';
-const particles = Array.from({ length: 64 }, (_, i) => ({ x: (i * 73 + 11) % 100, y: (i * 47 + 7) % 100, size: i % 5 === 0 ? 3 : 2, delay: -i * 1.3, duration: 9 + (i % 7) * 2 }));
 const scryCode = `from scryr import Connection, Diagram, Info, Manifest
 from scryr.types import ProgrammingLanguage
 
@@ -25,7 +26,7 @@ commerce = Diagram(
 ---
 <noscript><style>body:has(.scryr-story) header.header { opacity: 1; visibility: visible; transform: none; }</style></noscript>
 <div class="scryr-story not-content" data-motion="on" data-toolbar="hidden">
-  <div class="enchanted-sky" aria-hidden="true">{particles.map(p => <span style={`--x:${p.x}%;--y:${p.y}%;--size:${p.size}px;--delay:${p.delay}s;--duration:${p.duration}s`}></span>)}</div>
+  <EnchantedSky />
   <MapPortal />
 
   <section class="story-chapter old-world" id="old-magic" aria-labelledby="old-title">
@@ -123,10 +124,7 @@ commerce = Diagram(
     <div data-reveal>
       <img src="/favicon.svg" alt="" width="80" height="80" loading="lazy" />
       <h2 id="ending-title">Try the approach on<br /><em>a system you know.</em></h2>
-      <div class="story-actions">
-        <a class="spell-button" href="/getting-started/#1-install-with-homebrew" data-start-path="local">Try it yourself <span aria-hidden="true">↗</span></a>
-        <a class="spell-button spell-button-secondary" href="https://scryr.app" data-start-path="cloud">See the demo <span aria-hidden="true">↗</span></a>
-      </div>
+      <StoryActions />
       <p class="ending-license">Open source · MIT licensed · Local-first</p>
       <a class="chapter-link" href="https://github.com/scryr-app/scryr-dev">Explore the source ↗</a>
     </div>

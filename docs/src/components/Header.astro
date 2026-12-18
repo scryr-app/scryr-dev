@@ -30,7 +30,7 @@ const { siteTitleHref } = Astro.locals.starlightRoute;
   .toolbar-brand { display: inline-flex; align-items: center; gap: .6rem; color: #f5edff; text-decoration: none; padding-inline: .2rem; }
   .toolbar-mark { --mark-size: 30px; display: block; }
   .toolbar-mark :global(.scryr-logo i) { display: none; }
-  .toolbar-wordmark { font-family: 'Cinzel Decorative', Georgia, serif; font-weight: 400; font-size: 1.6rem; letter-spacing: -.065em; line-height: 1.15; text-shadow: var(--scryr-title-shadow); }
+  .toolbar-wordmark { font-family: var(--scryr-font-title); font-weight: 400; font-size: 1.6rem; letter-spacing: -.065em; line-height: 1.15; text-shadow: var(--scryr-title-shadow); }
   .toolbar-search { position: absolute; left: 50%; top: 50%; display: flex; transform: translate(-50%, -50%); }
   .toolbar-search :global(site-search) { display: block; width: clamp(13rem, 20vw, 20rem); }
   .toolbar-search :global(button[data-open-modal]) { width: 100%; max-width: none; }
@@ -39,8 +39,14 @@ const { siteTitleHref } = Astro.locals.starlightRoute;
   a:focus-visible { outline: 2px solid #e7c77c; outline-offset: 4px; }
   @media (max-width: 1040px) {
     .toolbar-search { position: static; flex: none; transform: none; }
-    .toolbar-search :global(site-search) { width: 2rem; }
-    .toolbar-search :global(button[data-open-modal]) { display: flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; padding: .35rem; border: 0; background: transparent; box-shadow: none; }
+    .scryr-toolbar { --touch-target: 2.75rem; }
+    .toolbar-brand, .github, .scryr-toolbar :global(.page-menu-toggle) {
+      min-width: var(--touch-target);
+      min-height: var(--touch-target);
+      justify-content: center;
+    }
+    .toolbar-search :global(site-search) { width: var(--touch-target); }
+    .toolbar-search :global(button[data-open-modal]) { display: flex; align-items: center; justify-content: center; width: var(--touch-target); height: var(--touch-target); padding: .72rem; border: 0; background: transparent; box-shadow: none; }
     .toolbar-search :global(button[data-open-modal] > span),
     .toolbar-search :global(button[data-open-modal] > kbd) { display: none !important; }
   }

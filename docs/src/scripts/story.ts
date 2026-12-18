@@ -18,11 +18,10 @@ export function initStory() {
   const annotationTargets = [...story.querySelectorAll<SVGRectElement>('[data-rectangle-target]')];
   const annotationArrows = [...story.querySelectorAll<SVGPathElement>('.annotation-arrow')];
   const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const compact = window.matchMedia('(max-width: 900px)');
+  const portalStage = story.querySelector<HTMLElement>('.portal-stage');
   const events = new AbortController();
   let frame = 0;
   let motion = !preference.matches;
-  let storyRate = 1;
   const clamp = (value: number) => Math.min(1, Math.max(0, value));
   const setProgress = (element: HTMLElement, name: string, value: number) => element.style.setProperty(name, value.toFixed(4));
 
@@ -31,8 +30,9 @@ export function initStory() {
     if (!story || !portal || !copy) return;
     const height = window.innerHeight;
     const rect = portal.getBoundingClientRect();
-    const cinematic = height > 740 && window.innerWidth > 900;
-    const camera = clamp(-rect.top / Math.max(1, rect.height - height));
+    // Mobile browser chrome can change innerHeight while the sticky stage stays the same size.
+    const travel = rect.height - (portalStage?.offsetHeight ?? height);
+    const camera = travel > 0 ? clamp(-rect.top / travel) : 0;
     // Reveal the toolbar gradually as the hero leaves the viewport.
     const toolbarProgress = clamp((height * .9 - rect.bottom) / (height * .6));
     const menuPinned = document.documentElement.hasAttribute('data-pages-pinned');
@@ -44,11 +44,11 @@ export function initStory() {
     }
     if (motion) {
       setProgress(story, '--camera', camera);
-      setProgress(story, '--intro', cinematic ? clamp(camera / .36) : 0);
-      setProgress(story, '--discovery', cinematic ? clamp((camera - .5) / .3) : 0);
+      setProgress(story, '--intro', clamp(camera / .36));
+      setProgress(story, '--discovery', clamp((camera - .5) / .3));
     }
     // Faded-out actions should never receive invisible keyboard focus.
-    copy.inert = motion && cinematic && camera >= .36;
+    copy.inert = motion && camera >= .36;
     for (const chapter of chapters) {
       const box = chapter.getBoundingClientRect();
       if (motion && box.bottom > 0 && box.top < height) {
@@ -57,7 +57,7 @@ export function initStory() {
       }
     }
     if (rectanglePunchline && annotationStage) {
-      const drawingDistance = height * .72 / storyRate;
+      const drawingDistance = height * .72;
       const stage = annotationStage.getBoundingClientRect();
       const top = rectanglePunchline.getBoundingClientRect().top;
       const celebration = motion ? clamp(((height * .95 - stage.top) / drawingDistance - .9) / .4) : 1;
@@ -93,12 +93,6 @@ export function initStory() {
   }
   function schedule() { if (!frame) frame = requestAnimationFrame(update); }
   const walkthrough = story.querySelector<HTMLVideoElement>('.api-walkthrough');
-  function updateStoryRate() {
-    storyRate = motion && compact.matches ? 1.2 : 1;
-    story?.style.setProperty('--story-rate', String(storyRate));
-    if (walkthrough) walkthrough.playbackRate = storyRate;
-    schedule();
-  }
   function syncPlayback() {
     if (!walkthrough) return;
     if (motion && walkthrough.classList.contains('is-playing')) {
@@ -111,7 +105,7 @@ export function initStory() {
     motion = enabled;
     if (!story) return;
     story.dataset.motion = enabled ? 'on' : 'off';
-    updateStoryRate();
+    fitMap();
     syncPlayback();
   }
   const playbackObserver = new IntersectionObserver((entries) => {
@@ -136,11 +130,9 @@ export function initStory() {
   });
   story.classList.add('is-ready');
   setMotion(motion);
-  fitMap();
   update();
   const pinObserver = new MutationObserver(() => { fitMap(); update(); });
   pinObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-pages-pinned'] });
-  compact.addEventListener('change', updateStoryRate, { signal: events.signal });
   preference.addEventListener('change', event => setMotion(!event.matches), { signal: events.signal });
   window.addEventListener('scroll', schedule, { passive: true, signal: events.signal });
   window.addEventListener('resize', fitMap, { signal: events.signal });

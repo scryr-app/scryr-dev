@@ -1,0 +1,9 @@
+---
+import TwoColumnContent from '@astrojs/starlight/components/TwoColumnContent.astro';
+import EnchantedSky from './EnchantedSky.astro';
+---
+<TwoColumnContent>
+  <slot name="right-sidebar" slot="right-sidebar" />
+  {Astro.url.pathname !== '/' && <EnchantedSky margins />}
+  <slot />
+</TwoColumnContent>

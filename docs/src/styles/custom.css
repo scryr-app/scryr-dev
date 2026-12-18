@@ -1,12 +1,16 @@
-@import url('https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Source+Code+Pro:wght@400;500;600;700&display=swap');
-
 :root,
 :root[data-theme='light'],
 :root[data-theme='dark'] {
+  --scryr-font-title: 'Cinzel Decorative', Georgia, serif;
+  --scryr-font-text: 'Source Code Pro', ui-monospace, monospace;
+  --scryr-ink: #f4ecff;
+  --scryr-muted: #b6a9c9;
+  --scryr-lavender: #e2c7ff;
+  --scryr-night: #080610;
   --scryr-title-shadow: 0 5px 18px #030108cc, 0 0 22px #e1c2ff55, 0 0 65px #a45cf766;
-  --sl-font: 'Source Code Pro', ui-monospace, monospace;
-  --sl-font-system: 'Source Code Pro', ui-monospace, monospace;
-  --sl-font-system-mono: 'Source Code Pro', ui-monospace, monospace;
+  --sl-font: var(--scryr-font-text);
+  --sl-font-system: var(--scryr-font-text);
+  --sl-font-system-mono: var(--scryr-font-text);
   --sl-color-accent-low: #27133f;
   --sl-color-accent: #a85cff;
   --sl-color-accent-high: #ead5ff;
@@ -20,7 +24,7 @@
   --sl-color-black: #090611;
   --sl-color-bg: #090611;
   --story-void: #07040d;
-  --story-ink: #f8f2ff;
+  --story-ink: var(--scryr-ink);
   --story-muted: #c8bbd6;
   --story-gold: #e7c77c;
   --story-violet: #a85cff;
@@ -44,7 +48,7 @@ body {
 }
 
 h1, h2, .site-title {
-  font-family: 'Cinzel Decorative', Georgia, serif;
+  font-family: var(--scryr-font-title);
   letter-spacing: -.025em;
 }
 
@@ -66,16 +70,6 @@ header.header {
 .sl-markdown-content a:not(.sl-link-button):hover { color: #fff; }
 .sl-markdown-content > h2,
 .sl-markdown-content .sl-heading-wrapper.level-h2 { margin-top: 2.5rem; }
-.sl-markdown-content > h2::after,
-.sl-markdown-content .sl-heading-wrapper.level-h2::after {
-  content: '';
-  display: block;
-  width: 4.5rem;
-  height: 1px;
-  margin-top: .85rem;
-  background: linear-gradient(90deg, #d7a853, transparent);
-}
-
 .hero {
   position: relative;
   padding-block: clamp(4.5rem, 9vw, 8rem);
@@ -108,15 +102,15 @@ header.header {
   background: linear-gradient(135deg, #7130bd, #a85cff);
   box-shadow: 0 12px 34px rgba(113,48,189,.28), inset 0 0 0 1px rgba(255,255,255,.15);
 }
-.sl-link-button:not(.primary) { border-color: rgba(215,168,83,.3); background: rgba(255,255,255,.025); }
+.sl-link-button:not(.primary) { border-color: var(--sl-color-hairline-light); background: rgba(255,255,255,.025); }
 
 .card-grid > * {
-  border-color: rgba(215,168,83,.24);
+  border-color: var(--sl-color-hairline-light);
   border-radius: 0;
   background: linear-gradient(155deg, rgba(31,17,50,.86), rgba(12,8,21,.72));
 }
 .card-grid .card:hover { border-color: rgba(168,92,255,.55); }
-.card-grid .title { color: #f1d697; }
+.card-grid .title { color: var(--sl-color-accent-high); }
 
 .feature-links {
   display: grid;
@@ -126,8 +120,8 @@ header.header {
 }
 
 .expressive-code { margin-block: 1.5rem; }
-.expressive-code figure { border: 1px solid rgba(215,168,83,.24) !important; border-radius: 0 !important; box-shadow: 0 25px 60px rgba(0,0,0,.28) !important; }
-.expressive-code .frame.has-title:not(.is-terminal) figcaption { color: #f1d697 !important; }
+.expressive-code figure { border: 1px solid var(--sl-color-hairline-light) !important; border-radius: 0 !important; box-shadow: 0 25px 60px rgba(0,0,0,.28) !important; }
+.expressive-code .frame.has-title:not(.is-terminal) figcaption { color: var(--sl-color-accent-high) !important; }
 
 starlight-menu-button button { border-color: rgba(215,168,83,.28); }
 
@@ -140,4 +134,137 @@ starlight-menu-button button { border-color: rgba(215,168,83,.28); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
   .site-title img { animation: none; }
+}
+
+/* PageFrame scopes the reading layout to documentation pages. */
+[data-docs] {
+  /* Luminous Crystal fill lights and card colors from Map's neonAppearance. */
+  --docs-violet: #b7a1ff;
+  --docs-ice: #a9e7ff;
+  --docs-periwinkle: #c4d3ff;
+  --docs-surface: #111827;
+  --sl-color-text-accent: var(--docs-ice);
+  --sl-color-bg-sidebar: color-mix(in srgb, var(--docs-surface) 45%, var(--scryr-night));
+  --sl-color-hairline-light: #be98eb38;
+  --sl-color-hairline: #be98eb29;
+  --sl-color-hairline-shade: #be98eb1f;
+  --sl-color-text: #d5cbe2;
+  --sl-content-width: 50rem;
+  font-family: var(--sl-font);
+  color: var(--sl-color-text);
+  background:
+    radial-gradient(ellipse 42rem 30rem at 88% 0, color-mix(in srgb, var(--docs-ice) 10%, transparent), transparent),
+    radial-gradient(ellipse 52rem 32rem at 38% 0, #3c1d5c88, transparent),
+    var(--scryr-night);
+}
+
+[data-docs] header.header {
+  border-image-slice: 1;
+  border-image-source: linear-gradient(90deg, transparent, color-mix(in srgb, var(--docs-violet) 42%, transparent), color-mix(in srgb, var(--docs-ice) 35%, transparent), transparent);
+}
+[data-docs] .right-sidebar { border: 0; }
+[data-docs] .content-panel + .content-panel { border: 0; }
+[data-docs] .content-panel:first-child { padding-block: clamp(2rem, 4vw, 4rem) 0; }
+[data-docs] .why-research { background: transparent; }
+
+[data-docs] .main-pane :is(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--scryr-font-title);
+  font-weight: 400;
+  letter-spacing: -.04em;
+  line-height: 1.25;
+  text-wrap: balance;
+  color: var(--story-ink);
+}
+[data-docs] .main-pane h1 {
+  font-size: clamp(2.1rem, 4vw, 3.6rem);
+  line-height: 1.14;
+  text-shadow: var(--scryr-title-shadow);
+}
+[data-docs] .main-pane h2 { font-size: clamp(1.65rem, 2.6vw, 2.25rem); color: var(--docs-periwinkle); }
+[data-docs] .main-pane h3 { font-size: 1.42rem; color: var(--scryr-lavender); }
+
+[data-docs] .sl-markdown-content { font-size: 1rem; line-height: 1.8; }
+[data-docs] .sl-markdown-content > p:first-child { text-wrap: pretty; color: var(--scryr-ink); }
+[data-docs] .sl-markdown-content a:not(.sl-link-button) {
+  color: var(--sl-color-text-accent);
+  text-underline-offset: .22em;
+  text-decoration-color: color-mix(in srgb, currentColor 42%, transparent);
+}
+[data-docs] .sl-markdown-content a:not(.sl-link-button):hover { color: var(--sl-color-white); }
+[data-docs] :is(p, li, td) code { color: var(--scryr-lavender); background: #bd88fa1a; }
+[data-docs] .sidebar-content a { font-size: .875rem; padding-block: .32rem; }
+[data-docs] .sidebar-content a[aria-current='page'] {
+  color: var(--docs-ice);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--docs-ice) 12%, transparent), transparent);
+  box-shadow: inset 2px 0 var(--docs-ice);
+}
+[data-docs] .page-menu-pin[aria-pressed='true'] {
+  color: var(--scryr-lavender);
+  border-color: #bc88fc66;
+}
+[data-docs] #starlight__on-this-page { font: 600 .95rem/1.5 var(--sl-font); }
+[data-docs] starlight-toc a { font-size: .84rem; padding-block: .3rem; color: var(--scryr-muted); }
+[data-docs] starlight-toc a:is(:hover, [aria-current='true']) { color: var(--docs-ice); }
+[data-docs] .scryr-toolbar :focus-visible { outline-color: var(--scryr-lavender); }
+
+/* Keep the error page's full-width glow inside the viewport. */
+[data-docs] .hero::before { inset-inline: 0; }
+
+@media (min-width: 72rem) {
+  [data-docs] .right-sidebar { padding-top: calc(var(--sl-nav-height) + 2.75rem); }
+}
+
+/* The dust lives inside the article pane, clear of both navigation columns.
+   Clip the entire layer, including each dot's glow, before the text starts. */
+[data-docs] .main-pane {
+  --dust-gutter: var(--sl-content-pad-x);
+  --dust-start: max(var(--dust-gutter), (100% - var(--sl-content-width)) / 2);
+  --dust-end: var(--dust-start);
+}
+[data-docs] .main-pane .content-panel > .sl-container {
+  margin-inline: var(--sl-content-margin-inline, auto);
+}
+[data-docs] .main-pane:has(.why-research) .sl-container > footer {
+  padding-inline: var(--dust-gutter);
+}
+[data-docs] .main-pane:has(.why-research) {
+  /* Research sections have at least 4vw of inline padding. */
+  --dust-gutter: 4vw;
+  --dust-start: var(--dust-gutter);
+}
+@media (min-width: 72rem) {
+  [data-docs] .main-pane:not(:has(.why-research)) {
+    --sl-content-pad-x: clamp(2rem, 4vw, 5rem);
+  }
+  [data-has-sidebar][data-has-toc] [data-docs] .main-pane {
+    /* Wide Starlight articles align against the table of contents. */
+    --dust-end: var(--dust-gutter);
+    --dust-start: max(var(--dust-gutter), 100% - var(--sl-content-width) - var(--dust-gutter));
+  }
+}
+
+/* Only show particles when the browser can clip them to the margins. */
+[data-docs] .enchanted-sky { display: none; }
+@supports (mask: linear-gradient(black 0 0) left / 1rem 100% no-repeat) {
+  @media screen and (min-width: 48rem) and (prefers-reduced-motion: no-preference) {
+    [data-docs] .enchanted-sky {
+      --dust-top: calc(var(--sl-nav-height) + var(--sl-mobile-toc-height));
+      --dust-height: calc(100dvh - var(--dust-top));
+      --left-strip: max(0px, var(--dust-start) - 1rem);
+      --right-strip: max(0px, var(--dust-end) - 1rem);
+      display: block;
+      position: sticky;
+      top: var(--dust-top);
+      height: var(--dust-height);
+      margin-bottom: calc(-1 * var(--dust-height));
+      z-index: -1;
+      mask: linear-gradient(black 0 0) left / var(--left-strip) 100% no-repeat,
+            linear-gradient(black 0 0) right / var(--right-strip) 100% no-repeat;
+    }
+    /* Center the 30px horizontal drift on each particle's starting column. */
+    [data-docs] .enchanted-sky span { left: calc(var(--x) * var(--left-strip) - 15px); }
+    [data-docs] .enchanted-sky span:nth-child(even) {
+      left: calc(100% - var(--x) * var(--right-strip) - 15px);
+    }
+  }
 }
