@@ -170,6 +170,9 @@ export function MapDiagram() {
 					enabled={!isFocused}
 					makeDefault
 					ref={handleControlsMount}
+					rotateSpeed={0.5}
+					panSpeed={0.5}
+					zoomSpeed={0.25}
 					target={[0, 0, 0]}
 					maxPolarAngle={Math.PI / 2 - Math.PI / 18}
 					minPolarAngle={0}
