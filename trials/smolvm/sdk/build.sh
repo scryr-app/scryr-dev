@@ -13,9 +13,13 @@ git -C "$src" checkout -q FETCH_HEAD -- Cargo.toml Cargo.lock build.rs src crate
 patch -d "$src" -p1 < "$here/seed.patch"
 mkdir -p "$src/src/bin"
 cp "$here/worker.rs" "$src/src/bin/scryr-smol-worker.rs"
-CARGO_TARGET_DIR="$src/target" CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 \
+if [[ $(uname) == Darwin ]]; then
+    export LIBKRUN_BUNDLE="$(cd "$out/lib" && pwd)"
+fi
+target=${CARGO_TARGET_DIR:-$src/target}
+CARGO_TARGET_DIR="$target" CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 \
     cargo +1.100.1 build --release --locked --manifest-path "$src/Cargo.toml" --bin scryr-smol-worker
-install -m 755 "$src/target/release/scryr-smol-worker" "$out/scryr-smol-worker"
+install -m 755 "$target/release/scryr-smol-worker" "$out/scryr-smol-worker"
 if [[ $(uname) == Darwin ]]; then
     git -C "$src" checkout FETCH_HEAD -- smolvm.entitlements
     codesign --force --sign - --entitlements "$src/smolvm.entitlements" "$out/scryr-smol-worker"
