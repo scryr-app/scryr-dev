@@ -1,0 +1,64 @@
+--- a/src/image_seed.rs
++++ b/src/image_seed.rs
+@@ -1174,6 +1174,48 @@
+         trust_host_certs: bool,
+         small_gb: Option<u64>,
+     ) -> Result<()> {
++        // Scryr only supplies offline local archives. Keep the upstream seed
++        // lock, validation, staging and copy-on-write path. Build the disk
++        // with the embedded runtime instead of invoking the machine CLI.
++        if local_archive(image).is_some() {
++            use crate::embedded::{EmbeddedRuntime, MachineSpec};
++            let rt = EmbeddedRuntime::new()?;
++            let tmp = builder_name(key, std::process::id());
++            let mut staged = None;
++            rt.create_machine(MachineSpec {
++                name: tmp.clone(),
++                image: Some(image.to_owned()),
++                persistent: true,
++                resources: crate::VmResources {
++                    network: false,
++                    storage_gib: small_gb,
++                    ..Default::default()
++                },
++                ..Default::default()
++            })?;
++            let result = (|| -> Result<()> {
++                rt.start_machine(&tmp)?;
++                let mut client = crate::agent::AgentManager::for_vm(&tmp)?.connect()?;
++                client.pull(image, crate::agent::PullOptions::new())?;
++                client.query(image)?.ok_or_else(|| {
++                    Error::config("image seed", "builder did not flatten its archive")
++                })?;
++                drop(client);
++                rt.stop_machine(&tmp)?;
++                stage_builder_disk(&tmp, key_dir, &mut staged)
++            })();
++            let deleted = rt.delete_machine(&tmp);
++            let published = result.and(deleted).and_then(|()| {
++                let (staging, seed) = staged.as_ref().expect("a built seed is staged");
++                publish(staging, seed)
++            });
++            if published.is_err() {
++                if let Some((staging, _)) = staged {
++                    let _ = std::fs::remove_file(staging);
++                }
++            }
++            return published;
++        }
+         reap_stale_builders(exe);
+         // From here a signal in the CLI deletes the builder (see `interruptible`).
+         let _building = Building::start();
+--- a/src/embedded/runtime.rs
++++ b/src/embedded/runtime.rs
+@@ -1469,6 +1469,10 @@
+     }
+ 
+     fn launch_image_workload(&self, name: &str, handle: &mut VmHandle) -> Result<()> {
++        // An offline seed only needs the agent to flatten the archive.
++        if name.starts_with(crate::image_seed::SEED_MACHINE_PREFIX) {
++            return Ok(());
++        }
+         let mut record = control::get_record(&self.db, name)?;
+         if !record.init_completed {
+             handle.initialize_machine(name, &record)?;

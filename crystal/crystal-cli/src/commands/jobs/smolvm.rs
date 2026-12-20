@@ -1,4 +1,4 @@
-//! Optional `SmolVM` CLI adapter for the pinned, trusted ARM64 trial.
+//! Supervise one isolated Rust SDK worker per disposable `SmolVM` guest.
 use std::{
     env,
     fs::File,
@@ -37,13 +37,6 @@ pub(super) fn image_digest() -> Result<String, String> {
     if env::var("SCRYR_SMOLVM_SHA256").as_deref() != Ok(actual.as_str()) {
         return Err("image does not match SCRYR_SMOLVM_SHA256".into());
     }
-    let version = Command::new("smolvm")
-        .arg("--version")
-        .output()
-        .map_err(|e| format!("smolvm: {e}"))?;
-    if !version.status.success() || version.stdout.trim_ascii() != b"smolvm 1.42.0" {
-        return Err("this trial requires smolvm 1.42.0".into());
-    }
     LISTEN.call_once(|| {
         tokio::spawn(async {
             if tokio::signal::ctrl_c().await.is_ok() {
@@ -52,6 +45,7 @@ pub(super) fn image_digest() -> Result<String, String> {
         });
     });
     recover(&state_dir()?).map_err(|e| format!("SmolVM recovery: {e}"))?;
+    worker("prepare", &[image()?.to_str().ok_or("invalid image path")?])?;
     Ok(actual)
 }
 
@@ -94,132 +88,72 @@ fn recover(state: &Path) -> io::Result<()> {
         if !path.exists() {
             continue;
         }
-        let inventory = Command::new("smolvm")
-            .current_dir(state)
-            .arg("--state-dir")
-            .arg(state)
-            .args(["machine", "ls", "--json"])
-            .output()?;
-        if !inventory.status.success() {
-            return Err(io::Error::other("cannot inspect machine inventory"));
-        }
-        let machines: Vec<serde_json::Value> = serde_json::from_slice(&inventory.stdout)?;
-        if machines.iter().any(|vm| vm["name"] == name) {
-            let vm = Machine {
-                name: name.to_owned(),
-                state: state.to_owned(),
-                id: "recovery",
-                deadline: Instant::now(),
-            };
-            let _ = vm.call("stop", &["--force"]);
-            vm.call("delete", &["--force"]).map_err(io::Error::other)?;
-        }
+        worker("cleanup", &[name]).map_err(io::Error::other)?;
         std::fs::remove_file(path)?;
     }
     Ok(())
 }
 
-/// Private engine inventory shared only by this trial's disposable machines.
-struct Machine<'a> {
-    /// Unique even for concurrent invocations of one node.
-    name: String,
-    /// Keep engine sockets in a short private path.
-    state: PathBuf,
-    /// Stable plan identity for measurements only.
-    id: &'a str,
-    /// Includes provisioning and execution.
-    deadline: Instant,
-}
-
-impl Machine<'_> {
-    /// Preserve live diagnostics and bound every subprocess, including cleanup.
-    fn call(&self, phase: &str, args: &[&str]) -> Result<(), String> {
-        let cleanup = matches!(phase, "stop" | "delete");
-        let start = Instant::now();
-        let deadline = if cleanup {
-            start + Duration::from_secs(15)
-        } else {
-            self.deadline
-        };
-        let mut child = Command::new("smolvm")
-            .current_dir(&self.state)
-            .arg("--state-dir")
-            .arg(&self.state)
-            .args(["machine", phase, "--name", &self.name])
-            .args(args)
-            .stdin(Stdio::null())
-            .stdout(Stdio::from(io::stderr()))
-            .spawn()
-            .map_err(|e| e.to_string())?;
-        loop {
-            if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
-                super::event(
-                    &serde_json::json!({"phase":phase,"id":self.id,"machine":self.name,"ms":start.elapsed().as_millis(),"status":status.code()}),
-                );
-                return if status.success() {
-                    Ok(())
-                } else {
-                    Err(format!("SmolVM {phase} failed: {status}"))
-                };
-            }
-            if Instant::now() >= deadline || (!cleanup && CANCELLED.load(Ordering::Acquire)) {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(format!("SmolVM {phase} cancelled or timed out"));
-            }
-            thread::sleep(Duration::from_millis(5));
+/// Isolate the SDK's SQLite library and bound blocking hypervisor calls.
+fn worker(mode: &str, args: &[&str]) -> Result<(), String> {
+    let state = state_dir()?;
+    let binary = env::var_os("SCRYR_SMOLVM_WORKER")
+        .ok_or("set SCRYR_SMOLVM_WORKER to the Rust SDK worker")?;
+    let cleanup = mode == "cleanup";
+    let deadline = Instant::now() + Duration::from_secs(if cleanup { 15 } else { 120 });
+    let mut child = Command::new(
+        PathBuf::from(binary)
+            .canonicalize()
+            .map_err(|e| e.to_string())?,
+    )
+    .current_dir(&state)
+    .env("SMOLVM_DATA_DIR", &state)
+    .env_remove("SMOLVM_BOOT_BINARY")
+    .arg(mode)
+    .args(args)
+    .stdin(Stdio::null())
+    .stdout(Stdio::from(io::stderr()))
+    .spawn()
+    .map_err(|e| e.to_string())?;
+    loop {
+        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
+            return if status.success() {
+                Ok(())
+            } else {
+                Err(format!("SmolVM SDK {mode} failed: {status}"))
+            };
         }
+        if Instant::now() >= deadline || (!cleanup && CANCELLED.load(Ordering::Acquire)) {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(format!("SmolVM SDK {mode} cancelled or timed out"));
+        }
+        thread::sleep(Duration::from_millis(5));
     }
 }
 
 /// Never expose the checkout, host runtime socket, credentials or external networking.
 pub(super) fn execute(input: &Path, output: &Path, id: &str) -> Result<(), String> {
     let state = state_dir()?;
-    let vm = Machine {
-        name: format!("scryr-{:016x}", rand::random::<u64>()),
-        state,
-        id,
-        deadline: Instant::now() + Duration::from_secs(120),
-    };
+    let name = format!("scryr-{:016x}", rand::random::<u64>());
     let input = input.canonicalize().map_err(|e| e.to_string())?;
     let output = output.canonicalize().map_err(|e| e.to_string())?;
-    if input.to_string_lossy().contains(':')
-        || output.to_string_lossy().contains(':')
-        || CANCELLED.load(Ordering::Acquire)
-    {
-        return Err("invalid mount path or interrupted run".into());
+    let input = input.to_str().ok_or("invalid input path")?;
+    let output = output.to_str().ok_or("invalid output path")?;
+    if CANCELLED.load(Ordering::Acquire) {
+        return Err("interrupted run".into());
     }
-    let lease_path = vm.state.join(format!("{}.lease", vm.name));
-    let temp = tempfile::NamedTempFile::new_in(&vm.state).map_err(|e| e.to_string())?;
+    let lease_path = state.join(format!("{name}.lease"));
+    let temp = tempfile::NamedTempFile::new_in(&state).map_err(|e| e.to_string())?;
     temp.as_file().lock().map_err(|e| e.to_string())?;
     let _lease = temp
         .persist_noclobber(&lease_path)
         .map_err(|e| e.to_string())?;
-    let result = vm
-        .call(
-            "create",
-            &[
-                "--image",
-                image()?.to_str().ok_or("invalid image path")?,
-                "--cpus",
-                "2",
-                "--mem",
-                "2048",
-                "-v",
-                &format!("{}:/inputs:ro", input.display()),
-                "-v",
-                &format!("{}:/outputs:rw", output.display()),
-                "--",
-                "sleep",
-                "150",
-            ],
-        )
-        .and_then(|()| vm.call("start", &[]))
-        .and_then(|()| vm.call("exec", &["--", "python", "-I", "/opt/worker.py"]));
-    let stopped = vm.call("stop", &["--force"]);
-    let deleted = vm.call("delete", &["--force"]);
-    if deleted.is_ok() {
-        std::fs::remove_file(lease_path).map_err(|e| e.to_string())?;
+    let result = worker("run", &[&name, id, input, output]);
+    // A killed worker cannot finish its own cleanup. Keep the lease on failure.
+    if result.is_err() {
+        worker("cleanup", &[&name])?;
     }
-    result.and(stopped).and(deleted)
+    std::fs::remove_file(lease_path).map_err(|e| e.to_string())?;
+    result
 }
