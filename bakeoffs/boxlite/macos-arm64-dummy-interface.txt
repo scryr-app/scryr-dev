@@ -1,0 +1,22 @@
+Pulled: docker.io/library/python@sha256:1609c3e634a6ad5b4759f67e34c246640d41858fffde69876245fd26afd632b7
+Digest: sha256:54b364636d368cc1553b320e0ac5cbe30f028aa5828f5f70dce370b8e063b2e6
+Layers: 4
+
+real	0m2.386s
+user	0m0.481s
+sys	0m0.257s
+zbETnY3kK31Y
+scryr-smoke-44783
+
+real	0m4.617s
+user	0m1.307s
+sys	0m3.119s
+Traceback (most recent call last):
+  File "/workspace/worker.py", line 45, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/workspace/worker.py", line 29, in main
+    raise RuntimeError(f"Unexpected network interfaces: {interfaces}")
+RuntimeError: Unexpected network interfaces: {'lo', 'dummy0'}
+Worker exit status: 1
+scryr-smoke-44783

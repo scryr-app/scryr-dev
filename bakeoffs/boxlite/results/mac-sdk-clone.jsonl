@@ -1,0 +1,7 @@
+{"elapsed_ms":32,"event":"init"}
+{"event":"clone_parent","prepare_ms":18110}
+{"count":2,"elapsed_ms":35,"event":"clone"}
+{"elapsed_ms":447,"event":"clone_boot"}
+{"event":"clone_isolation","passed":true}
+{"boxes":0,"event":"inventory"}
+{"boxes":0,"event":"reopen"}

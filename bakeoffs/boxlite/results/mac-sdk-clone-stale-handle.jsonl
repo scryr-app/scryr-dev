@@ -1,0 +1,7 @@
+{"elapsed_ms":35,"event":"init"}
+{"event":"clone_parent","prepare_ms":20695}
+{"count":2,"elapsed_ms":21,"event":"clone"}
+{"elapsed_ms":293,"event":"clone_boot"}
+{"boxes":0,"event":"inventory"}
+{"boxes":0,"event":"reopen"}
+{"error":"stopped: Handle invalidated after stop(). Use runtime.get() to get a new handle.","event":"error"}

@@ -946,14 +946,14 @@ class Manifest(BaseModel):
             msg = "Verification configuration requires a stable manifest identifier"
             raise ValueError(msg)
         if self.verification is None:
-            if any(suite.report_path is None for suite in suites):
+            if any(suite.report_path is None and suite.job is None for suite in suites):
                 msg = "JUnit collector requires report_path or a verification configuration"
                 raise ValueError(msg)
             return self
         if len(suites) != 1:
             msg = "Verification configuration requires exactly one JUnit collector"
             raise ValueError(msg)
-        if suites[0].report_path is not None:
+        if suites[0].report_path is not None or suites[0].job is not None:
             msg = "Declare the JUnit report path on the collector or verification, not both"
             raise ValueError(msg)
         dependency = self.verification.connection

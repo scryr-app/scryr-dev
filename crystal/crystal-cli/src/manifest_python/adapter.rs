@@ -118,6 +118,14 @@ fn write_inline_adapter_script(
 #   "scryr @ {sdk_package_url}",
 # ]
 # ///
+import sys
+
+if sys.argv[1:2] == ["--jobs-plan"]:
+    import runpy
+    del sys.argv[1]
+    runpy.run_module("scryr.jobs.plan", run_name="__main__")
+    raise SystemExit(0)
+
 from scryr.cli import main
 
 raise SystemExit(main())
@@ -136,6 +144,37 @@ raise SystemExit(main())
     }
     fs::write(&path, inline_adapter)
         .map_err(|error| format!("Failed to write {}: {error}", path.display()))
+}
+
+/// Compile the graph in the same SDK environment as collector discovery.
+pub(crate) fn job_plan(
+    root: &Path,
+    file: &Path,
+    collector: &str,
+    environment: &ManifestPythonEnvironment,
+) -> Result<serde_json::Value, String> {
+    let mut args = if has_scryr_project(root) {
+        [
+            "run",
+            "--no-dev",
+            "--no-sync",
+            "python",
+            "-m",
+            "scryr.jobs.plan",
+        ]
+        .map(OsString::from)
+        .to_vec()
+    } else {
+        vec![
+            "run".into(),
+            "--no-project".into(),
+            environment.inline_adapter_path().into_os_string(),
+            "--jobs-plan".into(),
+        ]
+    };
+    args.extend([file.as_os_str().to_owned(), collector.into()]);
+    let stdout = run_uv_command(root, args, environment)?;
+    serde_json::from_str(&stdout).map_err(|error| format!("Invalid job plan: {error}"))
 }
 
 /// Run source-only tooling inside the managed SDK/project environment.

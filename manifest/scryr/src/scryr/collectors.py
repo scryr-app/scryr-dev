@@ -6,10 +6,20 @@ from enum import StrEnum
 from json import dumps
 from typing import TYPE_CHECKING, Annotated, Literal
 
-from pydantic import AfterValidator, AliasChoices, BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    AfterValidator,
+    AliasChoices,
+    BaseModel,
+    ConfigDict,
+    Field,
+    PlainSerializer,
+    WithJsonSchema,
+    model_validator,
+)
 from pydantic.alias_generators import to_camel
 
 from .delivery import GitHubRepository  # noqa: TC001 - Pydantic resolves this field at runtime.
+from .jobs import Dag, JUnitReport
 from .metrics import MetricQuery, MetricsConfiguration, PrometheusSource
 from .report_path import validate_report_path
 
@@ -96,6 +106,22 @@ class JUnitCollector(_LocalCollector):
         default=CollectorProvider.junit, init=False, frozen=True
     )
     report_path: ReportPath | None = Field(default=None, exclude_if=lambda value: value is None)
+    job: (
+        Annotated[
+            Dag[JUnitReport],
+            PlainSerializer(lambda ref: ref.name, return_type=str),
+            WithJsonSchema({"type": "string"}),
+        ]
+        | None
+    ) = Field(default=None, exclude_if=lambda value: value is None)
+
+    @model_validator(mode="after")
+    def _job_or_path(self) -> JUnitCollector:
+        if self.job is not None and self.report_path is not None:
+            msg = "Declare either job or report_path"
+            raise ValueError(msg)
+        return self
+
     title: JUnitTitle | None = Field(
         default=None,
         serialization_alias="label",
@@ -107,6 +133,8 @@ class JUnitCollector(_LocalCollector):
     @classmethod
     def _read_wire_title(cls, value: object) -> object:
         """Read the display label from a wire payload with a collector identifier."""
+        if isinstance(value, dict) and "name" in value and isinstance(value.get("job"), str):
+            value = {**value, "job": Dag[JUnitReport](name=value["job"])}
         if not isinstance(value, dict) or not value.keys() >= {"name", "label"} or "title" in value:
             return value
         canonical = value.copy()

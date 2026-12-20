@@ -1,0 +1,15 @@
+Pulled: docker.io/library/python@sha256:1609c3e634a6ad5b4759f67e34c246640d41858fffde69876245fd26afd632b7
+Digest: sha256:54b364636d368cc1553b320e0ac5cbe30f028aa5828f5f70dce370b8e063b2e6
+Layers: 4
+
+real	0m4.598s
+user	0m0.514s
+sys	0m0.347s
+TQdLxCHcyxvc
+scryr-smoke-44498
+
+real	0m4.773s
+user	0m1.310s
+sys	0m3.202s
+Error: unsupported: /tmp/worker.py is under the container's '/tmp' mount, which file transfer cannot reach; copy to a path outside '/tmp' (for example /workspace), or pipe a tar through exec: exec(["tar", "xf", "-", "-C", "/tmp"])
+scryr-smoke-44498

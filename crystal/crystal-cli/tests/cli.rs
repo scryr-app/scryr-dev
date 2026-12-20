@@ -447,6 +447,11 @@ fn export_forge_backed_targets_have_expected_sample_behavior() -> Result<(), Box
                 .success()
                 .stdout(predicate::str::contains("mongodb:"))
                 .stdout(predicate::str::contains("redis:"));
+        } else if sample_name == "web-ci" {
+            devcontainer
+                .assert()
+                .success()
+                .stdout(predicate::str::contains("web-ci"));
         } else if sample_name == "github_delivery" {
             devcontainer
                 .assert()
@@ -673,5 +678,32 @@ fn workflow_commands_have_help_and_serve_requires_explicit_server_only()
         .assert()
         .failure();
     cli_command()?.args(["query"]).assert().failure();
+    Ok(())
+}
+
+#[test]
+/// Compiling the trusted sample must not touch the runtime or the server.
+fn collector_plan_is_runtime_independent() -> Result<(), Box<dyn Error>> {
+    let fixture = manifest_dir()?.join("tests/samples/web-ci");
+    let mut plans = Vec::new();
+    for flags in [vec![], vec!["--runtime", "smolvm"]] {
+        let output = cli_command()?
+            .args(["collect", "web-integration", "--plan", "--manifest-dir"])
+            .arg(&fixture)
+            .arg("--scryr-dir")
+            .arg(scryr_dir()?.join("../../.cache/cli-plan-test"))
+            .args(flags)
+            .env_remove("SCRYR_SMOLVM_IMAGE")
+            .assert()
+            .success()
+            .get_output()
+            .stdout
+            .clone();
+        let plan: Value = serde_json::from_slice(&output)?;
+        assert_eq!(plan["collector"], "web-integration");
+        assert_eq!(plan["nodes"].as_array().map(Vec::len), Some(4));
+        plans.push(plan);
+    }
+    assert_eq!(plans[0], plans[1]);
     Ok(())
 }

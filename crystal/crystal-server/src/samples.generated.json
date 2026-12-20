@@ -16751,5 +16751,117 @@
         "variable_name": "worker_block"
       }
     ]
+  },
+  "web-ci": {
+    "diagrams": [
+      {
+        "description": "",
+        "line_number": 113,
+        "manifests": [
+          {
+            "analytics": null,
+            "classification": "public_api",
+            "collectors": [
+              {
+                "everySeconds": null,
+                "job": "web_ci",
+                "name": "web-integration",
+                "provider": "junit",
+                "tokenEnv": null
+              }
+            ],
+            "connections": [],
+            "delivery": null,
+            "forges": [
+              "web-ci"
+            ],
+            "icon": "",
+            "info": {
+              "deployments": [],
+              "description": "",
+              "docs": [],
+              "frameworks": [],
+              "languages": [],
+              "metricTools": [],
+              "owners": "",
+              "version": "0.1.0",
+              "website": []
+            },
+            "manifestId": "web",
+            "name": "Web service",
+            "otherDiagram": null,
+            "tags": []
+          }
+        ],
+        "name": "Storefront",
+        "query": null,
+        "variable_name": "diagram"
+      }
+    ],
+    "files": [
+      {
+        "content": "import xml.etree.ElementTree as ET\n\nfrom scryr import Diagram, Forge, JUnitCollector, Manifest\nfrom scryr.jobs import (\n    Cache,\n    DirectoryArtifact,\n    FilePath,\n    JUnitReport,\n    MicroVM,\n    Network,\n    dag,\n    job,\n    output,\n    run,\n    source,\n)\n\ntools = Forge(\n    identifier=\"web-ci\",\n    tools={\"python\": \"3.14.6\", \"node\": \"26.15.0\", \"npm:esbuild\": \"0.25.12\"},\n)\nlinux = MicroVM(\n    forge=tools,\n    base=\"debian:bookworm-slim\",\n    cpus=2,\n    memory_mib=2048,\n    timeout_seconds=120,\n    network=Network.LOOPBACK,\n)\n\n\nclass NodeBuildSrc(DirectoryArtifact):\n    \"\"\"A runnable Node service with server.mjs at its root.\"\"\"\n\n\n@job(vm=linux)\ndef build_my_web_service(path: FilePath) -> NodeBuildSrc:\n    dist = output.directory(\"dist\")\n    run(\n        [\n            \"esbuild\",\n            str(path),\n            \"--bundle\",\n            \"--platform=node\",\n            \"--format=esm\",\n            f\"--outfile={dist / 'server.mjs'}\",\n        ]\n    )\n    return NodeBuildSrc(path=dist)\n\n\n@job(vm=linux, cache=Cache.NEVER)\ndef start_integration_tests(my_web_service_build: NodeBuildSrc, suite: FilePath) -> JUnitReport:\n    xml = output.file(\"integration.xml\")\n    result = run(\n        [\n            \"node\",\n            \"--test\",\n            \"--test-reporter=junit\",\n            f\"--test-reporter-destination={xml}\",\n            str(suite),\n        ],\n        env={\"SERVICE_MODULE\": str(my_web_service_build.path / \"server.mjs\")},\n        check=False,\n    )\n    return JUnitReport(path=xml, exit_code=result.exit_code)\n\n\n@job(vm=linux, cache=Cache.NEVER)\ndef merge_junit(api: JUnitReport, health: JUnitReport) -> JUnitReport:\n    merged = ET.Element(\"testsuites\")\n    for name, report in ((\"api\", api), (\"health\", health)):\n        document = ET.parse(report.path).getroot()  # noqa: S314 - trusted fixture output\n        cases = list(document.iter(\"testcase\"))\n        if not cases or document.tag not in {\"testsuites\", \"testsuite\"}:\n            msg = f\"Missing JUnit cases for {name}\"\n            raise ValueError(msg)\n        failures = sum(case.find(\"failure\") is not None for case in cases)\n        errors = sum(case.find(\"error\") is not None for case in cases)\n        if report.exit_code and not (errors or failures):\n            msg = f\"Runner failed without failing evidence for {name}\"\n            raise ValueError(msg)\n        suite = ET.SubElement(\n            merged,\n            \"testsuite\",\n            name=name,\n            tests=str(len(cases)),\n            failures=str(failures),\n            errors=str(errors),\n        )\n        for case in cases:\n            case.set(\"classname\", name)\n        suite.extend(cases)\n    xml = output.file(\"merged.xml\")\n    ET.ElementTree(merged).write(xml, encoding=\"utf-8\", xml_declaration=True)\n    return JUnitReport(path=xml, exit_code=api.exit_code or health.exit_code)\n\n\n@dag\ndef web_ci() -> JUnitReport:\n    build = build_my_web_service(path=source(\"web/server.ts\"))\n    api = start_integration_tests(build, source(\"tests/api.test.mjs\"))\n    health = start_integration_tests(build, source(\"tests/health.test.mjs\"))\n    return merge_junit(api=api, health=health)\n\n\nweb = Manifest(\n    identifier=\"web\",\n    title=\"Web service\",\n    forges=[tools],\n    collectors=[JUnitCollector(identifier=\"web-integration\", job=web_ci)],\n)\ndiagram = Diagram(title=\"Storefront\", manifests=[web])\n",
+        "path": "index.scry"
+      }
+    ],
+    "forges": [
+      {
+        "description": "",
+        "env": {},
+        "file_name": "mise.toml",
+        "line_number": 18,
+        "name": "web-ci",
+        "plugins": {},
+        "raw": {},
+        "redactions": [],
+        "settings": {},
+        "tasks": {},
+        "tools": {
+          "node": "26.15.0",
+          "npm:esbuild": "0.25.12",
+          "python": "3.14.6"
+        },
+        "variable_name": "tools",
+        "vars": {}
+      }
+    ],
+    "manifests": [
+      {
+        "analytics": null,
+        "classification": "public_api",
+        "collectors": [
+          {
+            "everySeconds": null,
+            "job": "web_ci",
+            "name": "web-integration",
+            "provider": "junit",
+            "tokenEnv": null
+          }
+        ],
+        "connections": [],
+        "delivery": null,
+        "forges": [
+          "web-ci"
+        ],
+        "icon": "",
+        "info": {
+          "deployments": [],
+          "description": "",
+          "docs": [],
+          "frameworks": [],
+          "languages": [],
+          "metricTools": [],
+          "owners": "",
+          "version": "0.1.0",
+          "website": []
+        },
+        "line_number": 107,
+        "manifestId": "web",
+        "name": "Web service",
+        "otherDiagram": null,
+        "tags": [],
+        "variable_name": "web"
+      }
+    ]
   }
 }

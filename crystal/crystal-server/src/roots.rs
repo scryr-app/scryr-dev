@@ -110,7 +110,9 @@ async fn attach_verification_history(
         .into_iter()
         .flatten()
         .filter(|collector| collector["provider"] == "junit")
-        .filter(|collector| legacy.is_some() || collector["reportPath"].is_string());
+        .filter(|collector| {
+            legacy.is_some() || collector["reportPath"].is_string() || collector["job"].is_string()
+        });
     let mut results = Vec::new();
     for suite in suites {
         let name = suite["name"]
@@ -616,6 +618,27 @@ mod tests {
     };
     use serde_json::json;
 
+    async fn check_job_card(
+        pool: &DatabasePool,
+        mut block: serde_json::Value,
+        revision: &str,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        block["collectors"] = json!([{"name":"contracts","provider":"junit","job":"web_ci"}]);
+        super::attach_verification_history(pool, "a", &mut block, Some(revision)).await?;
+        assert_eq!(block["verificationResults"][0]["result"]["passing"], 2);
+        let job_schema = async_graphql::Schema::new(
+            super::Block { raw_json: block },
+            async_graphql::EmptyMutation,
+            async_graphql::EmptySubscription,
+        );
+        let response = job_schema.execute("{ cards { __typename ... on HealthCard { verification { name result { passing } } } } }").await;
+        assert_eq!(
+            response.data.into_json()?["cards"][1]["verification"],
+            json!({"name":"contracts","result":{"passing":2}})
+        );
+        Ok(())
+    }
+
     #[tokio::test]
     async fn verification_uses_the_declared_suite_and_organization()
     -> Result<(), Box<dyn std::error::Error>> {
@@ -689,6 +712,7 @@ mod tests {
         block["verification"] = serde_json::Value::Null;
         super::attach_verification_history(&pool, "a", &mut block, None).await?;
         assert!(block.get("verificationResult").is_none());
+        check_job_card(&pool, block.clone(), &revision).await?;
         block["collectors"] = json!([
             {"name":"contracts","provider":"junit","label":"Unit tests","reportPath":"unit.xml"},
             {"name":"browser","provider":"junit","label":"Playwright","reportPath":"browser.xml"}

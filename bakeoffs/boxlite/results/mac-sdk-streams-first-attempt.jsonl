@@ -1,0 +1,4 @@
+{"elapsed_ms":11,"event":"init"}
+{"boxes":0,"event":"inventory"}
+{"boxes":0,"event":"reopen"}
+{"error":"invalid state: Cannot exec box vLALneXKuDHL: it is configured, and starting the box would run its main command. That is a decision for you, not for a side effect — start the box explicitly if it is what you want.","event":"error"}

@@ -10,7 +10,7 @@ pub(super) mod junit;
 pub(super) mod k6;
 mod local_report;
 pub(super) mod metrics;
-mod parsers;
+pub(super) mod parsers;
 pub(super) mod secret_presence;
 pub(super) mod security;
 pub(super) mod settings;

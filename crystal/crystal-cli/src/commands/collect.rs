@@ -58,6 +58,8 @@ struct Collector {
     token_env: Option<String>,
     /// Manifest-relative file for a health or `JUnit` collector.
     report_path: Option<String>,
+    /// A local DAG function reference. Never executable source.
+    job: Option<String>,
     /// Display title for a `JUnit` Health card. The collector identifier is its report scope.
     label: Option<String>,
     /// Explicit GitHub repository; otherwise use the delivery repository.
@@ -84,9 +86,21 @@ struct Job<'a> {
 
 /// Validate the selected provider's manifest declarations before collection.
 fn validate_collector(manifest: &Value, collector: &Collector) -> Result<(), String> {
+    if let Some(job) = &collector.job
+        && (job.trim().is_empty()
+            || collector.provider != Provider::Junit
+            || collector.report_path.is_some())
+    {
+        return Err(format!(
+            "{}: job requires a JUnit collector without reportPath",
+            collector.name
+        ));
+    }
     let section = match collector.provider {
         Provider::GithubDelivery => Some("delivery"),
-        Provider::Junit if collector.report_path.is_none() => Some("verification"),
+        Provider::Junit if collector.report_path.is_none() && collector.job.is_none() => {
+            Some("verification")
+        }
         Provider::Trivy if collector.report_path.is_none() => Some("security"),
         Provider::K6 => Some("performance"),
         Provider::SecretPresence => Some("secrets"),
@@ -198,6 +212,7 @@ fn discover<'a>(
                 every_seconds: None,
                 token_env: None,
                 report_path: None,
+                job: None,
                 label: None,
                 github_repository: None,
                 github_alerts: None,
@@ -244,6 +259,7 @@ fn discover<'a>(
 
 /// Load the local entrypoint once, then run each due collector sequentially.
 pub(super) async fn run(args: CollectArgs) -> Result<(), String> {
+    let start = Instant::now();
     let project = super::workflow::Project::new(args.common.clone())?;
     let envelope: Value = serde_json::from_str(&project.json()?).map_err(|e| e.to_string())?;
     let mut jobs = discover(&envelope["manifests"], args.name.as_deref(), args.watch)?;
@@ -272,6 +288,15 @@ pub(super) async fn run(args: CollectArgs) -> Result<(), String> {
             .any(|job| job.collector.provider == Provider::GithubDelivery)
     {
         return Err("Delivery options require a GitHub delivery collector".into());
+    }
+    if args.plan || args.runtime.is_some() {
+        return run_dag(&args, &project, &jobs, start).await;
+    }
+    if let Some(job) = jobs.iter().find(|job| job.collector.job.is_some()) {
+        return Err(format!(
+            "Select {} by name with --runtime or --plan",
+            job.collector.name
+        ));
     }
     loop {
         let mut failures = Vec::new();
@@ -308,6 +333,50 @@ pub(super) async fn run(args: CollectArgs) -> Result<(), String> {
             tokio::time::sleep_until(next).await;
         }
     }
+}
+
+/// Compile only the selected local plan. Planning bypasses even activity reporting.
+async fn run_dag(
+    args: &CollectArgs,
+    project: &super::workflow::Project,
+    jobs: &[Job<'_>],
+    start: Instant,
+) -> Result<(), String> {
+    let [job] = jobs else {
+        return Err("Select one job collector by name".into());
+    };
+    if !project.file.ends_with("index.scry") {
+        return Err("Job plans require the index.scry entrypoint".into());
+    }
+    if job.collector.job.is_none() {
+        return Err("--plan and --runtime require a job-backed JUnit collector".into());
+    }
+    let plan = project
+        .executor
+        .job_plan(&project.root, &project.file, &job.collector.name)?;
+    if plan["version"] != 1
+        || plan["collector"] != job.collector.name
+        || plan["manifest"] != job.manifest["manifestId"]
+    {
+        return Err("Job plan does not match the selected collector or schema version".into());
+    }
+    eprintln!(
+        "scryr-job {}",
+        serde_json::json!({"phase":"plan","ms":start.elapsed().as_millis()})
+    );
+    if args.plan {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&plan).map_err(|e| e.to_string())?
+        );
+        return Ok(());
+    }
+    activity::track(
+        args,
+        job.manifest["manifestId"].as_str(),
+        junit::run_plan(args, &project.file, &plan),
+    )
+    .await
 }
 
 /// Execute one collector independently of scheduling and failure aggregation.
@@ -472,6 +541,19 @@ mod tests {
             json!([{"manifestId": "api", "performance": {}, "collectors": [mismatched]}]);
         assert!(discover(&wrong_provider, None, false).is_err());
         manifests[0]["collectors"][0]["metrics"] = Value::Null;
+        assert!(discover(&manifests, None, false).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn job_collector_uses_a_dag_instead_of_a_local_report() -> Result<(), String> {
+        let mut manifests = json!([{"manifestId":"web","collectors":[
+            {"name":"integration","provider":"junit","job":"web_ci"}
+        ]}]);
+        assert_eq!(discover(&manifests, Some("integration"), false)?.len(), 1);
+        manifests[0]["collectors"][0]["reportPath"] = json!("old.xml");
+        assert!(discover(&manifests, None, false).is_err());
+        manifests[0]["collectors"][0]["provider"] = json!("health");
         assert!(discover(&manifests, None, false).is_err());
         Ok(())
     }

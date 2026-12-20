@@ -101,12 +101,22 @@ pub(crate) struct QueryArgs {
 
 /// Run manifest-declared collectors locally.
 #[derive(Args, Debug, Clone)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Each flag is an independent clap option"
+)]
 pub(crate) struct CollectArgs {
     #[command(flatten)]
     pub common: GenerateCommonArgs,
     /// Run only the collector with this identifier.
     #[arg(value_name = "IDENTIFIER")]
     pub name: Option<String>,
+    /// Print a named collector's job graph without executing it.
+    #[arg(long, requires = "name", conflicts_with_all = ["watch", "dry_run"])]
+    pub plan: bool,
+    /// Execute a named job collector in the selected Linux guest runtime.
+    #[arg(long, requires = "name", value_parser = ["smolvm", "boxlite"], conflicts_with = "watch")]
+    pub runtime: Option<String>,
     /// Run scheduled collectors immediately and repeat at their declared interval.
     #[arg(long, conflicts_with = "file")]
     pub watch: bool,

@@ -1,0 +1,49 @@
+Pulled: docker.io/library/python@sha256:1609c3e634a6ad5b4759f67e34c246640d41858fffde69876245fd26afd632b7
+Digest: sha256:54b364636d368cc1553b320e0ac5cbe30f028aa5828f5f70dce370b8e063b2e6
+Layers: 4
+
+real	0m2.739s
+user	0m0.410s
+sys	0m0.218s
+QlNHXIiuA1YG
+scryr-smoke-45118
+
+real	0m4.567s
+user	0m1.302s
+sys	0m3.071s
+Guest interfaces: dummy0, lo
+Verified loopback and unreachable non-loopback route
+worker stderr
+Worker exit status: 23
+Verified copied output bytes
+scryr-smoke-45118
+j5asTSbZSRuJ
+scryr-cancel-45118
+
+real	0m0.229s
+user	0m0.029s
+sys	0m0.014s
+Error: internal error: Failed to acquire runtime lock at /private/tmp/scryr-boxlite-smoke.nLa8rMBD: internal error: Another BoxliteRuntime is already using directory: /private/tmp/scryr-boxlite-smoke.nLa8rMBD
+Only one runtime instance can use a BOXLITE_HOME directory at a time.
+Error: internal error: Failed to acquire runtime lock at /private/tmp/scryr-boxlite-smoke.nLa8rMBD: internal error: Another BoxliteRuntime is already using directory: /private/tmp/scryr-boxlite-smoke.nLa8rMBD
+Only one runtime instance can use a BOXLITE_HOME directory at a time.
+Error: internal error: Failed to acquire runtime lock at /private/tmp/scryr-boxlite-smoke.nLa8rMBD: internal error: Another BoxliteRuntime is already using directory: /private/tmp/scryr-boxlite-smoke.nLa8rMBD
+Only one runtime instance can use a BOXLITE_HOME directory at a time.
+Error: internal error: Failed to acquire runtime lock at /private/tmp/scryr-boxlite-smoke.nLa8rMBD: internal error: Another BoxliteRuntime is already using directory: /private/tmp/scryr-boxlite-smoke.nLa8rMBD
+Only one runtime instance can use a BOXLITE_HOME directory at a time.
+Error: internal error: Failed to acquire runtime lock at /private/tmp/scryr-boxlite-smoke.nLa8rMBD: internal error: Another BoxliteRuntime is already using directory: /private/tmp/scryr-boxlite-smoke.nLa8rMBD
+Only one runtime instance can use a BOXLITE_HOME directory at a time.
+Error: internal error: Failed to acquire runtime lock at /private/tmp/scryr-boxlite-smoke.nLa8rMBD: internal error: Another BoxliteRuntime is already using directory: /private/tmp/scryr-boxlite-smoke.nLa8rMBD
+Only one runtime instance can use a BOXLITE_HOME directory at a time.
+Error: internal error: Failed to acquire runtime lock at /private/tmp/scryr-boxlite-smoke.nLa8rMBD: internal error: Another BoxliteRuntime is already using directory: /private/tmp/scryr-boxlite-smoke.nLa8rMBD
+Only one runtime instance can use a BOXLITE_HOME directory at a time.
+Error: internal error: Failed to acquire runtime lock at /private/tmp/scryr-boxlite-smoke.nLa8rMBD: internal error: Another BoxliteRuntime is already using directory: /private/tmp/scryr-boxlite-smoke.nLa8rMBD
+Only one runtime instance can use a BOXLITE_HOME directory at a time.
+Error: internal error: Failed to acquire runtime lock at /private/tmp/scryr-boxlite-smoke.nLa8rMBD: internal error: Another BoxliteRuntime is already using directory: /private/tmp/scryr-boxlite-smoke.nLa8rMBD
+Only one runtime instance can use a BOXLITE_HOME directory at a time.
+Error: internal error: Failed to acquire runtime lock at /private/tmp/scryr-boxlite-smoke.nLa8rMBD: internal error: Another BoxliteRuntime is already using directory: /private/tmp/scryr-boxlite-smoke.nLa8rMBD
+Only one runtime instance can use a BOXLITE_HOME directory at a time.
+Error: internal error: Failed to acquire runtime lock at /private/tmp/scryr-boxlite-smoke.nLa8rMBD: internal error: Another BoxliteRuntime is already using directory: /private/tmp/scryr-boxlite-smoke.nLa8rMBD
+Only one runtime instance can use a BOXLITE_HOME directory at a time.
+Error: internal error: Failed to acquire runtime lock at /private/tmp/scryr-boxlite-smoke.nLa8rMBD: internal error: Another BoxliteRuntime is already using directory: /private/tmp/scryr-boxlite-smoke.nLa8rMBD
+Only one runtime instance can use a BOXLITE_HOME directory at a time.

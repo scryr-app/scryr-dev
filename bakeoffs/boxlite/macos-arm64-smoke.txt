@@ -1,0 +1,33 @@
+Pulled: docker.io/library/python@sha256:1609c3e634a6ad5b4759f67e34c246640d41858fffde69876245fd26afd632b7
+Digest: sha256:54b364636d368cc1553b320e0ac5cbe30f028aa5828f5f70dce370b8e063b2e6
+Layers: 4
+
+real	0m1.732s
+user	0m0.399s
+sys	0m0.193s
+cmhsDJVwO06e
+scryr-smoke-46057
+
+real	0m4.571s
+user	0m1.301s
+sys	0m3.101s
+Guest interfaces: dummy0, lo
+Verified loopback and unreachable non-loopback route
+worker stderr
+Worker exit status: 23
+Verified copied output bytes
+scryr-smoke-46057
+4cmyIT5TaYBx
+scryr-cancel-46057
+
+real	0m0.225s
+user	0m0.030s
+sys	0m0.015s
+Cancellation worker ready
+Interrupted BoxLite CLI exit status: 137
+scryr-cancel-46057
+
+real	0m0.192s
+user	0m0.010s
+sys	0m0.016s
+Boxes after reopening runtime: []

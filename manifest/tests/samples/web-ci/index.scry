@@ -1,0 +1,113 @@
+import xml.etree.ElementTree as ET
+
+from scryr import Diagram, Forge, JUnitCollector, Manifest
+from scryr.jobs import (
+    Cache,
+    DirectoryArtifact,
+    FilePath,
+    JUnitReport,
+    MicroVM,
+    Network,
+    dag,
+    job,
+    output,
+    run,
+    source,
+)
+
+tools = Forge(
+    identifier="web-ci",
+    tools={"python": "3.14.6", "node": "26.15.0", "npm:esbuild": "0.25.12"},
+)
+linux = MicroVM(
+    forge=tools,
+    base="debian:bookworm-slim",
+    cpus=2,
+    memory_mib=2048,
+    timeout_seconds=120,
+    network=Network.LOOPBACK,
+)
+
+
+class NodeBuildSrc(DirectoryArtifact):
+    """A runnable Node service with server.mjs at its root."""
+
+
+@job(vm=linux)
+def build_my_web_service(path: FilePath) -> NodeBuildSrc:
+    dist = output.directory("dist")
+    run(
+        [
+            "esbuild",
+            str(path),
+            "--bundle",
+            "--platform=node",
+            "--format=esm",
+            f"--outfile={dist / 'server.mjs'}",
+        ]
+    )
+    return NodeBuildSrc(path=dist)
+
+
+@job(vm=linux, cache=Cache.NEVER)
+def start_integration_tests(my_web_service_build: NodeBuildSrc, suite: FilePath) -> JUnitReport:
+    xml = output.file("integration.xml")
+    result = run(
+        [
+            "node",
+            "--test",
+            "--test-reporter=junit",
+            f"--test-reporter-destination={xml}",
+            str(suite),
+        ],
+        env={"SERVICE_MODULE": str(my_web_service_build.path / "server.mjs")},
+        check=False,
+    )
+    return JUnitReport(path=xml, exit_code=result.exit_code)
+
+
+@job(vm=linux, cache=Cache.NEVER)
+def merge_junit(api: JUnitReport, health: JUnitReport) -> JUnitReport:
+    merged = ET.Element("testsuites")
+    for name, report in (("api", api), ("health", health)):
+        document = ET.parse(report.path).getroot()  # noqa: S314 - trusted fixture output
+        cases = list(document.iter("testcase"))
+        if not cases or document.tag not in {"testsuites", "testsuite"}:
+            msg = f"Missing JUnit cases for {name}"
+            raise ValueError(msg)
+        failures = sum(case.find("failure") is not None for case in cases)
+        errors = sum(case.find("error") is not None for case in cases)
+        if report.exit_code and not (errors or failures):
+            msg = f"Runner failed without failing evidence for {name}"
+            raise ValueError(msg)
+        suite = ET.SubElement(
+            merged,
+            "testsuite",
+            name=name,
+            tests=str(len(cases)),
+            failures=str(failures),
+            errors=str(errors),
+        )
+        for case in cases:
+            case.set("classname", name)
+        suite.extend(cases)
+    xml = output.file("merged.xml")
+    ET.ElementTree(merged).write(xml, encoding="utf-8", xml_declaration=True)
+    return JUnitReport(path=xml, exit_code=api.exit_code or health.exit_code)
+
+
+@dag
+def web_ci() -> JUnitReport:
+    build = build_my_web_service(path=source("web/server.ts"))
+    api = start_integration_tests(build, source("tests/api.test.mjs"))
+    health = start_integration_tests(build, source("tests/health.test.mjs"))
+    return merge_junit(api=api, health=health)
+
+
+web = Manifest(
+    identifier="web",
+    title="Web service",
+    forges=[tools],
+    collectors=[JUnitCollector(identifier="web-integration", job=web_ci)],
+)
+diagram = Diagram(title="Storefront", manifests=[web])

@@ -1,0 +1,4 @@
+{"elapsed_ms":26,"event":"init"}
+{"box":"fBb6eKdbToVC","cleanup_error":null,"create_ms":2,"error":"storage error: Local image must contain oci-layout file, not found at: <worktree>/.cache/boxlite/toolchain-rootfs/oci-layout","event":"job","job":"build","mode":"cold","pair":0,"remove_ms":1,"total_ms":334}
+{"boxes":0,"event":"inventory"}
+{"error":"storage error: Local image must contain oci-layout file, not found at: <worktree>/.cache/boxlite/toolchain-rootfs/oci-layout","event":"error"}

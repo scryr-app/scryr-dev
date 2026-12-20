@@ -391,7 +391,8 @@ fn has_health_collector(collectors: Option<&Value>) -> bool {
     collectors.and_then(Value::as_array).is_some_and(|entries| {
         entries.iter().any(|entry| {
             entry["provider"] == "health"
-                || (entry["provider"] == "junit" && entry["reportPath"].is_string())
+                || (entry["provider"] == "junit"
+                    && (entry["reportPath"].is_string() || entry["job"].is_string()))
         })
     })
 }

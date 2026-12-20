@@ -1,0 +1,5 @@
+{"elapsed_ms":28,"event":"init"}
+{"event":"interrupt_ready"}
+{"elapsed_ms":1,"event":"interrupt","exit":-9}
+{"boxes":0,"event":"inventory"}
+{"boxes":0,"event":"reopen"}

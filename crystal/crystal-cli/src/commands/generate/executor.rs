@@ -25,6 +25,20 @@ impl ManifestExecutor {
         }
     }
 
+    /// Compile a local job graph without loading a guest runtime.
+    pub(crate) fn job_plan(
+        &self,
+        root: &Path,
+        file: &Path,
+        name: &str,
+    ) -> Result<serde_json::Value, String> {
+        match self {
+            Self::Local(environment) => {
+                crate::manifest_python::adapter::job_plan(root, file, name, environment)
+            }
+        }
+    }
+
     /// Run the manifest adapter in the selected backend.
     pub(crate) fn run(
         &self,

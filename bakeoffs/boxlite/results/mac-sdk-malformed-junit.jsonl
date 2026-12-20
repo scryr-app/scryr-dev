@@ -1,0 +1,17 @@
+{"elapsed_ms":26,"event":"init"}
+{"body_end_ms":18893,"body_start_ms":18646,"boot_ms":18605,"event":"worker","exit":0,"job":"build","mode":"preload","pair":0,"stage_ms":13,"stderr":"\n  output  352b \n\n⚡ Done in 9ms\n","stdout":""}
+{"bytes":352,"copy_out_ms":5,"digest":"7ddea1c0c334d3146edc7ec3f6926a035bdaf22c6d98b15e5c44f5600cb6f9db","event":"output","job":"build","mode":"preload","pair":0}
+{"box":"c7OCUeDR2sl0","cleanup_error":null,"create_ms":1,"error":null,"event":"job","job":"build","mode":"preload","pair":0,"remove_ms":59,"total_ms":18932}
+{"elapsed_ms":18932,"event":"preload"}
+{"body_end_ms":19589,"body_start_ms":19224,"boot_ms":253,"event":"worker","exit":0,"job":"build","mode":"cold","pair":0,"stage_ms":10,"stderr":"\n  output  352b \n\n⚡ Done in 4ms\n","stdout":""}
+{"bytes":352,"copy_out_ms":1,"digest":"7ddea1c0c334d3146edc7ec3f6926a035bdaf22c6d98b15e5c44f5600cb6f9db","event":"output","job":"build","mode":"cold","pair":0}
+{"box":"pMpdIF8ieUCY","cleanup_error":null,"create_ms":1,"error":null,"event":"job","job":"build","mode":"cold","pair":0,"remove_ms":60,"total_ms":691}
+{"body_end_ms":21094,"body_start_ms":20147,"boot_ms":400,"event":"worker","exit":0,"job":"api","mode":"cold","pair":0,"stage_ms":91,"stderr":"","stdout":""}
+{"bytes":8,"copy_out_ms":1,"digest":"8f2c6285d22120439d8f51f4fae26d8d6964107dc0b6940d8b761c3a970448c0","event":"output","job":"api","mode":"cold","pair":0}
+{"box":"JRXgkvn3s3Ug","cleanup_error":null,"create_ms":2,"error":null,"event":"job","job":"api","mode":"cold","pair":0,"remove_ms":57,"total_ms":1500}
+{"body_end_ms":21158,"body_start_ms":20060,"boot_ms":388,"event":"worker","exit":0,"job":"health","mode":"cold","pair":0,"stage_ms":14,"stderr":"","stdout":""}
+{"bytes":223,"copy_out_ms":6,"digest":"ee3a3b0d9625b04d85914b0b8e8828baa2535b6767b70ffc76b8414fb0e106bb","event":"output","job":"health","mode":"cold","pair":0}
+{"box":"oZpbbZHl9jj1","cleanup_error":null,"create_ms":3,"error":null,"event":"job","job":"health","mode":"cold","pair":0,"remove_ms":54,"total_ms":1565}
+{"boxes":0,"event":"inventory"}
+{"boxes":0,"event":"reopen"}
+{"error":"the document does not have a root node","event":"error"}

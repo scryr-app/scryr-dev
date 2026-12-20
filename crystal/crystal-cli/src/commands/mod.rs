@@ -3,6 +3,7 @@
 mod auth;
 mod collect;
 mod generate;
+mod jobs;
 mod migrate;
 mod observations;
 mod query;

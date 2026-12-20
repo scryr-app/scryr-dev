@@ -16,7 +16,16 @@ include = ["Cargo.toml", "README.md", "build.rs", "src/**", "static/scryr-sdk/**
 name = "scryr"
 path = "src/main.rs"
 
+[features]
+boxlite-bakeoff = ["dep:boxlite", "dep:futures-util", "tokio/signal", "tokio/time"]
+
+[[example]]
+name = "boxlite-bakeoff"
+required-features = ["boxlite-bakeoff"]
+
 [dependencies]
+boxlite = { workspace = true, optional = true }
+futures-util = { workspace = true, optional = true }
 roxmltree = { workspace = true }
 base64 = { workspace = true }
 clap = { workspace = true }

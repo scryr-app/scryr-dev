@@ -7,6 +7,18 @@ use std::{
     process::Command,
 };
 
+/// Git hooks export paths to the caller's repository and staging index.
+/// Always use the checkout selected for the report, including in temporary fixtures.
+fn checkout_git(root: &Path) -> Command {
+    let mut git = Command::new("git");
+    git.current_dir(root)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_COMMON_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE");
+    git
+}
+
 /// Resolve runner paths against the checkout without publishing absolute paths.
 struct TestSourcePaths {
     root: PathBuf,
@@ -63,8 +75,7 @@ impl TestSourcePaths {
             .find_map(|directory| self.repository_path(&directory.join(path)));
         direct.or_else(|| {
             let tracked = self.tracked.get_or_init(|| {
-                Command::new("git")
-                    .current_dir(&self.root)
+                checkout_git(&self.root)
                     .args(["ls-files", "-z"])
                     .output()
                     .ok()
@@ -141,7 +152,7 @@ fn test_output(case: roxmltree::Node<'_, '_>) -> Option<String> {
     (!lines.is_empty()).then(|| lines.join("\n"))
 }
 
-pub(super) fn tests<'a>(
+pub(crate) fn tests<'a>(
     files: impl IntoIterator<Item = (Option<&'a Path>, &'a str)>,
     format: &str,
 ) -> Result<ReportData, String> {
@@ -411,8 +422,7 @@ response ok
     fn junit_keeps_repository_paths_and_omits_paths_outside_the_checkout() -> Result<(), String> {
         let temp = tempfile::tempdir().map_err(|error| error.to_string())?;
         let run_git = |args: &[&str]| -> Result<(), String> {
-            let output = Command::new("git")
-                .current_dir(temp.path())
+            let output = checkout_git(temp.path())
                 .args(args)
                 .output()
                 .map_err(|error| error.to_string())?;
