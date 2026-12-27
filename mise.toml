@@ -2644,3 +2644,13 @@ if __name__ == "__main__":
     unittest.main()
 PYTHON
 '''
+
+[tasks."contribute:benchmark:prepare"]
+description = "Prepare pinned Northwind jobs, Scryr SDKs and one offline laptop image"
+tools = { gh = "2.92.0", trivy = "0.76.2" }
+run = "bash bakeoffs/laptops/prepare.sh"
+
+[tasks."contribute:benchmark:run"]
+description = "Measure the Northwind graph locally and write a laptop report"
+tools = { trivy = "0.76.2" }
+run = "python bakeoffs/laptops/bench.py"
