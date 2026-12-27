@@ -1,0 +1,26 @@
+{
+  "label": "linux",
+  "kernel": "7.0.0-56-generic",
+  "arch": "x86_64",
+  "cpu": "Intel(R) Core(TM) i7-6700K CPU @ 4.00GHz",
+  "os_version": "Ubuntu 26.04.1 LTS",
+  "logical_cpus": 8,
+  "ram_mib": 30713,
+  "issues": [
+    "smolvm stopped after invalid cold. See local log."
+  ],
+  "schema": 1,
+  "revision": "c191fb57ef5729bdc227a6af588dce9f06c7b061",
+  "refs": {
+    "smolvm": "c55d03b8cf79a998119ac0cc81dc88d6e673be1c",
+    "boxlite": "5c969db99e925a19757061f07531e9aff52eda00"
+  },
+  "repeats": 5,
+  "status": "incomplete",
+  "image_sha256": "f73186c2d05221affb30ba16812f1924de15c3bc7a679b5a85bebc04c02cca34",
+  "cli_sha256": "1b1fc1d522acfff08dfb33e9dbf4df1c8ebe0fe92ee94e98b72725e11a1df4fa",
+  "worker_sha256": "bf7a1c8333fd068d2d7e7aefd5680fbf751c4cba0948ff754decaefa7d5fd77e",
+  "db_sha256": "4ca995a5890820141ea9090b2a0a5efc351fba96815b734128337420a1763dae",
+  "trivy": "Version: 0.76.2",
+  "python": "Python 3.14.4"
+}
