@@ -1,0 +1,27 @@
+{
+  "label": "macos",
+  "kernel": "27.3.0",
+  "arch": "arm64",
+  "cpu": "Apple M1 Pro",
+  "os_version": "27.3.1",
+  "logical_cpus": 10,
+  "ram_mib": 16384,
+  "issues": [
+    "smolvm stopped after invalid warm. See local log.",
+    "boxlite stopped after invalid warm. See local log."
+  ],
+  "schema": 1,
+  "revision": "2bf0bcbe814e4a59a2f96212974b94f9bb29f6d4",
+  "refs": {
+    "smolvm": "c55d03b8cf79a998119ac0cc81dc88d6e673be1c",
+    "boxlite": "5c969db99e925a19757061f07531e9aff52eda00"
+  },
+  "repeats": 5,
+  "status": "incomplete",
+  "image_sha256": "8412a52cb727526a11c21c8695f8840bf66d0d3ad5e44329ce1360caf395abc8",
+  "cli_sha256": "a7e1231f9df17e0b259f62c00df335a006c4476142dede54bb7372b8c4d4e6f6",
+  "worker_sha256": "62f2aa6994c01c76c993cba6b4078d718220a09b95134a8a495a65573fdcf908",
+  "db_sha256": "4ca995a5890820141ea9090b2a0a5efc351fba96815b734128337420a1763dae",
+  "trivy": "Version: 0.76.2",
+  "python": "Python 3.14.6"
+}
