@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
 # Push only a reviewed result directory, even if other laptops pushed first.
 set -euo pipefail
-branch=benchmark-scryr-ci
+branch=benchmark-laptop-reports
 repo=https://github.com/scryr-app/scryr-dev.git
 run=${1:?Pass the run directory name printed by bench.py}
 [[ "$run" =~ ^(linux|macos|windows11-wsl2|windows)-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}$ ]] || exit 2
-path="bakeoffs/laptops/results/$run"
+case "$run" in
+    linux-*) laptop=ubuntu ;;
+    windows11-wsl2-*|windows-*) laptop=windows-11 ;;
+    macos-*) laptop=macos ;;
+    *) exit 2 ;;
+esac
+path="bakeoffs/laptops/results/$laptop/$run"
 source_dir=".cache/laptops/reports/$run"
 [[ -d "$source_dir" && ! -L "$source_dir" ]] || exit 2
 tmp=$(mktemp -d)

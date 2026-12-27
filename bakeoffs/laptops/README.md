@@ -2,12 +2,24 @@
 
 Use the same Northwind release rehearsal on each laptop. Measure local feedback from both embedded VM engines and compare the operational tradeoffs with [native GitHub Actions](results/github/README.md). A laptop can collect the hosted reference. It cannot reproduce GitHub's scheduling, caches or artifact service locally.
 
+## Choose a laptop
+
+Each guide lives in its upload folder. The uploader selects the folder from the run ID and creates a new subdirectory for every series. Use this branch’s uploader even for measurements collected with the earlier kit.
+
+| Setup and reports | Run ID prefix |
+|---|---|
+| [Ubuntu](results/ubuntu/) | `linux-` |
+| [Windows 11 with WSL2](results/windows-11/) | `windows11-wsl2-` |
+| [macOS on Apple Silicon](results/macos/) | `macos-` |
+
+Use `git pull --ff-only` on `benchmark-laptop-reports` to collect the latest reports. [Hosted evidence](results/github/) stays separate.
+
 ## Download on each laptop
 
 Use a dedicated clone. Run all commands from its root in Bash. On Windows 11 use an Ubuntu WSL2 shell and a directory under the Linux home directory. This measures the WSL2 guest, including its CPU and memory limits. On macOS use an Apple Silicon terminal without Rosetta. Intel macOS and native Windows have no matched pair in this kit.
 
 ```bash
-git clone --single-branch --branch benchmark-scryr-ci https://github.com/scryr-app/scryr-dev.git scryr-ci
+git clone --single-branch --branch benchmark-laptop-reports https://github.com/scryr-app/scryr-dev.git scryr-ci
 cd scryr-ci
 mise trust
 mise run contribute:benchmark:run -- --probe
@@ -67,7 +79,7 @@ The graph covers dependency validation, builds, PostgreSQL migration, packages, 
 
 ## Data and decision rules
 
-Each directory under results uses platform, UTC time and a random suffix. Schema 1 includes the following files.
+Each run directory inside a laptop folder uses platform, UTC time and a random suffix. Schema 1 includes the following files.
 
 - `host.json` records host capabilities, Scryr revision, fixture revisions, versions, binary, database and image SHA-256 values when prepared, repeat count and issues.
 - `plan.json` holds the common compiled graph when available.

@@ -251,7 +251,10 @@ def save(folder: Path, meta: dict, rows: list) -> None:
         else:
             lines.append(f"|{mode}|0|—|—|—|")
     lines.extend(
-        ["", "[Hosted Actions reference](../github/README.md) · [Protocol](../../README.md)"]
+        [
+            "",
+            "[Laptop guide](../README.md) · [Hosted Actions reference](../../github/README.md) · [Protocol](../../../README.md)",
+        ]
     )
     (folder / "README.md").write_text("\n".join(lines) + "\n")
 

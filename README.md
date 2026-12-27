@@ -1,5 +1,7 @@
 # 🔮 Scryr
 
+**Laptop benchmark branch** · [Ubuntu](bakeoffs/laptops/results/ubuntu/) · [Windows 11](bakeoffs/laptops/results/windows-11/) · [macOS](bakeoffs/laptops/results/macos/) · [Shared protocol](bakeoffs/laptops/)
+
 Define your architecture in Python `.scry` manifests. Follow a request through
 the Map, compare environments and inspect tests, vulnerabilities, settings
 and live metrics on the services that produced them.
