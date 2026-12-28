@@ -15,13 +15,14 @@ type Result<T> = anyhow::Result<T>;
 fn time<T>(id: &str, name: &str, phase: &str, f: impl FnOnce() -> Result<T>) -> Result<T> {
     let start = Instant::now();
     let result = f();
-    eprintln!(
-        "scryr-job {}",
-        serde_json::json!({
-            "phase": phase, "machine": name, "id": id,
-            "ms": start.elapsed().as_millis(), "status": i32::from(result.is_err()),
-        })
-    );
+    // Workers share stderr across processes. Emit the prefix, JSON and newline together.
+    let event = serde_json::json!({
+        "phase": phase, "machine": name, "id": id,
+        "ms": start.elapsed().as_millis(), "status": i32::from(result.is_err()),
+    });
+    let _ = std::io::stderr()
+        .lock()
+        .write_all(format!("scryr-job {event}\n").as_bytes());
     result
 }
 
