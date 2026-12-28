@@ -1,0 +1,1102 @@
+{
+  "collector": "northwind-ci",
+  "forges": {
+    "northwind-ci": {
+      "env": {},
+      "plugins": {},
+      "redactions": [],
+      "settings": {},
+      "tasks": {},
+      "tools": {
+        "node": "26.15.0",
+        "npm:esbuild": "0.25.12",
+        "python": "3.14.6"
+      },
+      "vars": {}
+    }
+  },
+  "manifest": "northwind-release",
+  "nodes": [
+    {
+      "cache": "auto",
+      "fingerprint": "5407fe0217800c10fc34e77e5cc8e3cdc17b61842db5f7d0aeabe56f6401018d",
+      "function": "web_dependencies",
+      "id": "web_dependencies-1",
+      "inputs": {
+        "lock": {
+          "source": "inputs/package-lock.json"
+        },
+        "package": {
+          "source": "inputs/package.json"
+        }
+      },
+      "output": "WebDependencies",
+      "schema": {
+        "additionalProperties": false,
+        "description": "Verified npm input pair for the immutable guest installation.",
+        "properties": {
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "WebDependencies",
+        "type": "object"
+      },
+      "vm": {
+        "base": "debian:bookworm-slim",
+        "cpus": 2,
+        "forge": "northwind-ci",
+        "memory_mib": 2048,
+        "network": "loopback",
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "cache": "auto",
+      "fingerprint": "0621fa2fcd004f07fd953b204a5ae3c79f693f2de4720c65342f87cf1220527f",
+      "function": "api_dependencies",
+      "id": "api_dependencies-1",
+      "inputs": {
+        "lock": {
+          "source": "inputs/uv.lock"
+        },
+        "project": {
+          "source": "inputs/pyproject.toml"
+        }
+      },
+      "output": "ApiDependencies",
+      "schema": {
+        "additionalProperties": false,
+        "description": "Verified uv input pair for the immutable guest installation.",
+        "properties": {
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "ApiDependencies",
+        "type": "object"
+      },
+      "vm": {
+        "base": "debian:bookworm-slim",
+        "cpus": 2,
+        "forge": "northwind-ci",
+        "memory_mib": 2048,
+        "network": "loopback",
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "cache": "auto",
+      "fingerprint": "7c43bd47b734f3363b62b150f7703ce41c78233ab8889da97eee58aaf8e295c3",
+      "function": "build_storefront",
+      "id": "build_storefront-1",
+      "inputs": {
+        "deps": {
+          "node": "web_dependencies-1"
+        },
+        "src": {
+          "source": "inputs/web.tar"
+        }
+      },
+      "output": "Storefront",
+      "schema": {
+        "additionalProperties": false,
+        "description": "Compiled static assets.",
+        "properties": {
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "Storefront",
+        "type": "object"
+      },
+      "vm": {
+        "base": "debian:bookworm-slim",
+        "cpus": 2,
+        "forge": "northwind-ci",
+        "memory_mib": 2048,
+        "network": "loopback",
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "cache": "auto",
+      "fingerprint": "21929008c4ad39fe83799e6715e024cb231dc3c1193b669aafbef4b3b9e5f2b8",
+      "function": "build_api",
+      "id": "build_api-1",
+      "inputs": {
+        "deps": {
+          "node": "api_dependencies-1"
+        },
+        "src": {
+          "source": "inputs/api.tar"
+        }
+      },
+      "output": "Wheel",
+      "schema": {
+        "additionalProperties": false,
+        "description": "Built API distribution.",
+        "properties": {
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "Wheel",
+        "type": "object"
+      },
+      "vm": {
+        "base": "debian:bookworm-slim",
+        "cpus": 2,
+        "forge": "northwind-ci",
+        "memory_mib": 2048,
+        "network": "loopback",
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "cache": "never",
+      "fingerprint": "d339ec404fef5a6f03a38a2424b7a41bbf5d04c0b7f1cd47c0a232a80fe96a86",
+      "function": "typecheck",
+      "id": "typecheck-1",
+      "inputs": {
+        "deps": {
+          "node": "web_dependencies-1"
+        },
+        "src": {
+          "source": "inputs/web.tar"
+        },
+        "tests": {
+          "source": "inputs/vitest.tar"
+        }
+      },
+      "output": "JUnitReport",
+      "schema": {
+        "additionalProperties": false,
+        "description": "Test evidence and the original runner status.",
+        "properties": {
+          "exit_code": {
+            "title": "Exit Code",
+            "type": "integer"
+          },
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "exit_code"
+        ],
+        "title": "JUnitReport",
+        "type": "object"
+      },
+      "vm": {
+        "base": "debian:bookworm-slim",
+        "cpus": 2,
+        "forge": "northwind-ci",
+        "memory_mib": 2048,
+        "network": "loopback",
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "cache": "never",
+      "fingerprint": "630f622862d8c868ae2f15b8c238915cc67fd7ba5cddde1ea6a178aa829598cc",
+      "function": "lint_api",
+      "id": "lint_api-1",
+      "inputs": {
+        "src": {
+          "source": "inputs/api.tar"
+        },
+        "tests": {
+          "source": "inputs/unit.tar"
+        }
+      },
+      "output": "JUnitReport",
+      "schema": {
+        "additionalProperties": false,
+        "description": "Test evidence and the original runner status.",
+        "properties": {
+          "exit_code": {
+            "title": "Exit Code",
+            "type": "integer"
+          },
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "exit_code"
+        ],
+        "title": "JUnitReport",
+        "type": "object"
+      },
+      "vm": {
+        "base": "debian:bookworm-slim",
+        "cpus": 2,
+        "forge": "northwind-ci",
+        "memory_mib": 2048,
+        "network": "loopback",
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "cache": "never",
+      "fingerprint": "5e05fa38fc30051cc3cded0091a7530a5b813a81ed3dc398c4a93bab9750cd7f",
+      "function": "storefront_tests",
+      "id": "storefront_tests-1",
+      "inputs": {
+        "deps": {
+          "node": "web_dependencies-1"
+        },
+        "src": {
+          "source": "inputs/web.tar"
+        },
+        "tests": {
+          "source": "inputs/vitest.tar"
+        }
+      },
+      "output": "JUnitReport",
+      "schema": {
+        "additionalProperties": false,
+        "description": "Test evidence and the original runner status.",
+        "properties": {
+          "exit_code": {
+            "title": "Exit Code",
+            "type": "integer"
+          },
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "exit_code"
+        ],
+        "title": "JUnitReport",
+        "type": "object"
+      },
+      "vm": {
+        "base": "debian:bookworm-slim",
+        "cpus": 2,
+        "forge": "northwind-ci",
+        "memory_mib": 2048,
+        "network": "loopback",
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "cache": "never",
+      "fingerprint": "26c46d99582356b9d7bae8a1b242bce844fff97365c4df1d5d680e0b9b7e9274",
+      "function": "browser_tests",
+      "id": "browser_tests-1",
+      "inputs": {
+        "deps": {
+          "node": "web_dependencies-1"
+        },
+        "specs": {
+          "source": "inputs/browser.tar"
+        },
+        "src": {
+          "source": "inputs/web.tar"
+        }
+      },
+      "output": "JUnitReport",
+      "schema": {
+        "additionalProperties": false,
+        "description": "Test evidence and the original runner status.",
+        "properties": {
+          "exit_code": {
+            "title": "Exit Code",
+            "type": "integer"
+          },
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "exit_code"
+        ],
+        "title": "JUnitReport",
+        "type": "object"
+      },
+      "vm": {
+        "base": "debian:bookworm-slim",
+        "cpus": 2,
+        "forge": "northwind-ci",
+        "memory_mib": 2048,
+        "network": "loopback",
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "cache": "never",
+      "fingerprint": "020bbea43dbc8651d658afebcc55d5fd0ac1724edeecac3218b908c372e4ecef",
+      "function": "api_tests",
+      "id": "api_tests-1",
+      "inputs": {
+        "suite": {
+          "value": "domain"
+        },
+        "tests": {
+          "source": "inputs/unit.tar"
+        },
+        "wheel": {
+          "node": "build_api-1"
+        }
+      },
+      "output": "JUnitReport",
+      "schema": {
+        "additionalProperties": false,
+        "description": "Test evidence and the original runner status.",
+        "properties": {
+          "exit_code": {
+            "title": "Exit Code",
+            "type": "integer"
+          },
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "exit_code"
+        ],
+        "title": "JUnitReport",
+        "type": "object"
+      },
+      "vm": {
+        "base": "debian:bookworm-slim",
+        "cpus": 2,
+        "forge": "northwind-ci",
+        "memory_mib": 2048,
+        "network": "loopback",
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "cache": "never",
+      "fingerprint": "020bbea43dbc8651d658afebcc55d5fd0ac1724edeecac3218b908c372e4ecef",
+      "function": "api_tests",
+      "id": "api_tests-2",
+      "inputs": {
+        "suite": {
+          "value": "api"
+        },
+        "tests": {
+          "source": "inputs/unit.tar"
+        },
+        "wheel": {
+          "node": "build_api-1"
+        }
+      },
+      "output": "JUnitReport",
+      "schema": {
+        "additionalProperties": false,
+        "description": "Test evidence and the original runner status.",
+        "properties": {
+          "exit_code": {
+            "title": "Exit Code",
+            "type": "integer"
+          },
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "exit_code"
+        ],
+        "title": "JUnitReport",
+        "type": "object"
+      },
+      "vm": {
+        "base": "debian:bookworm-slim",
+        "cpus": 2,
+        "forge": "northwind-ci",
+        "memory_mib": 2048,
+        "network": "loopback",
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "cache": "never",
+      "fingerprint": "020bbea43dbc8651d658afebcc55d5fd0ac1724edeecac3218b908c372e4ecef",
+      "function": "api_tests",
+      "id": "api_tests-3",
+      "inputs": {
+        "suite": {
+          "value": "observability"
+        },
+        "tests": {
+          "source": "inputs/unit.tar"
+        },
+        "wheel": {
+          "node": "build_api-1"
+        }
+      },
+      "output": "JUnitReport",
+      "schema": {
+        "additionalProperties": false,
+        "description": "Test evidence and the original runner status.",
+        "properties": {
+          "exit_code": {
+            "title": "Exit Code",
+            "type": "integer"
+          },
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "exit_code"
+        ],
+        "title": "JUnitReport",
+        "type": "object"
+      },
+      "vm": {
+        "base": "debian:bookworm-slim",
+        "cpus": 2,
+        "forge": "northwind-ci",
+        "memory_mib": 2048,
+        "network": "loopback",
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "cache": "never",
+      "fingerprint": "020bbea43dbc8651d658afebcc55d5fd0ac1724edeecac3218b908c372e4ecef",
+      "function": "api_tests",
+      "id": "api_tests-4",
+      "inputs": {
+        "suite": {
+          "value": "uptime"
+        },
+        "tests": {
+          "source": "inputs/unit.tar"
+        },
+        "wheel": {
+          "node": "build_api-1"
+        }
+      },
+      "output": "JUnitReport",
+      "schema": {
+        "additionalProperties": false,
+        "description": "Test evidence and the original runner status.",
+        "properties": {
+          "exit_code": {
+            "title": "Exit Code",
+            "type": "integer"
+          },
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "exit_code"
+        ],
+        "title": "JUnitReport",
+        "type": "object"
+      },
+      "vm": {
+        "base": "debian:bookworm-slim",
+        "cpus": 2,
+        "forge": "northwind-ci",
+        "memory_mib": 2048,
+        "network": "loopback",
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "cache": "auto",
+      "fingerprint": "7150df444d145d7d07faf1d450a11a5fc9b4b1fe003f30839ffe0c863e1016b8",
+      "function": "migrate_database",
+      "id": "migrate_database-1",
+      "inputs": {
+        "sql": {
+          "source": "inputs/001_initial.sql"
+        }
+      },
+      "output": "Migration",
+      "schema": {
+        "additionalProperties": false,
+        "description": "Migration validated against a fresh PostgreSQL database.",
+        "properties": {
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "Migration",
+        "type": "object"
+      },
+      "vm": {
+        "base": "debian:bookworm-slim",
+        "cpus": 2,
+        "forge": "northwind-ci",
+        "memory_mib": 2048,
+        "network": "loopback",
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "cache": "auto",
+      "fingerprint": "483983abdc2055f888c69e5902cf107b91e9a083003da4e8a7593f66e9ac7c67",
+      "function": "package_web",
+      "id": "package_web-1",
+      "inputs": {
+        "build": {
+          "node": "build_storefront-1"
+        }
+      },
+      "output": "WebPackage",
+      "schema": {
+        "additionalProperties": false,
+        "description": "Deployable storefront archive.",
+        "properties": {
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "WebPackage",
+        "type": "object"
+      },
+      "vm": {
+        "base": "debian:bookworm-slim",
+        "cpus": 2,
+        "forge": "northwind-ci",
+        "memory_mib": 2048,
+        "network": "loopback",
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "cache": "auto",
+      "fingerprint": "038c49f5caee77a54be11da92285f64ba0a74ac1d62fdf225fb4e5faf4c4ccbb",
+      "function": "package_api",
+      "id": "package_api-1",
+      "inputs": {
+        "schema": {
+          "node": "migrate_database-1"
+        },
+        "wheel": {
+          "node": "build_api-1"
+        }
+      },
+      "output": "ApiPackage",
+      "schema": {
+        "additionalProperties": false,
+        "description": "Deployable API and schema archive.",
+        "properties": {
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "ApiPackage",
+        "type": "object"
+      },
+      "vm": {
+        "base": "debian:bookworm-slim",
+        "cpus": 2,
+        "forge": "northwind-ci",
+        "memory_mib": 2048,
+        "network": "loopback",
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "cache": "never",
+      "fingerprint": "04730c34c889a889c44a39e4f5744ebd8d41843bb13e85275a6a8f4c92022d96",
+      "function": "integration",
+      "id": "integration-1",
+      "inputs": {
+        "api": {
+          "node": "package_api-1"
+        },
+        "state": {
+          "value": "healthy"
+        },
+        "tests": {
+          "source": "inputs/http.tar"
+        },
+        "web": {
+          "node": "package_web-1"
+        }
+      },
+      "output": "JUnitReport",
+      "schema": {
+        "additionalProperties": false,
+        "description": "Test evidence and the original runner status.",
+        "properties": {
+          "exit_code": {
+            "title": "Exit Code",
+            "type": "integer"
+          },
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "exit_code"
+        ],
+        "title": "JUnitReport",
+        "type": "object"
+      },
+      "vm": {
+        "base": "debian:bookworm-slim",
+        "cpus": 2,
+        "forge": "northwind-ci",
+        "memory_mib": 2048,
+        "network": "loopback",
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "cache": "never",
+      "fingerprint": "04730c34c889a889c44a39e4f5744ebd8d41843bb13e85275a6a8f4c92022d96",
+      "function": "integration",
+      "id": "integration-2",
+      "inputs": {
+        "api": {
+          "node": "package_api-1"
+        },
+        "state": {
+          "value": "unavailable"
+        },
+        "tests": {
+          "source": "inputs/http.tar"
+        },
+        "web": {
+          "node": "package_web-1"
+        }
+      },
+      "output": "JUnitReport",
+      "schema": {
+        "additionalProperties": false,
+        "description": "Test evidence and the original runner status.",
+        "properties": {
+          "exit_code": {
+            "title": "Exit Code",
+            "type": "integer"
+          },
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "exit_code"
+        ],
+        "title": "JUnitReport",
+        "type": "object"
+      },
+      "vm": {
+        "base": "debian:bookworm-slim",
+        "cpus": 2,
+        "forge": "northwind-ci",
+        "memory_mib": 2048,
+        "network": "loopback",
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "cache": "never",
+      "fingerprint": "edddc221b2813e76fa5ba3d3782d608eadf58669c21139e2b5debeceb20fb596",
+      "function": "vulnerability_policy",
+      "id": "vulnerability_policy-1",
+      "inputs": {
+        "component": {
+          "value": "web"
+        },
+        "lock": {
+          "source": "inputs/package-lock.json"
+        },
+        "scan": {
+          "source": "inputs/web.json"
+        }
+      },
+      "output": "JUnitReport",
+      "schema": {
+        "additionalProperties": false,
+        "description": "Test evidence and the original runner status.",
+        "properties": {
+          "exit_code": {
+            "title": "Exit Code",
+            "type": "integer"
+          },
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "exit_code"
+        ],
+        "title": "JUnitReport",
+        "type": "object"
+      },
+      "vm": {
+        "base": "debian:bookworm-slim",
+        "cpus": 2,
+        "forge": "northwind-ci",
+        "memory_mib": 2048,
+        "network": "loopback",
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "cache": "never",
+      "fingerprint": "edddc221b2813e76fa5ba3d3782d608eadf58669c21139e2b5debeceb20fb596",
+      "function": "vulnerability_policy",
+      "id": "vulnerability_policy-2",
+      "inputs": {
+        "component": {
+          "value": "api"
+        },
+        "lock": {
+          "source": "inputs/uv.lock"
+        },
+        "scan": {
+          "source": "inputs/api.json"
+        }
+      },
+      "output": "JUnitReport",
+      "schema": {
+        "additionalProperties": false,
+        "description": "Test evidence and the original runner status.",
+        "properties": {
+          "exit_code": {
+            "title": "Exit Code",
+            "type": "integer"
+          },
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "exit_code"
+        ],
+        "title": "JUnitReport",
+        "type": "object"
+      },
+      "vm": {
+        "base": "debian:bookworm-slim",
+        "cpus": 2,
+        "forge": "northwind-ci",
+        "memory_mib": 2048,
+        "network": "loopback",
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "cache": "never",
+      "fingerprint": "cd1d960ce4a0189fd173da677e673a27c8f322ad43e1d29b60590f09f0945058",
+      "function": "unit_results",
+      "id": "unit_results-1",
+      "inputs": {
+        "domain": {
+          "node": "api_tests-1"
+        },
+        "routes": {
+          "node": "api_tests-2"
+        },
+        "telemetry": {
+          "node": "api_tests-3"
+        },
+        "uptime": {
+          "node": "api_tests-4"
+        },
+        "web": {
+          "node": "storefront_tests-1"
+        }
+      },
+      "output": "JUnitReport",
+      "schema": {
+        "additionalProperties": false,
+        "description": "Test evidence and the original runner status.",
+        "properties": {
+          "exit_code": {
+            "title": "Exit Code",
+            "type": "integer"
+          },
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "exit_code"
+        ],
+        "title": "JUnitReport",
+        "type": "object"
+      },
+      "vm": {
+        "base": "debian:bookworm-slim",
+        "cpus": 2,
+        "forge": "northwind-ci",
+        "memory_mib": 2048,
+        "network": "loopback",
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "cache": "never",
+      "fingerprint": "d4462048a7b8eba8ff9bef25af450a229508fddc56ec44948ce50973fe17b81c",
+      "function": "preview_gate",
+      "id": "preview_gate-1",
+      "inputs": {
+        "browser": {
+          "node": "browser_tests-1"
+        },
+        "healthy": {
+          "node": "integration-1"
+        },
+        "lint": {
+          "node": "lint_api-1"
+        },
+        "outage": {
+          "node": "integration-2"
+        },
+        "types": {
+          "node": "typecheck-1"
+        },
+        "unit": {
+          "node": "unit_results-1"
+        }
+      },
+      "output": "JUnitReport",
+      "schema": {
+        "additionalProperties": false,
+        "description": "Test evidence and the original runner status.",
+        "properties": {
+          "exit_code": {
+            "title": "Exit Code",
+            "type": "integer"
+          },
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "exit_code"
+        ],
+        "title": "JUnitReport",
+        "type": "object"
+      },
+      "vm": {
+        "base": "debian:bookworm-slim",
+        "cpus": 2,
+        "forge": "northwind-ci",
+        "memory_mib": 2048,
+        "network": "loopback",
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "cache": "never",
+      "fingerprint": "ec478c72e77568f96815db857e739fcb5a5ceba95e8df1e417b71f0dcb742299",
+      "function": "deploy_preview",
+      "id": "deploy_preview-1",
+      "inputs": {
+        "api": {
+          "node": "package_api-1"
+        },
+        "gate": {
+          "node": "preview_gate-1"
+        },
+        "web": {
+          "node": "package_web-1"
+        }
+      },
+      "output": "Preview",
+      "schema": {
+        "additionalProperties": false,
+        "description": "Validated release bytes or a blocked deployment receipt.",
+        "properties": {
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "Preview",
+        "type": "object"
+      },
+      "vm": {
+        "base": "debian:bookworm-slim",
+        "cpus": 2,
+        "forge": "northwind-ci",
+        "memory_mib": 2048,
+        "network": "loopback",
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "cache": "never",
+      "fingerprint": "773a6b4f640a90473606442d5d929031c934e3907fccc3bdb2ead071d5e0d4f1",
+      "function": "smoke_test",
+      "id": "smoke_test-1",
+      "inputs": {
+        "gate": {
+          "node": "preview_gate-1"
+        },
+        "preview": {
+          "node": "deploy_preview-1"
+        },
+        "probe": {
+          "source": "inputs/check-uptime.py"
+        }
+      },
+      "output": "JUnitReport",
+      "schema": {
+        "additionalProperties": false,
+        "description": "Test evidence and the original runner status.",
+        "properties": {
+          "exit_code": {
+            "title": "Exit Code",
+            "type": "integer"
+          },
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "exit_code"
+        ],
+        "title": "JUnitReport",
+        "type": "object"
+      },
+      "vm": {
+        "base": "debian:bookworm-slim",
+        "cpus": 2,
+        "forge": "northwind-ci",
+        "memory_mib": 2048,
+        "network": "loopback",
+        "timeout_seconds": 120
+      }
+    },
+    {
+      "cache": "never",
+      "fingerprint": "7a527c7763b6d215e6b1b58593d72bb02cd81bc2d3c894485a6cba57a7849c4a",
+      "function": "release_gate",
+      "id": "release_gate-1",
+      "inputs": {
+        "api_scan": {
+          "node": "vulnerability_policy-2"
+        },
+        "smoke": {
+          "node": "smoke_test-1"
+        },
+        "web_scan": {
+          "node": "vulnerability_policy-1"
+        }
+      },
+      "output": "JUnitReport",
+      "schema": {
+        "additionalProperties": false,
+        "description": "Test evidence and the original runner status.",
+        "properties": {
+          "exit_code": {
+            "title": "Exit Code",
+            "type": "integer"
+          },
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "exit_code"
+        ],
+        "title": "JUnitReport",
+        "type": "object"
+      },
+      "vm": {
+        "base": "debian:bookworm-slim",
+        "cpus": 2,
+        "forge": "northwind-ci",
+        "memory_mib": 2048,
+        "network": "loopback",
+        "timeout_seconds": 120
+      }
+    }
+  ],
+  "root": "release_gate-1",
+  "version": 1
+}
