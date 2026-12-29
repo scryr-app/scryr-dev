@@ -1,0 +1,40 @@
+"""Collect the cart test suite in a disposable Node environment."""
+
+from scryr import (
+    Collector,
+    Diagram,
+    Flow,
+    FlowFile,
+    Forge,
+    ForgeTask,
+    JUnitCollector,
+    Manifest,
+    ReportFormat,
+)
+
+node = Forge(
+    identifier="node",
+    tools={"node": "26.15.0"},
+    tasks={
+        "test": ForgeTask(run="node --test --test-reporter=junit cart.test.mjs > tests.xml"),
+    },
+)
+tests = Flow(
+    identifier="cart-tests",
+    forge=node,
+    task="test",
+    inputs=[FlowFile(path="cart.test.mjs")],
+    outputs=[FlowFile(path="tests.xml", format=ReportFormat.junit)],
+)
+cart = Manifest(
+    identifier="cart",
+    title="Cart",
+    forges=[node],
+    collectors=[
+        Collector(
+            flow=tests,
+            integration=JUnitCollector(identifier="cart-junit", report_path="tests.xml"),
+        ),
+    ],
+)
+shop = Diagram(title="Shop", manifests=[cart])

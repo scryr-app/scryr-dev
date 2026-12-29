@@ -40,6 +40,8 @@ pub(crate) enum Command {
     Check(GenerateCommonArgs),
     /// Collect data for manifest integrations once or on their local schedules.
     Collect(CollectArgs),
+    /// Run a Forge task in `BoxLite` and save its declared files.
+    Flow(FlowArgs),
     /// Format manifest source files in place.
     Format(FormatArgs),
     /// Lint manifest sources; optionally apply safe fixes.
@@ -67,6 +69,8 @@ pub(crate) enum Command {
 pub(crate) enum ResolvedCommand {
     /// Collect data for manifest integrations.
     Collect(CollectArgs),
+    /// Run a Forge task in `BoxLite` and save its declared files.
+    Flow(FlowArgs),
     /// Check formatting, lint, Python types, execution, and Scryr rules.
     Check(GenerateCommonArgs),
     /// Format manifest source files in place.
@@ -97,6 +101,7 @@ impl Args {
         if let Some(command) = &self.command {
             return Ok(match command.clone() {
                 Command::Check(args) => ResolvedCommand::Check(args),
+                Command::Flow(args) => ResolvedCommand::Flow(args),
                 Command::Collect(args) => ResolvedCommand::Collect(args),
                 Command::Format(args) => ResolvedCommand::Format(args),
                 Command::Lint(args) => ResolvedCommand::Lint(args),

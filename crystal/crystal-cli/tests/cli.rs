@@ -675,3 +675,24 @@ fn workflow_commands_have_help_and_serve_requires_explicit_server_only()
     cli_command()?.args(["query"]).assert().failure();
     Ok(())
 }
+
+/// Exercise the adapter, collector binding and actual mise renderer without a VM.
+#[test]
+fn flow_plan_uses_the_declared_forge() -> Result<(), Box<dyn Error>> {
+    let output = cli_command()?
+        .args(["flow", "cart-tests", "--plan", "--manifest-dir"])
+        .arg(manifest_dir()?.join("examples/flows"))
+        .arg("--scryr-dir")
+        .arg(scryr_dir()?.join(".cache/flow-tests"))
+        .assert()
+        .success();
+    let plan: Value = serde_json::from_slice(&output.get_output().stdout)?;
+    assert_eq!(plan["outputs"][0]["path"], "tests.xml");
+    assert_eq!(plan["collectors"][0], "cart-junit");
+    assert!(
+        plan["mise"]
+            .as_str()
+            .is_some_and(|config| config.contains("[tasks.test]"))
+    );
+    Ok(())
+}

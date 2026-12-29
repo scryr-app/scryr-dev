@@ -246,6 +246,7 @@ fn discover<'a>(
 pub(super) async fn run(args: CollectArgs) -> Result<(), String> {
     let project = super::workflow::Project::new(args.common.clone())?;
     let envelope: Value = serde_json::from_str(&project.json()?).map_err(|e| e.to_string())?;
+    let flows = super::flow::plans(&envelope)?;
     let mut jobs = discover(&envelope["manifests"], args.name.as_deref(), args.watch)?;
     let checks_secret_presence = jobs
         .iter()
@@ -282,7 +283,7 @@ pub(super) async fn run(args: CollectArgs) -> Result<(), String> {
             let result = activity::track(
                 &args,
                 job.manifest["manifestId"].as_str(),
-                collect_job(&args, &project.file, job),
+                collect_job(&args, &project.file, job, &flows),
             )
             .await;
             if let Err(error) = result {
@@ -315,7 +316,21 @@ async fn collect_job(
     args: &CollectArgs,
     entrypoint: &std::path::Path,
     job: &Job<'_>,
+    flows: &[super::flow::Plan],
 ) -> Result<(), String> {
+    let saved;
+    let entrypoint = if let Some(flow) = flows
+        .iter()
+        .find(|flow| flow.collectors.contains(&job.collector.name))
+    {
+        saved = flow
+            .execute(entrypoint, &args.common)
+            .await?
+            .join("index.scry");
+        saved.as_path()
+    } else {
+        entrypoint
+    };
     match job.collector.provider {
         Provider::GithubDelivery => {
             delivery::run_manifest(args, job.manifest, job.collector.token_env.as_deref()).await

@@ -128,6 +128,7 @@ def test_metrics_declaration_accepts_its_serialized_form() -> None:
 
 def test_collectors_require_a_concrete_provider() -> None:
     """The authoring surface and serialized union have no generic fallback."""
-    assert not hasattr(scryr, "Collector")
+    with pytest.raises(ValidationError, match="integration"):
+        scryr.Collector.model_validate({"name": "missing-provider"})
     with pytest.raises(ValidationError, match="union_tag_not_found"):
         Manifest.model_validate({"collectors": [{"name": "missing-provider"}]})

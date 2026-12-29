@@ -45,6 +45,9 @@ lines = {scryr_variable_name(module, name): line for name, line in lines.items()
 envelope = {"files": document["files"], "manifests": [], "forges": [], "diagrams": []}
 for record in values:
     kind = record["kind"]
+    if kind == "flow":
+        # Execution bindings belong to the local CLI. Cards use the report declaration.
+        continue
     value = record[kind]
     variable = record["variable_name"]
     if variable not in lines:

@@ -40,6 +40,8 @@ pub(crate) struct PythonScryrValue {
     manifest: Option<Value>,
     /// Serialized Pydantic forge object.
     forge: Option<Value>,
+    /// Local task and its collector bindings.
+    flow: Option<Value>,
     /// Serialized Pydantic diagram object.
     diagram: Option<Value>,
 }
@@ -126,10 +128,12 @@ fn build_manifest_json_artifact(
     let line_numbers = manifest_line_numbers(manifest_file)?;
     let mut manifests = Vec::new();
     let mut forges = Vec::new();
+    let mut flows = Vec::new();
     let mut diagrams = Vec::new();
 
     for value in values {
         match value.kind.as_deref() {
+            Some("flow") => flows.push(value.flow.ok_or("Missing Flow payload")?),
             Some("forge") => {
                 let forge = attach_scryr_metadata(
                     value.forge.ok_or_else(|| {
@@ -181,12 +185,15 @@ fn build_manifest_json_artifact(
         }
     }
 
-    let envelope = GeneratedManifestEnvelope::from_adapter_values(
+    let mut envelope = GeneratedManifestEnvelope::from_adapter_values(
         collect_manifest_source_files(manifest_file)?,
         manifests,
         forges,
         diagrams,
     )?;
+    if !flows.is_empty() {
+        envelope.extra.insert("flows".into(), Value::Array(flows));
+    }
     format_json(&envelope)
 }
 

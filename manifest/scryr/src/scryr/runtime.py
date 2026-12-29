@@ -20,7 +20,7 @@ from types import CodeType, UnionType
 from typing import TYPE_CHECKING, Any, Union, cast, get_args, get_origin
 
 from scryr.environment import Environment
-from scryr.manifest import Connection, Diagram, Forge, Manifest
+from scryr.manifest import Connection, Diagram, Flow, Forge, Manifest
 from scryr.references import DiagramRef, DocumentReferences, ForgeRef, ManifestRef
 
 if TYPE_CHECKING:
@@ -592,12 +592,42 @@ def emit_diagram_values(
     ]
 
 
+def emit_flow_values(module: ModuleType) -> list[ScryrValueRecord]:
+    """Include standalone flows and inline collector presets in the local execution plan."""
+    flows: dict[str, Flow] = {}
+    bindings: dict[str, list[str]] = {}
+
+    def register(flow: Flow) -> None:
+        if flows.setdefault(flow.identifier, flow) is not flow:
+            msg = f"Duplicate Flow identifier {flow.identifier!r}"
+            raise ValueError(msg)
+
+    for variable, value in inspect.getmembers(module):
+        if isinstance(value, Flow) and not variable.startswith("_"):
+            register(value)
+    for _, block in iter_manifest_objects(module):
+        for collector in block.flow_collectors:
+            register(collector.flow)
+            bindings.setdefault(collector.flow.identifier, []).append(
+                collector.integration.identifier
+            )
+    return [
+        {
+            "kind": "flow",
+            "variable_name": name,
+            "flow": {**flow.model_dump(mode="json"), "collectors": bindings.get(name, [])},
+        }
+        for name, flow in flows.items()
+    ]
+
+
 def emit_scryr_values(module: ModuleType) -> list[ScryrValueRecord]:
     """Serialize all public top-level Scryr constructs from a loaded module."""
     references = document_references(module)
     return [
         *emit_manifest_values(module, references=references),
         *emit_forge_values(module),
+        *emit_flow_values(module),
         *emit_diagram_values(module, references=references),
     ]
 
