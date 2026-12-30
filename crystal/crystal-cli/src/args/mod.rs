@@ -40,7 +40,7 @@ pub(crate) enum Command {
     Check(GenerateCommonArgs),
     /// Collect data for manifest integrations once or on their local schedules.
     Collect(CollectArgs),
-    /// Run a Forge task in `BoxLite` and save its declared files.
+    /// Run a Python Flow in `BoxLite` and save its declared files.
     Flow(FlowArgs),
     /// Format manifest source files in place.
     Format(FormatArgs),
@@ -69,7 +69,7 @@ pub(crate) enum Command {
 pub(crate) enum ResolvedCommand {
     /// Collect data for manifest integrations.
     Collect(CollectArgs),
-    /// Run a Forge task in `BoxLite` and save its declared files.
+    /// Run a Python Flow in `BoxLite` and save its declared files.
     Flow(FlowArgs),
     /// Check formatting, lint, Python types, execution, and Scryr rules.
     Check(GenerateCommonArgs),

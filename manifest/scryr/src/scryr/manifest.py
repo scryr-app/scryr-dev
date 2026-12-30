@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from enum import Enum, StrEnum
 from typing import (
     TYPE_CHECKING,
@@ -27,6 +27,7 @@ from pydantic import (
     PrivateAttr,
     StringConstraints,
     TypeAdapter,
+    computed_field,
     field_serializer,
     field_validator,
     model_validator,
@@ -43,7 +44,6 @@ from .collectors import (
     JUnitCollector,
     K6Collector,
     MetricsCollector,
-    ReportPath,
     SARIFCollector,
     SecretPresenceCollector,
     SettingsCollector,
@@ -51,6 +51,7 @@ from .collectors import (
     TrivyCollector,
 )
 from .delivery import GitHubDelivery
+from .flow_task import FlowFile, TaskPlan, node_task, plan_task
 from .metrics_source import PostHogSource  # noqa: TC001
 from .performance import K6Performance
 from .references import DiagramRef, DocumentReferences, ForgeRef, ManifestRef
@@ -609,57 +610,52 @@ class Forge(BaseModel):
         return json.loads(self.model_dump_json())
 
 
-class ReportFormat(StrEnum):
-    """File formats accepted by the local report integrations."""
-
-    file = "file"
-    junit = "junit"
-    health = "health"
-    trivy = "trivy"
-    sarif = "sarif"
-    cyclonedx = "cyclonedx"
-    spdx = "spdx"
-    settings = "settings"
-
-
-class FlowFile(BaseModel):
-    """A regular file relative to the entrypoint or the guest workspace."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-    path: ReportPath
-    format: ReportFormat = ReportFormat.file
-
-    @field_validator("path")
-    @classmethod
-    def _check_path(cls, path: str) -> str:
-        if ":" in path or any(part in {"", ".", ".."} for part in path.split("/")):
-            msg = "Use a normalized relative file path"
-            raise ValueError(msg)
-        if path.split("/", maxsplit=1)[0].casefold() in {"mise.toml", ".scryr"}:
-            msg = "The generated mise.toml and Scryr state are reserved"
-            raise ValueError(msg)
-        return path
-
-
 class Flow(BaseModel):
-    """Run one named Forge task with explicit file inputs and saved outputs."""
+    """Run a Python function with file annotations in a Forge environment."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
     identifier: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
     forge: Forge
-    task: str = Field(pattern=r"^[A-Za-z0-9_][A-Za-z0-9._:/-]*$")
-    inputs: list[FlowFile] = Field(default_factory=list)
-    outputs: list[FlowFile] = Field(min_length=1)
+    task: Callable[..., object]
+    _plan: TaskPlan = PrivateAttr()
+
+    @classmethod
+    def define(cls, *, identifier: str, forge: Forge) -> Callable[[Callable[..., object]], Flow]:
+        """Declare a Flow directly above its task. Access the original function via .task."""
+
+        def bind(task: Callable[..., object]) -> Flow:
+            return cls(identifier=identifier, forge=forge, task=task)
+
+        return bind
+
+    @field_serializer("task")
+    def _task_name(self, _task: Callable[..., object]) -> str:
+        return self._plan.name
+
+    @computed_field
+    @property
+    def inputs(self) -> list[FlowFile]:
+        """Files staged for the function parameters, in signature order."""
+        return self._plan.inputs
+
+    @computed_field
+    @property
+    def outputs(self) -> list[FlowFile]:
+        """Files retained from the function return value."""
+        return self._plan.outputs
+
+    @computed_field
+    @property
+    def script(self) -> str:
+        """Standalone Python source for the isolated guest."""
+        return self._plan.script
 
     @model_validator(mode="after")
     def _validate_task(self) -> Flow:
-        if (
-            not self.forge.identifier
-            or self.task not in self.forge.tasks
-            or "tasks" in self.forge.raw
-        ):
-            msg = "Flow requires a named Forge and a declared Forge task"
+        if not self.forge.identifier or self.forge.tasks or "tasks" in self.forge.raw:
+            msg = "Flow requires a named Forge with no tasks. Pass a Python function to Flow."
             raise ValueError(msg)
+        self._plan = plan_task(self.task)
         paths = {item.path.casefold() for item in self.inputs + self.outputs}
         if len(paths) != len(self.inputs) + len(self.outputs):
             msg = "Flow input and output paths must be distinct"
@@ -703,26 +699,11 @@ class Collector(BaseModel):
         cls, *, identifier: str, suite: str, node: str = "26.15.0", image: str | None = None
     ) -> Collector:
         """Run a Node test file and publish its JUnit report, including test failures."""
-        test = FlowFile(path=suite)
-        forge = Forge(
-            identifier=f"{identifier}-node",
-            image=image,
-            tools={"node": node},
-            env={"SCRYR_SUITE": test.path},
-            tasks={
-                "test": ForgeTask(
-                    run='node --test --test-reporter=junit "./$SCRYR_SUITE" > tests.xml'
-                    " || test -s tests.xml"
-                )
-            },
-        )
         return cls(
             flow=Flow(
                 identifier=identifier,
-                forge=forge,
-                task="test",
-                inputs=[test],
-                outputs=[FlowFile(path="tests.xml", format=ReportFormat.junit)],
+                forge=Forge(identifier=f"{identifier}-node", image=image, tools={"node": node}),
+                task=node_task(suite),
             ),
             integration=JUnitCollector(identifier=identifier, report_path="tests.xml"),
         )

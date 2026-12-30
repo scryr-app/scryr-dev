@@ -165,14 +165,14 @@ pub(crate) fn default_endpoint() -> String {
     })
 }
 
-/// Execute a typed file-producing task or inspect its plan.
+/// Execute a file-producing Python function or inspect its plan.
 #[derive(Args, Debug, Clone)]
 pub(crate) struct FlowArgs {
     #[command(flatten)]
     pub common: GenerateCommonArgs,
     /// Flow identifier.
     pub name: String,
-    /// Show the declarations without starting a guest.
+    /// Show the Python script, files and toolchain without starting a guest.
     #[arg(long)]
     pub plan: bool,
 }

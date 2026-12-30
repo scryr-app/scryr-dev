@@ -1,4 +1,4 @@
-//! Run a Forge task in a disposable Linux guest with only the staged workspace mounted.
+//! Run a Flow task in a disposable Linux guest with only the staged workspace mounted.
 use super::GuestSource;
 use boxlite::{
     BoxCommand, BoxliteRuntime, LiteBox,
@@ -14,7 +14,7 @@ async fn drain(mut stream: impl Stream<Item = String> + Unpin) {
     }
 }
 
-/// Trust only the generated guest configuration. Pass the task as a positional argument.
+/// Trust only the generated guest configuration. Run the staged script with isolated Python.
 async fn execute(vm: &LiteBox, task: &str, needs_node: bool) -> Result<(), String> {
     vm.start().await.map_err(|error| error.to_string())?;
     let command = BoxCommand::new("/bin/sh")
@@ -35,10 +35,10 @@ async fn execute(vm: &LiteBox, task: &str, needs_node: bool) -> Result<(), Strin
                 fi
                 mise trust ./mise.toml
                 mise install
-                exec mise run "$1"
+                exec mise exec -- python -I "$1"
             "#,
             "scryr-flow",
-            task,
+            super::SCRIPT_PATH,
             if needs_node { "true" } else { "false" },
         ]);
     let mut process = vm.exec(command).await.map_err(|error| error.to_string())?;
@@ -47,7 +47,7 @@ async fn execute(vm: &LiteBox, task: &str, needs_node: bool) -> Result<(), Strin
     let (status, (), ()) = tokio::join!(process.wait(), drain(stdout), drain(stderr));
     let code = status.map_err(|error| error.to_string())?.exit_code;
     if code != 0 {
-        return Err(format!("Forge task {task} exited with status {code}"));
+        return Err(format!("Flow task {task} exited with status {code}"));
     }
     Ok(())
 }
@@ -82,8 +82,8 @@ async fn run_guest(
     let id = vm.id().to_string();
     let result = tokio::select! {
         result = tokio::time::timeout(Duration::from_mins(15), execute(&vm, task, needs_node)) =>
-            result.unwrap_or_else(|_| Err(format!("Forge task {task} timed out after 15 minutes"))),
-        _ = tokio::signal::ctrl_c() => Err(format!("Forge task {task} interrupted")),
+            result.unwrap_or_else(|_| Err(format!("Flow task {task} timed out after 15 minutes"))),
+        _ = tokio::signal::ctrl_c() => Err(format!("Flow task {task} interrupted")),
     };
     drop(vm);
     runtime

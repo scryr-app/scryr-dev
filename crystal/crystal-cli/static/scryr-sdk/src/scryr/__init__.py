@@ -34,6 +34,7 @@ from .delivery import (
     RollbackPolicy,
 )
 from .environment import Environment
+from .flow_task import ReportFormat
 from .github import ActionStatusEvent, GithubActionJob, GithubActionRun, GithubActionsLog
 from .metrics import MetricQuery, PrometheusSource, UpperLimit
 from .metrics_source import CredentialRef, PostHogSource
@@ -87,7 +88,6 @@ DiagramTheme = _manifest.DiagramTheme
 Collector = _manifest.Collector
 Flow = _manifest.Flow
 FlowFile = _manifest.FlowFile
-ReportFormat = _manifest.ReportFormat
 ForgeSettings = _manifest.ForgeSettings
 ForgePythonSettings = _manifest.ForgePythonSettings
 ForgeTaskConfig = _manifest.ForgeTaskConfig

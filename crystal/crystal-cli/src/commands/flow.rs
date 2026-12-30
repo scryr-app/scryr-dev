@@ -1,4 +1,4 @@
-//! Materialize one typed Forge task inside a disposable `BoxLite` workspace.
+//! Materialize one Python Flow inside a disposable `BoxLite` workspace.
 #[cfg(any(feature = "boxlite", test))]
 mod files;
 #[cfg(feature = "boxlite")]
@@ -12,6 +12,9 @@ use std::path::{Path, PathBuf};
 
 /// Default Debian image with mise installed.
 const DEFAULT_IMAGE: &str = "ghcr.io/jdx/mise:2026.10.4-debian";
+
+/// Guest-only source file, reserved alongside the generated mise configuration.
+const SCRIPT_PATH: &str = ".scryr-task.py";
 
 /// Resolve the same guest source for plan inspection and execution.
 enum GuestSource {
@@ -30,13 +33,15 @@ struct File {
     format: String,
 }
 
-/// A single task with its complete mise definition.
+/// A Python function, its file contract and its guest toolchain.
 #[derive(Deserialize)]
 pub(super) struct Plan {
     /// Public name selected by the CLI.
     identifier: String,
-    /// Named task declared in the Forge.
+    /// Python function name for inspection and diagnostics.
     task: String,
+    /// Self-contained Python program emitted by the SDK.
+    script: String,
     /// Serialized Forge consumed by the same renderer as export.
     forge: Value,
     /// Source files from the manifest directory.
@@ -69,17 +74,39 @@ impl Plan {
         }))
     }
 
-    /// Validate guest selectors even when the project supplies its own adapter.
+    /// Prepare a guest-only Python runtime without modifying the exported Forge.
     fn mise(&self) -> Result<String, String> {
-        if self.task.is_empty()
-            || self.task.starts_with('-')
-            || self.forge["tasks"].get(&self.task).is_none()
-            || self.outputs.is_empty()
-            || self.forge["raw"].get("tasks").is_some()
-        {
-            return Err("Invalid Forge task or missing outputs".into());
+        if self.task.trim().is_empty() || self.script.trim().is_empty() || self.outputs.is_empty() {
+            return Err("A Flow requires a Python function and at least one output".into());
         }
-        let envelope = serde_json::json!({"forges":[self.forge]});
+        for file in self.inputs.iter().chain(&self.outputs) {
+            let root = file.path.split('/').next().unwrap_or_default();
+            if root.eq_ignore_ascii_case(SCRIPT_PATH) || root.eq_ignore_ascii_case("mise.toml") {
+                return Err(format!("Reserved Flow path: {}", file.path));
+            }
+        }
+        let mut forge = self.forge.clone();
+        let config = forge.as_object_mut().ok_or("Expected a Flow Forge")?;
+        for section in [
+            config.get("tasks"),
+            config.get("raw").and_then(|raw| raw.get("tasks")),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            if !section.as_object().is_some_and(serde_json::Map::is_empty) {
+                return Err("Declare the task on the Flow instead of the Forge".into());
+            }
+        }
+        let tools = config
+            .entry("tools")
+            .or_insert_with(|| serde_json::json!({}))
+            .as_object_mut()
+            .ok_or("Expected a Forge tools table")?;
+        tools
+            .entry("python")
+            .or_insert_with(|| Value::String("3.14".into()));
+        let envelope = serde_json::json!({"forges":[forge]});
         Ok(crystal_core::generation::render_mise_toml(
             &envelope.to_string(),
             None,
@@ -116,10 +143,9 @@ impl Plan {
         files::stage(snapshot.path(), workspace.path(), &inputs)?;
         let config = self.mise()?;
         std::fs::write(workspace.path().join("mise.toml"), config).map_err(|e| e.to_string())?;
-        let needs_node = self.forge["tools"].get("node").is_some()
-            || self.forge["tasks"][&self.task]["tools"]
-                .get("node")
-                .is_some();
+        std::fs::write(workspace.path().join(SCRIPT_PATH), &self.script)
+            .map_err(|e| e.to_string())?;
+        let needs_node = self.forge["tools"].get("node").is_some();
         guest::run(workspace.path(), &self.task, needs_node, self.source()).await?;
         files::stage(workspace.path(), snapshot.path(), &outputs)?;
         let saved = files::save(snapshot.path(), &runs, &[inputs, outputs].concat())?;
@@ -141,6 +167,7 @@ pub(super) async fn run(args: FlowArgs) -> Result<(), String> {
         let mut description = serde_json::json!({
             "identifier": plan.identifier,
             "task": plan.task,
+            "script": plan.script,
             "inputs": plan.inputs,
             "outputs": plan.outputs,
             "collectors": plan.collectors,
@@ -158,4 +185,35 @@ pub(super) async fn run(args: FlowArgs) -> Result<(), String> {
         );
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Plan;
+    use serde_json::json;
+
+    #[test]
+    fn flow_keeps_python_pin_and_rejects_legacy_tasks_and_script_collisions() -> Result<(), String>
+    {
+        let mut plan: Plan = serde_json::from_value(json!({
+            "identifier": "build",
+            "task": "build",
+            "script": "def build(): pass",
+            "forge": {"tools": {"python": "3.13"}},
+            "inputs": [],
+            "outputs": [{"path": "result.txt", "format": "file"}],
+            "collectors": []
+        }))
+        .map_err(|error| error.to_string())?;
+        assert!(plan.mise()?.contains(r#"python = "3.13""#));
+        plan.forge = json!({"tasks": {"build": "touch result.txt"}});
+        assert!(plan.mise().is_err());
+        plan.forge = json!({"raw": {"tasks": {"build": "touch result.txt"}}});
+        assert!(plan.mise().is_err());
+        plan.forge = json!({});
+        assert!(plan.mise()?.contains(r#"python = "3.14""#));
+        plan.outputs[0].path = ".SCRYR-task.py".into();
+        assert!(plan.mise().is_err());
+        Ok(())
+    }
 }
