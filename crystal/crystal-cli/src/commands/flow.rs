@@ -39,8 +39,6 @@ pub(super) struct Plan {
     task: String,
     /// Serialized Forge consumed by the same renderer as export.
     forge: Value,
-    /// Optional OCI reference for this task.
-    image: Option<String>,
     /// Source files from the manifest directory.
     inputs: Vec<File>,
     /// Files retained on success.
@@ -63,10 +61,12 @@ impl Plan {
         if let Some(path) = std::env::var_os("SCRYR_BOXLITE_LAYOUT") {
             return GuestSource::Layout(path.into());
         }
-        GuestSource::Image(
-            std::env::var("SCRYR_BOXLITE_IMAGE")
-                .unwrap_or_else(|_| self.image.as_deref().unwrap_or(DEFAULT_IMAGE).to_owned()),
-        )
+        GuestSource::Image(std::env::var("SCRYR_BOXLITE_IMAGE").unwrap_or_else(|_| {
+            self.forge["image"]
+                .as_str()
+                .unwrap_or(DEFAULT_IMAGE)
+                .to_owned()
+        }))
     }
 
     /// Validate guest selectors even when the project supplies its own adapter.

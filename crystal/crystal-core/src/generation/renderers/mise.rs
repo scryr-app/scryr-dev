@@ -19,7 +19,7 @@ fn forge_to_mise_object(forge: &ForgeObject) -> ForgeConfigMap {
     for (key, value) in forge.to_mise_source_object() {
         if matches!(
             key.as_str(),
-            "name" | "description" | "file_name" | "line_number" | "variable_name"
+            "name" | "description" | "file_name" | "image" | "line_number" | "variable_name"
         ) {
             continue;
         }

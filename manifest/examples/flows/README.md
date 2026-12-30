@@ -4,9 +4,9 @@ The complete [index.scry](index.scry) uses the same Forge for local mise export 
 
 ## Run the example
 
-From the repository root, use the project's mise toolchain with `protoc` on PATH and a BoxLite-capable host. The first build downloads the native BoxLite runtime. The first run pulls a Debian mise image and installs the declared tools inside the guest. Set `image` on `Flow` or `Collector.node_tests` to select a Linux OCI image with mise, `/bin/sh` and `/usr/bin/sleep`. The image must support the host architecture. The guest runs mise from `/usr/local/bin`, `/usr/bin` or `/bin`.
+From the repository root, use the project's mise toolchain with `protoc` on PATH and a BoxLite-capable host. The first build downloads the native BoxLite runtime. The first run pulls a Debian mise image and installs the declared tools inside the guest. Set `image` on `Forge` to select a Linux OCI image with mise, `/bin/sh` and `/usr/bin/sleep`. The image must support the host architecture. The guest runs mise from `/usr/local/bin`, `/usr/bin` or `/bin`.
 
-`scryr flow --plan` shows the effective image or layout. A local OCI directory in `SCRYR_BOXLITE_LAYOUT` takes priority, followed by `SCRYR_BOXLITE_IMAGE`, then the manifest's `image`. Omitting all three uses `ghcr.io/jdx/mise:2026.10.4-debian`.
+`scryr flow --plan` shows the effective image or layout. A local OCI directory in `SCRYR_BOXLITE_LAYOUT` takes priority, followed by `SCRYR_BOXLITE_IMAGE`, then the Forge’s `image`. Omitting all three uses `ghcr.io/jdx/mise:2026.10.4-debian`.
 
 ```sh
 mise run contribute:build:flows
@@ -20,6 +20,8 @@ example=manifest/examples/flows
 ```
 
 Each execution starts a fresh guest. Only the generated mise configuration and copies of the declared inputs enter the workspace. On success Scryr saves the original inputs and declared outputs under `.scryr/flows/run-…/` and prints the path. Set `--scryr-dir` to change the state directory. A failed task, missing file or symlink prevents publication. The CLI validates report contents during collection. The dry run executes the Flow and prints the observation locally. To publish it, push the diagram and run collection against the same Scryr server and revision without `--dry-run`.
+
+All Flows using the same Forge share its image. Scryr omits this guest setting from exported `mise.toml`. The optional `image` argument on `Collector.node_tests` configures its built-in Forge.
 
 ## Use the predefined collector
 

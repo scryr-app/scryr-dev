@@ -25,7 +25,10 @@ def test_complete_flow_example() -> None:
     assert isinstance(records, list)
     flow = next(item["flow"] for item in records if item["kind"] == "flow")
     assert isinstance(flow, dict)
-    assert flow["image"] == "ghcr.io/jdx/mise:2026.12.7-debian"
+    assert "image" not in flow
+    forge = flow["forge"]
+    assert isinstance(forge, dict)
+    assert forge["image"] == "ghcr.io/jdx/mise:2026.12.7-debian"
     assert flow["collectors"] == ["cart-junit"]
     assert flow["outputs"] == [{"path": "tests.xml", "format": "junit"}]
 
@@ -34,10 +37,13 @@ def test_node_preset() -> None:
     """Inline presets need no public Forge or Flow variable."""
     module = ModuleType("project")
     preset = Collector.node_tests(identifier="unit", suite="tests/cart.mjs")
-    assert "image" not in preset.flow.model_dump(mode="json")
+    assert "image" not in preset.flow.forge.model_dump(mode="json")
     image = "registry.example:5000/ci/node@sha256:" + "a" * 64
     override = Collector.node_tests(identifier="unit", suite="tests/cart.mjs", image=image)
-    assert override.flow.image == image
+    assert override.flow.forge.image == image
+    assert "image" not in override.flow.forge.to_mise_dict()
+    with pytest.raises(ValidationError, match="extra_forbidden"):
+        Flow.model_validate({**preset.flow.model_dump(), "image": image})
     with pytest.raises(ValidationError, match="image"):
         Collector.node_tests(identifier="unit", suite="tests/cart.mjs", image="   ")
     block = Manifest(identifier="cart", title="Cart", collectors=[preset])

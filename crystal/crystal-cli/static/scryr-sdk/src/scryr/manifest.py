@@ -537,6 +537,15 @@ class Forge(BaseModel):
     )
     description: Markdown | str = Field(default=Markdown(""), description="Short description")
     file_name: str = Field(default="mise.toml", description="Target mise config filename")
+    image: str | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        pattern=(
+            r"^[a-zA-Z0-9][a-zA-Z0-9._:-]*(/[a-zA-Z0-9][a-zA-Z0-9._:-]*)*"
+            r"(@[a-zA-Z0-9_+-]+:[a-zA-Z0-9._=-]+)?$"
+        ),
+        description="Optional OCI image containing mise for the BoxLite guest",
+    )
     tools: dict[str, ForgeToolSpec] = Field(
         default_factory=dict,
         description="mise `[tools]` table",
@@ -589,7 +598,7 @@ class Forge(BaseModel):
     def to_mise_dict(self) -> builtins.dict[str, Any]:
         """Return only the mise.toml content represented by this forge."""
         data = self.model_dump(
-            mode="json", exclude={"identifier", "description", "file_name", "raw"}
+            mode="json", exclude={"identifier", "description", "file_name", "image", "raw"}
         )
         return {**data, **self.raw}
 
@@ -639,15 +648,6 @@ class Flow(BaseModel):
     identifier: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
     forge: Forge
     task: str = Field(pattern=r"^[A-Za-z0-9_][A-Za-z0-9._:/-]*$")
-    image: str | None = Field(
-        default=None,
-        exclude_if=lambda value: value is None,
-        pattern=(
-            r"^[a-zA-Z0-9][a-zA-Z0-9._:-]*(/[a-zA-Z0-9][a-zA-Z0-9._:-]*)*"
-            r"(@[a-zA-Z0-9_+-]+:[a-zA-Z0-9._=-]+)?$"
-        ),
-        description="Optional OCI image containing mise for the BoxLite guest",
-    )
     inputs: list[FlowFile] = Field(default_factory=list)
     outputs: list[FlowFile] = Field(min_length=1)
 
@@ -706,6 +706,7 @@ class Collector(BaseModel):
         test = FlowFile(path=suite)
         forge = Forge(
             identifier=f"{identifier}-node",
+            image=image,
             tools={"node": node},
             env={"SCRYR_SUITE": test.path},
             tasks={
@@ -720,7 +721,6 @@ class Collector(BaseModel):
                 identifier=identifier,
                 forge=forge,
                 task="test",
-                image=image,
                 inputs=[test],
                 outputs=[FlowFile(path="tests.xml", format=ReportFormat.junit)],
             ),

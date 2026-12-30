@@ -690,6 +690,7 @@ fn flow_plan_uses_the_declared_forge() -> Result<(), Box<dyn Error>> {
         .success();
     let plan: Value = serde_json::from_slice(&output.get_output().stdout)?;
     assert_eq!(plan["image"], "ghcr.io/jdx/mise:2026.12.7-debian");
+    assert!(!plan["mise"].as_str().unwrap_or_default().contains("image"));
     assert_eq!(plan["outputs"][0]["path"], "tests.xml");
     assert_eq!(plan["collectors"][0], "cart-junit");
     assert!(
