@@ -639,6 +639,15 @@ class Flow(BaseModel):
     identifier: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
     forge: Forge
     task: str = Field(pattern=r"^[A-Za-z0-9_][A-Za-z0-9._:/-]*$")
+    image: str | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        pattern=(
+            r"^[a-zA-Z0-9][a-zA-Z0-9._:-]*(/[a-zA-Z0-9][a-zA-Z0-9._:-]*)*"
+            r"(@[a-zA-Z0-9_+-]+:[a-zA-Z0-9._=-]+)?$"
+        ),
+        description="Optional OCI image containing mise for the BoxLite guest",
+    )
     inputs: list[FlowFile] = Field(default_factory=list)
     outputs: list[FlowFile] = Field(min_length=1)
 
@@ -690,7 +699,9 @@ class Collector(BaseModel):
         raise ValueError(msg)
 
     @classmethod
-    def node_tests(cls, *, identifier: str, suite: str, node: str = "26.15.0") -> Collector:
+    def node_tests(
+        cls, *, identifier: str, suite: str, node: str = "26.15.0", image: str | None = None
+    ) -> Collector:
         """Run a Node test file and publish its JUnit report, including test failures."""
         test = FlowFile(path=suite)
         forge = Forge(
@@ -709,6 +720,7 @@ class Collector(BaseModel):
                 identifier=identifier,
                 forge=forge,
                 task="test",
+                image=image,
                 inputs=[test],
                 outputs=[FlowFile(path="tests.xml", format=ReportFormat.junit)],
             ),

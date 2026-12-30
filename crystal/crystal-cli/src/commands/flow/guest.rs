@@ -1,13 +1,11 @@
 //! Run a Forge task in a disposable Linux guest with only the staged workspace mounted.
+use super::GuestSource;
 use boxlite::{
     BoxCommand, BoxliteRuntime, LiteBox,
     runtime::options::{BoxOptions, BoxliteOptions, RootfsSpec, VolumeSpec},
 };
 use futures_util::{Stream, StreamExt};
 use std::{env, path::Path, time::Duration};
-
-/// Debian includes a shell, certificates and Git for mise's tool installers.
-const IMAGE: &str = "ghcr.io/jdx/mise:2026.10.4-debian";
 
 /// Keep guest output out of machine-readable CLI results and drain both pipes concurrently.
 async fn drain(mut stream: impl Stream<Item = String> + Unpin) {
@@ -55,19 +53,19 @@ async fn execute(vm: &LiteBox, task: &str, needs_node: bool) -> Result<(), Strin
 }
 
 /// Prefer a preloaded OCI layout when supplied, otherwise resolve the mise image.
-fn rootfs() -> Result<RootfsSpec, String> {
-    if let Some(path) = env::var_os("SCRYR_BOXLITE_LAYOUT") {
-        let layout = Path::new(&path)
-            .canonicalize()
-            .map_err(|error| format!("SCRYR_BOXLITE_LAYOUT: {error}"))?;
-        if !layout.join("index.json").is_file() || !layout.join("oci-layout").is_file() {
-            return Err("SCRYR_BOXLITE_LAYOUT must point to an OCI image layout".into());
+fn rootfs(source: GuestSource) -> Result<RootfsSpec, String> {
+    match source {
+        GuestSource::Image(image) => Ok(RootfsSpec::Image(image)),
+        GuestSource::Layout(path) => {
+            let layout = Path::new(&path)
+                .canonicalize()
+                .map_err(|error| format!("SCRYR_BOXLITE_LAYOUT: {error}"))?;
+            if !layout.join("index.json").is_file() || !layout.join("oci-layout").is_file() {
+                return Err("SCRYR_BOXLITE_LAYOUT must point to an OCI image layout".into());
+            }
+            Ok(RootfsSpec::RootfsPath(layout.display().to_string()))
         }
-        return Ok(RootfsSpec::RootfsPath(layout.display().to_string()));
     }
-    Ok(RootfsSpec::Image(
-        env::var("SCRYR_BOXLITE_IMAGE").unwrap_or_else(|_| IMAGE.into()),
-    ))
 }
 
 /// Stop and remove the guest before the caller validates any produced files.
@@ -96,12 +94,17 @@ async fn run_guest(
 }
 
 /// Use a Scryr-specific runtime home so shutdown never stops unrelated boxes.
-pub(super) async fn run(workspace: &Path, task: &str, needs_node: bool) -> Result<(), String> {
+pub(super) async fn run(
+    workspace: &Path,
+    task: &str,
+    needs_node: bool,
+    source: GuestSource,
+) -> Result<(), String> {
     let workspace = workspace
         .canonicalize()
         .map_err(|error| error.to_string())?;
     let options = BoxOptions {
-        rootfs: rootfs()?,
+        rootfs: rootfs(source)?,
         cpus: Some(2.0),
         memory_mib: Some(2048),
         entrypoint: Some(vec!["/usr/bin/sleep".into()]),

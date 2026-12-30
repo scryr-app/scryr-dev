@@ -680,6 +680,8 @@ fn workflow_commands_have_help_and_serve_requires_explicit_server_only()
 #[test]
 fn flow_plan_uses_the_declared_forge() -> Result<(), Box<dyn Error>> {
     let output = cli_command()?
+        .env_remove("SCRYR_BOXLITE_IMAGE")
+        .env_remove("SCRYR_BOXLITE_LAYOUT")
         .args(["flow", "cart-tests", "--plan", "--manifest-dir"])
         .arg(manifest_dir()?.join("examples/flows"))
         .arg("--scryr-dir")
@@ -687,6 +689,7 @@ fn flow_plan_uses_the_declared_forge() -> Result<(), Box<dyn Error>> {
         .assert()
         .success();
     let plan: Value = serde_json::from_slice(&output.get_output().stdout)?;
+    assert_eq!(plan["image"], "ghcr.io/jdx/mise:2026.12.7-debian");
     assert_eq!(plan["outputs"][0]["path"], "tests.xml");
     assert_eq!(plan["collectors"][0], "cart-junit");
     assert!(

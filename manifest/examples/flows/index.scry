@@ -22,6 +22,7 @@ node = Forge(
 tests = Flow(
     identifier="cart-tests",
     forge=node,
+    image="ghcr.io/jdx/mise:2026.12.7-debian",
     task="test",
     inputs=[FlowFile(path="cart.test.mjs")],
     outputs=[FlowFile(path="tests.xml", format=ReportFormat.junit)],

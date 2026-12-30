@@ -10,6 +10,17 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
+/// Default Debian image with mise installed.
+const DEFAULT_IMAGE: &str = "ghcr.io/jdx/mise:2026.10.4-debian";
+
+/// Resolve the same guest source for plan inspection and execution.
+enum GuestSource {
+    /// Operator-provided OCI layout.
+    Layout(PathBuf),
+    /// Registry reference from an override, the flow, or the default.
+    Image(String),
+}
+
 /// A file declared at the guest boundary.
 #[derive(Deserialize, Serialize)]
 struct File {
@@ -28,6 +39,8 @@ pub(super) struct Plan {
     task: String,
     /// Serialized Forge consumed by the same renderer as export.
     forge: Value,
+    /// Optional OCI reference for this task.
+    image: Option<String>,
     /// Source files from the manifest directory.
     inputs: Vec<File>,
     /// Files retained on success.
@@ -45,6 +58,17 @@ pub(super) fn plans(envelope: &Value) -> Result<Vec<Plan>, String> {
 }
 
 impl Plan {
+    /// Operator settings take precedence over the manifest.
+    fn source(&self) -> GuestSource {
+        if let Some(path) = std::env::var_os("SCRYR_BOXLITE_LAYOUT") {
+            return GuestSource::Layout(path.into());
+        }
+        GuestSource::Image(
+            std::env::var("SCRYR_BOXLITE_IMAGE")
+                .unwrap_or_else(|_| self.image.as_deref().unwrap_or(DEFAULT_IMAGE).to_owned()),
+        )
+    }
+
     /// Validate guest selectors even when the project supplies its own adapter.
     fn mise(&self) -> Result<String, String> {
         if self.task.is_empty()
@@ -96,7 +120,7 @@ impl Plan {
             || self.forge["tasks"][&self.task]["tools"]
                 .get("node")
                 .is_some();
-        guest::run(workspace.path(), &self.task, needs_node).await?;
+        guest::run(workspace.path(), &self.task, needs_node, self.source()).await?;
         files::stage(workspace.path(), snapshot.path(), &outputs)?;
         let saved = files::save(snapshot.path(), &runs, &[inputs, outputs].concat())?;
         let saved = saved.canonicalize().map_err(|e| e.to_string())?;
@@ -114,11 +138,19 @@ pub(super) async fn run(args: FlowArgs) -> Result<(), String> {
         .find(|item| item.identifier == args.name)
         .ok_or_else(|| format!("Unknown Flow: {}", args.name))?;
     if args.plan {
-        println!(
-            "{}",
-            serde_json::json!({"identifier": plan.identifier, "task":plan.task,
-            "inputs":plan.inputs,"outputs":plan.outputs,"collectors":plan.collectors,"mise":plan.mise()?})
-        );
+        let mut description = serde_json::json!({
+            "identifier": plan.identifier,
+            "task": plan.task,
+            "inputs": plan.inputs,
+            "outputs": plan.outputs,
+            "collectors": plan.collectors,
+            "mise": plan.mise()?,
+        });
+        match plan.source() {
+            GuestSource::Layout(path) => description["layout"] = serde_json::json!(path),
+            GuestSource::Image(image) => description["image"] = Value::String(image),
+        }
+        println!("{description}");
     } else {
         println!(
             "{}",

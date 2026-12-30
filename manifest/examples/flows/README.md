@@ -4,7 +4,9 @@ The complete [index.scry](index.scry) uses the same Forge for local mise export 
 
 ## Run the example
 
-From the repository root, use the project's mise toolchain with `protoc` on PATH and a BoxLite-capable host. The first build downloads the native BoxLite runtime. The first run pulls a Debian mise image and installs the declared tools inside the guest. To use a prepared OCI layout set `SCRYR_BOXLITE_LAYOUT` to its directory. To select another mise image set `SCRYR_BOXLITE_IMAGE`. A layout takes precedence.
+From the repository root, use the project's mise toolchain with `protoc` on PATH and a BoxLite-capable host. The first build downloads the native BoxLite runtime. The first run pulls a Debian mise image and installs the declared tools inside the guest. Set `image` on `Flow` or `Collector.node_tests` to select a Linux OCI image with mise, `/bin/sh` and `/usr/bin/sleep`. The image must support the host architecture. The guest runs mise from `/usr/local/bin`, `/usr/bin` or `/bin`.
+
+`scryr flow --plan` shows the effective image or layout. A local OCI directory in `SCRYR_BOXLITE_LAYOUT` takes priority, followed by `SCRYR_BOXLITE_IMAGE`, then the manifest's `image`. Omitting all three uses `ghcr.io/jdx/mise:2026.10.4-debian`.
 
 ```sh
 mise run contribute:build:flows
