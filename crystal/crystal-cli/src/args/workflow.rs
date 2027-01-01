@@ -164,3 +164,15 @@ pub(crate) fn default_endpoint() -> String {
         format!("http://127.0.0.1:{port}/graphql")
     })
 }
+
+/// Execute a file-producing Python function or inspect its plan.
+#[derive(Args, Debug, Clone)]
+pub(crate) struct FlowArgs {
+    #[command(flatten)]
+    pub common: GenerateCommonArgs,
+    /// Flow identifier.
+    pub name: String,
+    /// Show the Python script, files and toolchain without starting a guest.
+    #[arg(long)]
+    pub plan: bool,
+}

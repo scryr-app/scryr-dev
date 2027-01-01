@@ -1,0 +1,47 @@
+"""Collect the cart test suite in a disposable Node environment."""
+
+from pathlib import Path  # noqa: TC003 - Flow reads annotations at runtime
+from typing import Annotated
+
+from scryr import (
+    Collector,
+    Diagram,
+    Flow,
+    FlowFile,
+    Forge,
+    JUnitCollector,
+    Manifest,
+    ReportFormat,
+)
+
+node = Forge(
+    identifier="node", image="ghcr.io/jdx/mise:2026.12.7-debian", tools={"node": "26.15.0"}
+)
+
+
+@Flow.define(identifier="cart-tests", forge=node)
+def test_cart(
+    suite: Annotated[Path, FlowFile(path="cart.test.mjs")],
+) -> Annotated[bytes, FlowFile(path="tests.xml", format=ReportFormat.junit)]:
+    """Return the test runner's JUnit output."""
+    import subprocess
+
+    return subprocess.run(  # noqa: S603
+        ["node", "--test", "--test-reporter=junit", suite],  # noqa: S607
+        stdout=subprocess.PIPE,
+        check=True,
+    ).stdout
+
+
+cart = Manifest(
+    identifier="cart",
+    title="Cart",
+    forges=[node],
+    collectors=[
+        Collector(
+            flow=test_cart,
+            integration=JUnitCollector(identifier="cart-junit", report_path="tests.xml"),
+        ),
+    ],
+)
+shop = Diagram(title="Shop", manifests=[cart])

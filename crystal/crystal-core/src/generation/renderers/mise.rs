@@ -19,21 +19,21 @@ fn forge_to_mise_object(forge: &ForgeObject) -> ForgeConfigMap {
     for (key, value) in forge.to_mise_source_object() {
         if matches!(
             key.as_str(),
-            "name" | "description" | "file_name" | "line_number" | "variable_name"
+            "name" | "description" | "file_name" | "image" | "line_number" | "variable_name"
         ) {
             continue;
         }
         if key == "raw" {
             if let Some(raw) = value.as_object() {
                 for (raw_key, raw_value) in raw {
-                    if let Some(value) = prune_mise_value(raw_value, None) {
+                    if let Some(value) = prune_mise_value(raw_value, Some(raw_key), None) {
                         output.insert(raw_key.clone(), value);
                     }
                 }
             }
             continue;
         }
-        if let Some(value) = prune_mise_value(&value, Some(&key)) {
+        if let Some(value) = prune_mise_value(&value, Some(&key), None) {
             output.insert(key, value);
         }
     }
@@ -41,24 +41,28 @@ fn forge_to_mise_object(forge: &ForgeObject) -> ForgeConfigMap {
 }
 
 /// Remove empty/default serialization noise from a value before TOML rendering.
-fn prune_mise_value(value: &ForgeValue, key: Option<&str>) -> Option<ForgeValue> {
+fn prune_mise_value(
+    value: &ForgeValue,
+    key: Option<&str>,
+    parent: Option<&str>,
+) -> Option<ForgeValue> {
     match value {
         ForgeValue::Null => None,
         ForgeValue::String(text) if text.is_empty() && key == Some("description") => None,
         ForgeValue::Array(items) => {
             let items = items
                 .iter()
-                .filter_map(|item| prune_mise_value(item, None))
+                .filter_map(|item| prune_mise_value(item, None, None))
                 .collect::<Vec<_>>();
             (!items.is_empty()).then_some(ForgeValue::Array(items))
         }
         ForgeValue::Object(object) => {
             let mut output = ForgeConfigMap::new();
             for (child_key, child_value) in object {
-                if is_false_task_default(child_key, child_value) {
+                if is_false_default(parent, child_key, child_value) {
                     continue;
                 }
-                if let Some(value) = prune_mise_value(child_value, Some(child_key)) {
+                if let Some(value) = prune_mise_value(child_value, Some(child_key), key) {
                     output.insert(child_key.clone(), value);
                 }
             }
@@ -68,13 +72,17 @@ fn prune_mise_value(value: &ForgeValue, key: Option<&str>) -> Option<ForgeValue>
     }
 }
 
-/// Return whether a false field is one of the default task booleans.
-fn is_false_task_default(key: &str, value: &ForgeValue) -> bool {
+/// Omit only defaults of typed task and environment entries, preserving explicit settings.
+fn is_false_default(parent: Option<&str>, key: &str, value: &ForgeValue) -> bool {
     value == &ForgeValue::Bool(false)
-        && matches!(
-            key,
-            "hide" | "raw" | "raw_args" | "interactive" | "quiet" | "silent" | "tools" | "redact"
-        )
+        && match parent {
+            Some("tasks") => matches!(
+                key,
+                "hide" | "raw" | "raw_args" | "interactive" | "quiet" | "silent"
+            ),
+            Some("env" | "vars") => matches!(key, "tools" | "redact"),
+            _ => false,
+        }
 }
 
 /// Render a JSON object as TOML.
@@ -235,5 +243,31 @@ fn toml_key(key: &str) -> String {
 fn push_blank_line(lines: &mut Vec<String>) {
     if !lines.is_empty() && lines.last().is_some_and(|line| !line.is_empty()) {
         lines.push(String::new());
+    }
+}
+
+/// Regression tests for typed Forge output.
+#[cfg(test)]
+mod tests {
+    use super::render_mise_toml;
+
+    /// Keep actual settings even when a task option has the same name.
+    #[test]
+    fn renders_task_defaults_and_preserves_explicit_false_settings() -> Result<(), String> {
+        let envelope = r#"{"forges":[{
+            "name":"build",
+            "min_version":"2026.9.5",
+            "settings":{"quiet":false,"python":{"venv_stdlib":false}},
+            "task_config":{"dir":"{{config_root}}"},
+            "tasks":{"test:api":{"run":"pytest","hide":false}}
+        }]}"#;
+        let config = render_mise_toml(envelope, Some("build"))?;
+        assert!(config.contains(r#"min_version = "2026.9.5""#));
+        assert!(config.contains("quiet = false"));
+        assert!(config.contains("python = { venv_stdlib = false }"));
+        assert!(config.contains("[task_config]"));
+        assert!(config.contains(r#"[tasks."test:api"]"#));
+        assert!(!config.contains("hide ="));
+        Ok(())
     }
 }

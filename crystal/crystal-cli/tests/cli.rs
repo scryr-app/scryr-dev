@@ -675,3 +675,31 @@ fn workflow_commands_have_help_and_serve_requires_explicit_server_only()
     cli_command()?.args(["query"]).assert().failure();
     Ok(())
 }
+
+/// Exercise the adapter, collector binding and actual mise renderer without a VM.
+#[test]
+fn flow_plan_separates_python_function_from_guest_tools() -> Result<(), Box<dyn Error>> {
+    let output = cli_command()?
+        .env_remove("SCRYR_BOXLITE_IMAGE")
+        .env_remove("SCRYR_BOXLITE_LAYOUT")
+        .args(["flow", "cart-tests", "--plan", "--manifest-dir"])
+        .arg(manifest_dir()?.join("examples/flows"))
+        .arg("--scryr-dir")
+        .arg(scryr_dir()?.join(".cache/flow-tests"))
+        .assert()
+        .success();
+    let plan: Value = serde_json::from_slice(&output.get_output().stdout)?;
+    assert_eq!(plan["image"], "ghcr.io/jdx/mise:2026.12.7-debian");
+    assert_eq!(plan["outputs"][0]["path"], "tests.xml");
+    assert_eq!(plan["collectors"][0], "cart-junit");
+    assert_eq!(plan["inputs"][0]["path"], "cart.test.mjs");
+    let function = plan["task"].as_str().ok_or("Missing Python function")?;
+    let script = plan["script"].as_str().ok_or("Missing guest script")?;
+    assert!(script.contains(&format!("def {function}(")));
+    let config = plan["mise"].as_str().ok_or("Missing mise configuration")?;
+    assert!(config.contains(r#"python = "3.14""#));
+    assert!(config.contains("node"));
+    assert!(!config.contains("image"));
+    assert!(!config.contains("[tasks"));
+    Ok(())
+}

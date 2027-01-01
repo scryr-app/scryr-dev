@@ -375,6 +375,13 @@ mise run internal:generate:map
 description = "Generate manifest field type metadata via the Scryr CLI"
 run = "cargo run --locked --manifest-path crystal/Cargo.toml -p crystal-cli -- inspect types --path tests/samples/open_saas/index.scry --manifest-dir manifest --scryr-dir .cache/scryr"
 
+[tasks."contribute:build:flows"]
+description = "Build the scryr CLI with the BoxLite Flow executor (requires protoc)"
+run = [
+    "mise run internal:embed:manifest",
+    "cargo build --locked --manifest-path crystal/Cargo.toml -p crystal-cli --features boxlite",
+]
+
 [tasks."contribute:oss:install"]
 description = "Build and install the self-contained scryr CLI on PATH"
 run = '''

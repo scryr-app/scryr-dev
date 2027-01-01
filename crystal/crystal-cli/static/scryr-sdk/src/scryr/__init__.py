@@ -34,6 +34,7 @@ from .delivery import (
     RollbackPolicy,
 )
 from .environment import Environment
+from .flow_task import ReportFormat
 from .github import ActionStatusEvent, GithubActionJob, GithubActionRun, GithubActionsLog
 from .metrics import MetricQuery, PrometheusSource, UpperLimit
 from .metrics_source import CredentialRef, PostHogSource
@@ -84,6 +85,12 @@ Connection = _manifest.Connection
 ConnectionType = _manifest.ConnectionType
 Diagram = _manifest.Diagram
 DiagramTheme = _manifest.DiagramTheme
+Collector = _manifest.Collector
+Flow = _manifest.Flow
+FlowFile = _manifest.FlowFile
+ForgeSettings = _manifest.ForgeSettings
+ForgePythonSettings = _manifest.ForgePythonSettings
+ForgeTaskConfig = _manifest.ForgeTaskConfig
 Forge = _manifest.Forge
 ForgeEnvDirective = _manifest.ForgeEnvDirective
 ForgeTask = _manifest.ForgeTask
@@ -108,6 +115,7 @@ __all__ = [
     "CalendarVersion",
     "CardType",
     "Classification",
+    "Collector",
     "CollectorDeclaration",
     "CollectorProvider",
     "Connection",
@@ -124,12 +132,17 @@ __all__ = [
     "DiagramRef",
     "DiagramTheme",
     "Environment",
+    "Flow",
+    "FlowFile",
     "Forge",
     "ForgeEnvDirective",
+    "ForgePythonSettings",
     "ForgeRef",
+    "ForgeSettings",
     "ForgeTask",
     "ForgeTaskBatch",
     "ForgeTaskCommand",
+    "ForgeTaskConfig",
     "ForgeTaskConfirm",
     "ForgeTool",
     "GitHubAlertStream",
@@ -169,6 +182,7 @@ __all__ = [
     "PostHogSource",
     "ProgrammingLanguage",
     "PrometheusSource",
+    "ReportFormat",
     "RollbackPolicy",
     "SARIFCollector",
     "SPDXCollector",

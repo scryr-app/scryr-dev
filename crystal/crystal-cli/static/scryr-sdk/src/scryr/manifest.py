@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from enum import Enum, StrEnum
 from typing import (
     TYPE_CHECKING,
@@ -24,8 +24,10 @@ from pydantic import (
     Field,
     FieldSerializationInfo,
     PlainSerializer,
+    PrivateAttr,
     StringConstraints,
     TypeAdapter,
+    computed_field,
     field_serializer,
     field_validator,
     model_validator,
@@ -49,6 +51,7 @@ from .collectors import (
     TrivyCollector,
 )
 from .delivery import GitHubDelivery
+from .flow_task import FlowFile, TaskPlan, node_task, plan_task
 from .metrics_source import PostHogSource  # noqa: TC001
 from .performance import K6Performance
 from .references import DiagramRef, DocumentReferences, ForgeRef, ManifestRef
@@ -483,6 +486,45 @@ class ForgeTask(BaseModel):
     usage: str | None = Field(default=None, description="Task argument usage specification")
 
 
+class ForgePythonSettings(BaseModel):
+    """Configure how mise provisions Python and activates virtual environments."""
+
+    model_config = ConfigDict(extra="allow", strict=True)
+
+    uv_venv_auto: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    venv_stdlib: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+    default_packages_file: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    pyenv_repo: str | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+class ForgeSettings(BaseModel):
+    """Typed mise settings with support for additional backend-specific options."""
+
+    model_config = ConfigDict(extra="allow", strict=True)
+
+    jobs: int | None = Field(default=None, ge=1, exclude_if=lambda value: value is None)
+    auto_install: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+    experimental: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+    locked: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+    offline: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+    prefer_offline: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+    disable_tools: list[str] | None = Field(default=None, exclude_if=lambda value: value is None)
+    disable_backends: list[str] | None = Field(default=None, exclude_if=lambda value: value is None)
+    pin: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+    quiet: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+    verbose: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+    python: ForgePythonSettings | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+class ForgeTaskConfig(BaseModel):
+    """Configure the task search paths and default working directory."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    dir: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    includes: list[str] | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
 class Forge(BaseModel):
     """A top-level Scryr construct wrapping a fully typed mise.toml file."""
 
@@ -496,6 +538,15 @@ class Forge(BaseModel):
     )
     description: Markdown | str = Field(default=Markdown(""), description="Short description")
     file_name: str = Field(default="mise.toml", description="Target mise config filename")
+    image: str | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        pattern=(
+            r"^[a-zA-Z0-9][a-zA-Z0-9._:-]*(/[a-zA-Z0-9][a-zA-Z0-9._:-]*)*"
+            r"(@[a-zA-Z0-9_+-]+:[a-zA-Z0-9._=-]+)?$"
+        ),
+        description="Optional OCI image containing mise for the BoxLite guest",
+    )
     tools: dict[str, ForgeToolSpec] = Field(
         default_factory=dict,
         description="mise `[tools]` table",
@@ -512,7 +563,13 @@ class Forge(BaseModel):
         default_factory=dict,
         description="mise `[tasks]` table",
     )
-    settings: dict[str, object] = Field(
+    min_version: str | None = Field(
+        default=None, exclude_if=lambda value: value is None, description="Minimum mise version"
+    )
+    task_config: ForgeTaskConfig | None = Field(
+        default=None, exclude_if=lambda value: value is None, description="mise task defaults"
+    )
+    settings: ForgeSettings | dict[str, object] = Field(
         default_factory=dict,
         description="mise `[settings]` table",
     )
@@ -529,10 +586,20 @@ class Forge(BaseModel):
         description="Additional mise TOML sections not yet modeled by Scryr",
     )
 
+    @field_validator("settings")
+    @classmethod
+    def _validate_settings(
+        cls, value: ForgeSettings | dict[str, object]
+    ) -> ForgeSettings | dict[str, object]:
+        """Validate legacy dictionaries while retaining mapping access for their callers."""
+        if isinstance(value, dict):
+            ForgeSettings.model_validate(value)
+        return value
+
     def to_mise_dict(self) -> builtins.dict[str, Any]:
         """Return only the mise.toml content represented by this forge."""
         data = self.model_dump(
-            mode="json", exclude={"identifier", "description", "file_name", "raw"}
+            mode="json", exclude={"identifier", "description", "file_name", "image", "raw"}
         )
         return {**data, **self.raw}
 
@@ -541,6 +608,105 @@ class Forge(BaseModel):
         import json
 
         return json.loads(self.model_dump_json())
+
+
+class Flow(BaseModel):
+    """Run a Python function with file annotations in a Forge environment."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    identifier: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+    forge: Forge
+    task: Callable[..., object]
+    _plan: TaskPlan = PrivateAttr()
+
+    @classmethod
+    def define(cls, *, identifier: str, forge: Forge) -> Callable[[Callable[..., object]], Flow]:
+        """Declare a Flow directly above its task. Access the original function via .task."""
+
+        def bind(task: Callable[..., object]) -> Flow:
+            return cls(identifier=identifier, forge=forge, task=task)
+
+        return bind
+
+    @field_serializer("task")
+    def _task_name(self, _task: Callable[..., object]) -> str:
+        return self._plan.name
+
+    @computed_field
+    @property
+    def inputs(self) -> list[FlowFile]:
+        """Files staged for the function parameters, in signature order."""
+        return self._plan.inputs
+
+    @computed_field
+    @property
+    def outputs(self) -> list[FlowFile]:
+        """Files retained from the function return value."""
+        return self._plan.outputs
+
+    @computed_field
+    @property
+    def script(self) -> str:
+        """Standalone Python source for the isolated guest."""
+        return self._plan.script
+
+    @model_validator(mode="after")
+    def _validate_task(self) -> Flow:
+        if not self.forge.identifier or self.forge.tasks or "tasks" in self.forge.raw:
+            msg = "Flow requires a named Forge with no tasks. Pass a Python function to Flow."
+            raise ValueError(msg)
+        self._plan = plan_task(self.task)
+        paths = {item.path.casefold() for item in self.inputs + self.outputs}
+        if len(paths) != len(self.inputs) + len(self.outputs):
+            msg = "Flow input and output paths must be distinct"
+            raise ValueError(msg)
+        for path in paths:
+            parts = path.split("/")
+            if any("/".join(parts[:end]) in paths for end in range(1, len(parts))):
+                msg = "Flow paths cannot be both files and directories"
+                raise ValueError(msg)
+        return self
+
+
+class Collector(BaseModel):
+    """A reusable Forge and Flow paired with a report integration."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    flow: Flow
+    integration: (
+        JUnitCollector
+        | TrivyCollector
+        | SARIFCollector
+        | HealthCollector
+        | SettingsCollector
+        | CycloneDXCollector
+        | SPDXCollector
+    )
+
+    @model_validator(mode="after")
+    def _match_output(self) -> Collector:
+        for output in self.flow.outputs:
+            if (
+                output.path == self.integration.report_path
+                and output.format.value == self.integration.provider.value
+            ):
+                return self
+        msg = "Collector report_path and provider must match a typed Flow output"
+        raise ValueError(msg)
+
+    @classmethod
+    def node_tests(
+        cls, *, identifier: str, suite: str, node: str = "26.15.0", image: str | None = None
+    ) -> Collector:
+        """Run a Node test file and publish its JUnit report, including test failures."""
+        return cls(
+            flow=Flow(
+                identifier=identifier,
+                forge=Forge(identifier=f"{identifier}-node", image=image, tools={"node": node}),
+                task=node_task(suite),
+            ),
+            integration=JUnitCollector(identifier=identifier, report_path="tests.xml"),
+        )
 
 
 class ConnectionType(StrEnum):
@@ -649,6 +815,7 @@ class Connection(BaseModel):
 class Manifest(BaseModel):
     """A data model representing a single Scryr block."""
 
+    _flow_collectors: list[Collector] = PrivateAttr(default_factory=list)
     Info: ClassVar[type[Info]] = Info
     OtherDiagram: ClassVar[type[OtherDiagram]] = OtherDiagram
 
@@ -749,7 +916,7 @@ class Manifest(BaseModel):
         performance: K6Performance | None = None,
         security: TrivySecurity | None = None,
         secrets: list[SecretRequirement] | None = None,
-        collectors: Sequence[CollectorDeclaration] | None = None,
+        collectors: Sequence[CollectorDeclaration | Collector] | None = None,
         other_diagram: OtherDiagram | None = None,
         description: Markdown | str | None = None,
         version: Version | str | None = None,
@@ -786,7 +953,11 @@ class Manifest(BaseModel):
             "performance": performance,
             "security": security,
             "secrets": secrets,
-            "collectors": collectors,
+            "collectors": [
+                item.integration if isinstance(item, Collector) else item for item in collectors
+            ]
+            if collectors is not None
+            else None,
             "other_diagram": other_diagram,
         }
         data.update(
@@ -818,6 +989,12 @@ class Manifest(BaseModel):
             data["info"] = info
 
         super().__init__(**data)
+        self._flow_collectors = [item for item in collectors or () if isinstance(item, Collector)]
+
+    @property
+    def flow_collectors(self) -> Sequence[Collector]:
+        """Return the local execution bindings for report collectors."""
+        return self._flow_collectors
 
     @model_validator(mode="wrap")
     @classmethod
